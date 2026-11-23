@@ -1,40 +1,19 @@
 ### Google搜索技巧
 
-1. 使用`https://www.google.com/ncr`（no country redirect）当做搜索入口
+1. 使用 [Google 搜索](https://www.google.com/) 作为入口。
 
-    >若不使用以上链接，则默认会重定向到访问IP的本地Google域名
-2. 使用英文搜索
-3. 基本技巧（选）
+    >搜索结果仍会按地区本地化；需要其他地区的结果时，在搜索设置中调整地区。[Google 关于国家域名的说明](https://blog.google/products-and-platforms/products/search/country-code-top-level-domains/)
+2. 技术问题试试保留原始报错，配上英文关键词和版本号。e.g. 搜 `"Cannot find module" TypeScript`，把本机路径、账号和项目名去掉。
+3. 搜「教育的目的」，试试下面几种写法。[Google 搜索帮助](https://support.google.com/websearch/answer/2466433?hl=zh-Hans)
 
-    1. `+`
-
-        `+`曾用于强制包含词项，现已废弃；不要再把空格理解成加号。Google 通常会尝试匹配输入词，但可能按相关性改写、忽略或扩展查询；需要精确匹配时使用引号。
-
-        过分常用的、单独存在没有意义的词汇往往被忽略掉，如：冠词「a」、「the」，介词「of」、「in」、「on」、「at」、「to」，连词「and」、「or」、「but」，从属连词「that」、「which」、「when」，代词「my」、「his」、「them」等。
-        >若你输入的是`purpose of education`，则返回的搜索结果里既有「purpose」存在，也有「education」存在，但不一定有「purpose of education」存在。
-    2. `""`
-
-        返回「完整匹配」的结果（已支持处理**utf-8**大字符集了，所以，即便输入时使用的是全角字符，也照样能够正确处理）。
-
-        >e.g. 若想要找含有「purpose of education」这个词组的文章，则必须输入`"purpose of education"`。
-    3. `-`
-
-        搜索结果中不出现某字段。减号-前必须是空格，后面必须紧跟字符。
-    4. `*`
-
-        支持通配符搜索，用来替代任意字符串。
-    5. `~`
-
-        已废弃。过去用于搜索近义词或相关词，现在不要依赖该操作符；可改用多个关键词、`OR`、或 Google 的搜索工具/高级搜索。
-    6. `site:`
-
-        站内搜索，指定网站中搜索。`site:`后面必须紧跟网站域名。
-    7. `filetype:`
-
-        搜索指定类型的文件。`filetype:`后面必须紧跟类型名。
-    8. `inurl:`
-
-        搜索查询词出现在**url**中。
+    | 想找什么 | 怎么写 |
+    | --- | --- |
+    | 讨论这个话题的页面 | `purpose of education`。Google 可能改写、忽略或扩展词项。空格不保证每个词都出现 |
+    | 原样出现的短语 | `"purpose of education"`，中文也能加双引号 |
+    | 只记得前后两段 | 把确定的两段分别加引号，e.g. `"the purpose" "education"`。中间不限定字数，也不保证顺序 |
+    | 排除某个词 | `jaguar -car`，减号紧贴要排除的词，前面留空格 |
+    | 同义词或相关词 | `~` 已废弃。试 `"purpose of education" OR "aims of education"` |
+    | 指定网站、文件类型或网址关键词 | `site:域名`、`filetype:pdf`、`inurl:关键词`，冒号后紧跟内容。可组合使用，如 `"purpose of education" filetype:pdf` |
 4. 定制搜索
 
-    自己的站点可以用Google推出的「co-op」服务（自定义搜索引擎）。其中最常用的功能之一就是可以指定Google搜索一个或若干个指定的网站。
+    可以为自己的站点创建自定义搜索框，指定搜索一个或多个网站。[Google Programmable Search Engine 创建指南](https://developers.google.com/custom-search/docs/tutorial/creatingcse)

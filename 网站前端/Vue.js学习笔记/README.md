@@ -21,7 +21,7 @@
     1. [SSR](#ssr)
     1. [Vue性能优化](#vue性能优化)
     1. [例子](#例子)
-1. [vue-router@4(Vue 3)](#vue-router4vue-3)
+1. [Vue Router 4 / 5（Vue 3）](#vue-router4vue-3)
 1. [vue-router@3(Vue 2)](#vue-router3vue-2)
 1. [pinia（替代~~vuex~~）](#pinia替代vuex)
 
@@ -36,141 +36,137 @@
 
 ---
 
->约定：`vm`（ViewModel）变量名表示：Vue实例。
+>约定：文中的 `vm`（ViewModel）表示 Vue 实例。前半部分介绍 Vue 3，后半部分保留 Vue 2 的用法。Router、Pinia、Nuxt 等配套工具按各节标明的版本阅读。
 
 ## Vue 3版本（[core](https://github.com/vuejs/core)）（与Vue 2的区别）
->参考：[Vue 3 迁移指南](https://v3-migration.vuejs.org/zh/)。
+> 2026-11-26 核对的是 Vue 3.5.46 稳定版。Vue 2 于 2023-12-31 停止官方维护，后文留作老项目对照。3.5 的响应式 props 解构靠单文件组件编译器，升级时一起核对 `vue` 和 `@vue/compiler-sfc`。[Vue Core 稳定发布](https://github.com/vuejs/core/releases/tag/v3.5.46) · [Vue 2 维护状态](https://v2.vuejs.org/eol/) · [迁移指南](https://v3-migration.vuejs.org/zh/)
 
-1. 响应式原理、数据绑定原理：使用了ES6的`Proxy`对数据代理
-
-    - 相较于Vue 2（利用ES5的`Object.defineProperty`对数据进行劫持，结合发布订阅模式的方式来实现），Vue 3使用`Proxy`的优势：
-
-        1. `Object.defineProperty`需要遍历对象的所有属性并逐个设置监听，而`Proxy`可以一次性监听整个对象及其所有属性
-        2. 可以省去`for-in`，闭包等内容来提升效率（直接绑定整个对象即可）
-        3. 可以监听数组，不用再去单独的对数组做特异性操作，`Proxy`可以检测到数组内部数据的变化
+1. Vue 3 用 `Proxy` 拦截对象的读、写、删除，用 getter/setter 跟踪 `ref.value`。渲染或执行副作用时读了哪个键，就跟踪哪个键，嵌套对象可等读到时再代理。通过代理新增属性、按下标替换数组项都能触发更新，直接改原对象则不能。[响应性详解](https://vuejs.org/guide/extras/reactivity-in-depth.html)
 1. API风格
 
     1. 选项式API（Options API）
 
         >Vue 2、Vue 3支持。
 
-        使用选项式API，我们可以用包含多个选项的对象来描述组件的逻辑，如：methods、data、mounted、等。选项所定义的属性都会暴露在函数内部的`this`上，它会指向当前的组件实例。
+        用 `data`、`methods`、`mounted` 等选项分开写。普通方法和钩子里用 `this` 访问组件的数据、计算属性和方法。
 
-        >[`setup()`](https://cn.vuejs.org/api/composition-api-setup)用于在选项式组件中使用组合式API（一个钩子），推荐直接用`<script setup>`替代。
+        > 普通组件用 `setup()` 接入组合式 API，也可以混用两种风格。单文件组件以组合式 API 为主时用 `<script setup>`。[setup()](https://cn.vuejs.org/api/composition-api-setup)
 
-    >选项式API是基于组合式API实现的；Vue 3 仍支持，但新项目通常优先写组合式API。
+        > 两种 API 风格在 Vue 3 中都受支持。
 
     2. 组合式API（Composition API）
 
         >[Vue 2.7](https://v2.cn.vuejs.org/v2/guide/migration-vue-2-7.html#与-Vue-3-的行为差异)、Vue 3的内置功能。对于更老的Vue 2版本，安装[composition-api](https://github.com/vuejs/composition-api)后支持。
 
-        通过组合式API，我们可以使用导入的API函数来描述组件逻辑。定义数据变量、方法、生命周期、父子通信的方式都与选项式API不同。`setup()`/`<script setup>`中不再依赖组件实例的`this`，通常可以认为 `this === undefined`。
+        用导入的函数声明状态、注册钩子，同一功能写在一起。`setup()` 里 `this` 是 `undefined`，`<script setup>` 里直接用顶层变量。
+
+        Vue 2.7 也支持 `<script setup>`，底层仍用 getter/setter。对普通可扩展对象，2.7 里 `reactive(obj) === obj`，Vue 3 返回新代理。所以 2.7 新增属性、按下标替换数组项仍受 Vue 2 限制。[Vue 2.7 行为差异](https://v2.vuejs.org/v2/guide/migration-vue-2-7.html#Behavior-Differences-from-Vue-3)
 
         >[优势](https://cn.vuejs.org/guide/extras/composition-api-faq.html)
 1. `:属性名`（等价于`v-bind:同名="同名"`、`:同名="同名"`）
 
-    若 attribute名称 与 绑定的js值的名称 相同，则可以进一步简化缩写，省略`="绑定值"`。
+    Vue 3.4+ 同名可简写，e.g. `<img :src>` 等价于 `<img :src="src">`。
 1. 深度选择器
 
-    | 写法        | Vue版本支持  | 预处理器支持    | 官方推荐  | 备注 |
-    |------------|-------------|--------------|----------|--------------------------|
-    | `>>>`      | Vue 2       | ❌           | ❌       | 原生CSS，预处理器不兼容 |
-    | `/deep/`   | Vue 2       | ✅           | ❌       | Vue 3已废弃，部分构建工具可能兼容但会警告 |
-    | `::v-deep` | Vue 2 / Vue 3兼容旧写法 | ✅           | ❌       | Vue 3 中旧组合器写法已废弃，优先用 `:deep()` |
-    | `:deep()`  | Vue 3       | ✅           | ✅       | 当前最佳实践。与Composition API兼容 |
+    | SFC 的 `<style scoped>` 写法 | 使用场景 |
+    |---|---|
+    | `>>>` | 旧版 vue-loader 支持。Sass 等预处理器可能无法解析。 |
+    | `/deep/`、`::v-deep` 组合器 | 旧项目常见的别名。升级到 Vue 3 时改为函数形式。 |
+    | `:deep(.child)` | Vue 3 推荐写法，如 `.card :deep(.title) { color: red; }` 可匹配卡片内子组件的标题。 |
+
+    这些选择器由 SFC 工具链编译，与组件使用哪种 API 风格无关。[Vue 2 深度选择器](https://vue-loader.vuejs.org/guide/scoped-css.html#deep-selectors) · [Vue 3 组件样式](https://vuejs.org/api/sfc-css-features.html#deep-selectors)
 1. 当同时存在于一个节点上时，`v-if`比`v-for`的优先级更高（与 Vue 2 相反）
 
-    >最稳妥的写法仍然是不要把二者放在同一个节点上，而是先过滤数据，再渲染列表。
+    >按项过滤时，先用计算属性筛选数据，再遍历结果。要控制整个列表是否显示，把 `v-if` 放到外层容器上。
 
     <details>
-    <summary>这意味着<code>v-if</code>的条件将无法访问到<code>v-for</code>作用域内定义的变量别名</summary>
+    <summary><code>v-if</code> 读不到同一元素上 <code>v-for</code> 定义的别名</summary>
 
     ```vue
-    <!-- 这会抛出一个错误，因为属性 todo 此时没有在该实例上定义 -->
+    <!-- Vue 3 反例：判断条件时还没有 todo 这个局部变量 -->
     <li v-if="!todo.isComplete" v-for="todo in todos">
       {{ todo.name }}
     </li>
+
+    <!-- 需要逐项判断时也可这样分开写，key 放在 template 上 -->
+    <template v-for="todo in todos" :key="todo.id">
+      <li v-if="!todo.isComplete">{{ todo.name }}</li>
+    </template>
     ```
     </details>
 1. 内置组件
 
-    1. `<Teleport>`将一个组件内部的一部分模板“传送”到该组件的 DOM 结构外层的位置去
-    1. `<Suspense>`统一协调异步依赖，在等待异步组件或异步setup完成时渲染loading状态
+    1. `<Teleport to="body">` 把弹窗渲染到 body，组件父子关系、props、依赖注入都不变。目标容器通常要先存在。Vue 3.5+ 可用 `<Teleport defer to="#dialogs">` 等待同一轮挂载或更新中稍后出现的容器。若容器要等异步请求后才出现，用 `v-if` 等它就绪再挂载 Teleport。
+    1. `<Suspense>` 首次渲染时等待子树的异步依赖（如 `async setup()`），期间显示 `#fallback`。普通 `onMounted()` 里的请求不会让它等待。Vue 3.5 仍标为实验性 API。[Suspense](https://vuejs.org/guide/built-ins/suspense.html)
 1. 支持Fragments（片段）
 
-    允许：`<template>多个节点</template>`（组件不再被强制要求只有一个根节点）
+    组件可以有多个根节点，e.g. `<template>多个节点</template>`。
 1. `$attrs`、`inheritAttrs`区别
 
     | 特性 | Vue 2 | Vue 3 |
     |------|-------|-------|
     | `$attrs`是否包含`class`、`style` | ❌ 不包含 | ✅ 包含 |
     | 事件监听器存储位置 | `$listeners` | `$attrs`（已移除 ~~`$listeners`~~） |
-    | 事件名 | `$listeners`中保持原样（事件名的大小写、`-`不会做任何变化） | `$attrs`中`@click`转化为`onClick`这样的驼峰事件名（`@`前缀被移除，事件名转为驼峰） |
-    | `inheritAttrs`影响（并非影响`$attrs`） | 影响**根元素**`不被认作props`的attribute传递，除了`class`、`style` | 影响**根元素**`不被认作props`的attribute传递，包括`class`、`style` |
-    | `$attrs`包含内容 | 除了`class`、`style`、`props`、`事件`之外的attributes（属性名的大小写、`-`不会做任何变化） | 除了`props`、`defineEmits`注册事件之外的attributes（属性名的大小写、`-`不会做任何变化）、`v-on`监听器（不只是原生事件，只要是未被`defineEmits`注册的。`@click`转化为`onClick`这样的驼峰事件名） |
+    | 事件名 | `$listeners` 保留大小写和 `-` | 普通监听器以 `on` 开头，e.g. `@click` → `onClick`、`@save-draft` → `onSaveDraft` |
+    | `inheritAttrs: false` | 关闭根元素自动透传，`class`、`style` 除外 | 连 `class`、`style` 一起关闭。两版都不改变 `$attrs` 内容 |
+    | `$attrs` 包含什么 | props 没接收的普通 attribute | props、emits 没接收的 attribute 和监听器，e.g. `$attrs['data-id']`、`$attrs.onClick`。不含保留的 `key`、`ref` |
 
-    - 若组件有多个根元素（Fragments），则不会默认添加在多个根元素上（`inheritAttrs: true（默认）`会在单独一个根元素上添加attribute）
-
-        可以通过组件的`$attrs`属性来指定接收的元素：
+    - 多个根节点时，自己选一个绑定 `$attrs`。下例把 class、ARIA 属性和未声明事件的监听器都传给段落。
 
         ```vue
         <template>
-          <!--  显式使用 $attrs 设置父级传递的class -->
-          <p :class="$attrs.class">Hi!</p>
+          <p v-bind="$attrs">Hi!</p>
           <span>This is a child component</span>
         </template>
         ```
 
-    - `$attrs`仅在template中，在`<script setup>`可以通过`useAttrs()`获取相同内容的对象（不相等），二者都不具有响应性。
-1. `$slots`是唯一的插槽 API，所有插槽（包含Vue 2不包含的作用域插槽）都通过它访问，`vm.$slots.名字`返回函数（Vue 2返回VNode）。
+    - 模板用 `$attrs`，选项式用 `this.$attrs`，`setup(props, ctx)` 用 `ctx.attrs`，`<script setup>` 用 `useAttrs()`。都能读到最新值，要侦听变化就声明成 prop。[透传 Attributes](https://cn.vuejs.org/guide/components/attrs.html)
+1. Vue 2 的 `$slots.name` 是普通插槽的 VNode 数组。Vue 2.6+ 可用 `$scopedSlots.name` 以函数形式访问普通插槽和作用域插槽。
 
-    - ~~$scopedSlots~~已废弃。
-    - `useSlots`从 setup 上下文中返回 slots 对象，其中包含父组件传递的插槽。这些插槽为可调用的函数，返回虚拟 DOM 节点。用于`<script setup>`中的，因为在`<script setup>`中无法获取 setup 上下文对象。
+    - Vue 3 移除了 `$scopedSlots`，两种插槽都从 `$slots` 取函数。
+    - `<script setup>` 用 `useSlots()` 取插槽。渲染函数里调用 `slots.default?.()` 或 `slots.item?.({ item })` 拿到 VNode 数组。[插槽统一](https://v3-migration.vuejs.org/breaking-changes/slots-unification.html)
 1. `v-model`
 
-    >`defineModel`返回的是`ref`，支持解构返回`[model值, 修饰符对象]`
+    > Vue 3.4+ 的 `defineModel()` 返回模型 ref。需要读取修饰符时可用数组解构。同一组件中，每个模型名只声明一次。
     >
     >```js
-    >// 无论传不传修饰符，都可以写成 解构或不解构 的方式。都能正确赋值变量
-    >const model1 = defineModel()                // 无论传不传修饰符，model1都是ref对象
-    >const [model1, modifiers1] = defineModel()  // 无论传不传修饰符，model1都是ref对象，modifiers1都是对象（空对象或{修饰符:true}）
+    >const [model, modifiers] = defineModel()
+    >// 不读取修饰符时，上面一行可以写成 const model = defineModel()
     >```
 
     1. `v-model:xx`
 
-        1. `v-model`默认：props`modelValue`+事件`update:modelValue` 或 `defineModel()`
-        2. `v-model:xx`修改为：props`xx`+事件`update:xx` 或 `defineModel('xx')`
-    1. `v-model.修饰符`（除了`.trim`、`.number`、`.lazy`之外，也支持自定义修饰符）
+        1. `v-model` 默认对应 `modelValue` prop 和 `update:modelValue` 事件。子组件可写 `defineModel()`。
+        2. `v-model:xx` 对应 `xx` prop 和 `update:xx` 事件。子组件可写 `defineModel('xx')`。
+    1. `v-model.修饰符`（文本框的 `.lazy` 会改为监听 `change`，自定义组件可读取修饰符并实现对应行为）
 
         1. defineModel
 
             ```js
             const [model, modifiers] = defineModel({
+              type: String,
               set(value) {
-                if (modifiers.自定义修饰符) {
-                  return value的相关
-                }
-                return value
-              },
-              // get (value) {
-              //   return value
-              // }
+                return modifiers.uppercase ? value.toUpperCase() : value
+              }
             })
-            console.log(modifiers) // { 自定义修饰符: true或不存在 }
+            // 父级写 <NameInput v-model.uppercase="name" /> 时，
+            // 子级更新 model.value 会将大写字符串传回父级。
             ```
-        2. 传入子级的props增加`modelModifiers`属性：`modelModifiers.自定义修饰符: true 或 undefined不存在`
+        2. 手动声明 props 时，默认模型从 `modelModifiers` 读取。父级传入 `.uppercase` 时，`props.modelModifiers?.uppercase` 为 `true`。
     1. `v-model:xx.修饰符`
 
         1. defineModel
 
             ```vue
-            // 父
+            <!-- 父组件的模板片段 -->
             <UserName
               v-model:first-name.capitalize="first"
               v-model:last-name.uppercase="last"
             />
+            ```
 
-            // 子
+            ```vue
+            <!-- 子组件读取修饰符 -->
             <script setup>
             const [firstName, firstNameModifiers] = defineModel('firstName')
             const [lastName, lastNameModifiers] = defineModel('lastName')
@@ -182,7 +178,7 @@
         2. props、emits
 
             ```vue
-            // 子
+            <!-- 子组件也可以显式声明 props 和事件 -->
             <script setup>
             const props = defineProps({
               firstName: String,
@@ -197,31 +193,22 @@
             </script>
             ```
 
-    ```vue
-    // Parent.vue
-    <Child v-model="countModel" />
+    父组件模板中，`<Child v-model="name" />` 会展开为 `<Child :model-value="name" @update:model-value="name = $event" />`。子组件可用以下任一种实现。
 
-    // Child.vue
+    ```vue
+    <!-- Child.vue，Vue 3.4+ -->
     <script setup>
-    const model = defineModel() // Vue 3.4+
+    const model = defineModel({ type: String, required: true })
     </script>
     <template>
       <input v-model="model" />
     </template>
+    ```
 
-
-    等价于：
-
-
-    // Parent.vue
-    <Child
-      :modelValue="foo"
-      @update:modelValue="$event => (foo = $event)"
-    />
-
-    // Child.vue
+    ```vue
+    <!-- Child.vue，显式声明 prop 和事件 -->
     <script setup>
-    const props = defineProps(['modelValue'])
+    const props = defineProps({ modelValue: { type: String, required: true } })
     const emit = defineEmits(['update:modelValue'])
     </script>
     <template>
@@ -230,27 +217,27 @@
         @input="emit('update:modelValue', $event.target.value)"
       />
     </template>
-
-
-    // 可选参数
-    defineModel([名, ]{
-      type: 类型,
-      required: true/false,
-      default: 值,    // 如果为 defineModel prop 设置了一个 default 值且父组件没有为该 prop 提供任何值，会导致父组件与子组件之间不同步
-      set(value){ return value的相关 },
-      get(value){ return value的相关 }
-    })
     ```
+
+    具名模型也能传选项，e.g. `const title = defineModel('title', { type: String, required: true })`。子组件的 `default` 不会回填父级值为 `undefined` 的 ref。要两边初值一致，就在父级初始化。[组件 v-model](https://cn.vuejs.org/guide/components/v-model.html)
 1. 在子组件上添加原生事件监听器，如`<SonCmp @click="方法">`
 
     | 特性 | Vue 2 | Vue 3 |
     |---|---|---|
-    | `@click` 默认行为 | 所有在子组件的事件都是自定义事件（除非手动加`.native`），需`$emit`触发 | 原生事件，自动绑定到单一根元素（多根元素不会绑定） |
-    | `.native`（监听组件根元素的原生事件，仅在父级引用子组件处添加） | 若需要监听原生事件，则添加 | 已移除，默认效果 |
-    | 事件触发次数 | 仅通过`$emit`触发一次 | 若子组件未通过`defineEmits`声明`click`事件，则父组件的`@click`会作为原生事件绑定到子组件的根元素。此时若子组件`$emit('click')`，则触发2次（原生事件1次 + 自定义事件1次） |
-    | 执行顺序 | 依赖显式`$emit`顺序 | 原生事件先执行，自定义事件后执行 |
-1. **全局**注册组件`const app = createApp(根组件); app.component( 名, 组件 )`
-1. props传参的`validator`支持第二个参数，传入所有的prop组成的对象
+    | 组件上的 `@click` | 默认监听子组件 `$emit` 的事件 | 声明在 emits 里就等子组件发出，否则默认透传到单个根元素 |
+    | 父级监听子组件根元素的原生事件 | 加 `.native` | 已移除 `.native`，靠透传 |
+    | 一次点击触发几次 | 每次 `$emit` 调一次监听器 | 没声明 `click`，根元素收到原生点击，子组件又 `$emit('click')`，父级就会收到两次 |
+
+    封装按钮时二选一。自己控制触发时机，就声明 `emits: ['click']` 并发一次。直接听原生点击，就只透传。试一下，点一次计数应只加 1。[组件事件](https://vuejs.org/guide/components/events.html#declaring-emitted-events) · [透传事件监听器](https://vuejs.org/guide/components/attrs.html#v-on-listener-inheritance)
+1. Vue 2 先 `Vue.component('MyButton', MyButton)`，再 `new Vue({ render: h => h(App) }).$mount('#app')`。Vue 3 在创建的应用内注册。要卸载就留着 `app`，`app.mount()` 返回的是根组件公开实例。[全局 API 迁移](https://v3-migration.vuejs.org/breaking-changes/global-api.html)
+
+    ```js
+    const app = createApp(App)
+    app.component('MyButton', MyButton)
+    app.mount('#app')
+    // 页面退出时可调用 app.unmount()
+    ```
+1. Vue 3.4+ 的 `validator(value, props)` 能读其他已解析的 props。返回 `false` 只在开发环境报警，值照传。[Prop 校验](https://vuejs.org/guide/components/props.html#prop-validation)
 1. 依赖注入
 
     1. `provide`可以直接提供响应式值，后代组件可以由此和提供者建立响应式的联系。
@@ -263,9 +250,9 @@
         ```
     1. `inject( 名 )`、`inject( 名, 默认值 )`、`inject( 名, 工厂函数, true )`
 
-        - Vue 要求 inject()必须在组件的`setup()`或`<script setup>`中同步调用。若在异步回调或非组件上下文中直接调用 inject()，会触发警告。`hasInjectionContext()`可以通过前置检查规避这一问题
+        - 组件初始化时同步调用 `inject()`。祖先提供同名键，取最近的。Vue 3.3+ 用 `hasInjectionContext()` 判断当前能否注入。
     1. **全局**提供依赖`const app = createApp(根组件); app.provide( 名, 值 )`
-    1. 若想确保提供的数据不能被注入方的组件更改，则使用`readonly()`来包装提供的值
+    1. 需要限制注入方写入时，用 `readonly()` 包装响应式值，另提供修改它的方法。
 
         ```vue
         <script setup>
@@ -279,18 +266,20 @@
     ```vue
     <!-- 在供给方组件内 -->
     <script setup>
-    import { provide, ref } from 'vue'
+    import { provide, readonly, ref } from 'vue'
     const location = ref('North Pole')
     function updateLocation() {
       location.value = 'South Pole'
     }
     provide('location', {
-      location,
+      location: readonly(location),
       updateLocation
     })
     </script>
+    ```
 
-    <!-- 在注入方组件 -->
+    ```vue
+    <!-- 在注入方组件内 -->
     <script setup>
     import { inject } from 'vue'
     const { location, updateLocation } = inject('location')
@@ -299,8 +288,8 @@
       <button @click="updateLocation">{{ location }}</button>
     </template>
     ```
-    - 正常使用inject必须在组件实例中（setup内），然而`app.runWithContext(()=>{ return inject('名') })`在应用实例（app）中有效
-1. 在`<script setup>`中，任何**以`v`开头的驼峰式命名的变量**都可以当作 自定义指令
+    - Vue 3.3+ 还可在 `app.runWithContext(() => inject('名'))` 的同步回调内取得该应用通过 `app.provide()` 提供的值。[应用上下文](https://vuejs.org/api/application.html#app-runwithcontext)
+1. 在 `<script setup>` 中，将指令定义命名为 `vMyDirective`，即可在模板中使用 `v-my-directive`。
 
     1. 如果指令是从别处导入的，可以通过重命名来使其符合命名规范：
 
@@ -310,7 +299,7 @@
         </script>
         ```
 
-    >不推荐在组件上使用自定义指令。当组件具有多个根节点时可能会出现预期外的行为：当在组件上使用自定义指令时，它会始终应用于组件的根节点，和透传 attributes 类似；当应用到一个多根组件时，指令将会被忽略且抛出一个警告。和 attribute 不同，指令不能通过 v-bind="$attrs" 来传递给一个不同的元素。
+    > 自定义指令尽量写在元素上。写在组件上只作用于根节点，多根时会忽略并警告。也不能用 `v-bind="$attrs"` 把指令转给其他元素。
 
     2. **全局**注册自定义指令`const app = createApp(根组件); app.directive('自定义指令名', 钩子对象)`
 
@@ -319,20 +308,17 @@
     >
     >```js
     >const myDirective = {
-    >  // 在绑定元素的 attribute 前
-    >  // 或事件监听器应用前调用
+    >  // 在给元素设置属性和绑定事件监听器之前调用
     >  created(el, binding, vnode) {
     >    // 下面会介绍各个参数的细节
     >  },
     >  // 在元素被插入到 DOM 前调用
     >  beforeMount(el, binding, vnode) {},
-    >  // 在绑定元素的父组件
-    >  // 及他自己的所有子节点都挂载完成后调用
+    >  // 元素所在组件及其子节点都挂载后调用
     >  mounted(el, binding, vnode) {},
     >  // 绑定元素的父组件更新前调用
     >  beforeUpdate(el, binding, vnode, prevVnode) {},
-    >  // 在绑定元素的父组件
-    >  // 及他自己的所有子节点都更新后调用
+    >  // 元素所在组件及其子节点都更新后调用
     >  updated(el, binding, vnode, prevVnode) {},
     >  // 绑定元素的父组件卸载前调用
     >  beforeUnmount(el, binding, vnode) {},
@@ -342,7 +328,7 @@
     >```
     >
     >钩子函数参数：
-    >```js
+    >```text
     >el：指令绑定到的元素。这可以用于直接操作 DOM。
     >
     >binding：一个对象，包含以下属性。
@@ -352,30 +338,30 @@
     >  modifiers：一个包含修饰符的对象 (如果有的话)。例如在 v-my-directive.foo.bar 中，修饰符对象是 { foo: true, bar: true }。
     >  instance：使用该指令的组件实例。
     >  dir：指令的定义对象。
-    >  vnode：代表绑定元素的底层 VNode。
+    >vnode：代表绑定元素的底层 VNode。
     >
     >prevVnode：代表之前的渲染中指令所绑定元素的 VNode。仅在 beforeUpdate 和 updated 钩子中可用。
     >```
     ></details>
-1. 插件（Plugins）是一种能为 Vue 添加全局功能的工具代码`const app = createApp(根组件); app.use( 插件, 传递给install函数的第二个参数 )`
+1. 用插件（Plugins）加全局功能，`app.use(插件, 选项)` 把选项传给 `install` 的第二个参数。
 
-    插件没有严格定义的使用范围，但是插件发挥作用的常见场景主要包括以下几种：
+    常见用法
 
-    1. 通过`app.component()`、`app.directive()`注册一到多个全局组件或自定义指令。
-    2. 通过`app.provide()`使一个资源可被注入进整个应用。
+    1. 用 `app.component()`、`app.directive()` 注册全局组件、指令。
+    2. 用 `app.provide()` 给整个应用提供依赖。
     3. 向`app.config.globalProperties`中添加一些全局实例属性或方法
     4. ~~app.mixin()~~（不推荐）
 1. Vue 2全局功能注册在Vue上，Vue 3全局功能注册在app实例上
-1. 已移除~~filters过滤器~~
-1. 已移除 ~~`.sync`~~
-1. `v-memo`
+1. 模板过滤器已移除。展示派生值可用计算属性，带参数的格式化可在模板中调用方法。
+1. `.sync` 已移除。`:title.sync="title"` 可改为 `v-model:title="title"`，子组件通过 `update:title` 通知父级。
+1. `v-memo`（Vue 3.2+）可按依赖数组跳过子树更新，见本节末尾的性能优化示例。
 1. Vue 2的[jsx](https://github.com/vuejs/jsx-vue2)与Vue 3的[jsx](https://github.com/vuejs/babel-plugin-jsx)有区别
 
-    1. Vue 2传递给组件的属性，①**先传递给[`createElement`的第二个参数](https://v2.cn.vuejs.org/v2/guide/render-function.html#深入数据对象)（`class`、`style`、`attrs`、`props`、`domProps`、`on`（`on-名`和`on`）、`nativeOn`、`directives`、`scopedSlots`、`slot`、`key`、`ref`、`refInFor`）**，②剩下未匹配的属性，若是`props`**定义了但未接收到的属性**，则再传递给`props`，③最后未匹配的剩余属性再传递给组件的`attrs`。
-    2. Vue 3传递给组件的属性是传递给[`h`的第二个参数](https://cn.vuejs.org/api/render-function.html#h)，直接就是prop（也是先props，剩下的再attrs），因此也不需要`{...对象}`的写法、也不需要`attrs={对象} props={对象}`写法（会解析成`attrs`和`props`的2个prop）。
-1. 将 Vue 的响应性系统与外部状态管理方案集成的大致思路是：将外部状态放在一个`shallowRef`中。一个浅层的 ref 中只有它的 .value 属性本身被访问时才是有响应性的，而不关心它内部的值。当外部状态改变时，替换此 ref 的 .value 才会触发更新。
+    1. Vue 2 的渲染函数按用途拆分 VNode 数据，如 `createElement(Button, { props: { label }, on: { click: save } })`。常见分组还有 `attrs`、`domProps` 和 `nativeOn`。[Vue 2 渲染函数](https://v2.cn.vuejs.org/v2/guide/render-function.html)
+    2. Vue 3 使用扁平对象，如 `h(Button, { label, onClick: save })`，相应的 JSX 为 `<Button label={label} onClick={save} />`。要转交一组属性时仍可用 `<Button {...attrs} />`。[Vue 3 渲染函数](https://cn.vuejs.org/api/render-function.html#h)
+1. 接入外部状态管理时，可用 `shallowRef` 保存外部状态。它只跟踪 `.value`，不会把普通对象的内部字段转为响应式。外部系统更新后，替换整个 `.value`。若原地修改了内部字段且引用没变，可调用 `triggerRef`。
 
-    1. `shallowRef()`：`ref()`的浅层作用形式；`shallowReactive()`：`reactive()`的浅层作用形式；`shallowReadonly()`：`readonly()`的浅层作用形式。
+    1. `shallowRef()`、`shallowReactive()`、`shallowReadonly()` 分别是 `ref()`、`reactive()`、`readonly()` 的浅层版本。
 
         ```js
         const state = shallowRef({ count: 1 })
@@ -423,22 +409,22 @@
         state.nested.bar++
         ```
 
-        - 手动触发`triggerRef(shallowRef返回对象)`
+        - 若要手动通知依赖，接着第一个例子写 `state.value.count++`、`triggerRef(state)`。若内部对象本来就是响应式代理，读取其属性时仍会收集该属性的依赖。
 1. <details>
 
     <summary>虚拟DOM的diff算法不同</summary>
 
     1. Vue 2
 
-        双端比较，递归遍历两个虚拟DOM树，并比较每个节点上的每个属性（有点暴力算法），来确定实际DOM的哪些部分需要更新。无静态优化，每次更新递归对比所有节点，即使内容未变化。
+        有 key 的子节点列表会从两端比对并复用节点。Vue 2 的模板编译器也会标记静态子树，使更新时可以跳过它们。[Vue 2 编译器源码](https://github.com/vuejs/vue/blob/v2.7.16/src/compiler/optimizer.ts)
     2. Vue 3
 
-        1. 通过计算新旧节点索引映射表，仅移动非递增序列中的节点，减少 DOM 操作次数（LIS算法）
-        2. 编译时通过 PatchFlag 标记动态属性（如文本、class），Diff 时直接跳过静态节点
-        3. 将模板划分为动态区块后仅追踪动态节点集合（​Block Tree）
+        1. 对有 key 的列表，先从首尾匹配。中间仍需重排时，在可复用的旧节点索引中找出最长递增子序列（LIS），保留这组节点的位置，移动其余需要重排的节点。
+        2. 模板编译器可缓存静态节点，用 patch flag 标注文本、class 等动态部分。
+        3. 编译器组织的区块（block）记录动态后代，更新时可直接访问这些节点。[Vue 3 渲染机制](https://vuejs.org/guide/extras/rendering-mechanism.html)
     </details>
-1. Vue 2支持Flow；Vue 3支持ts
-1. 新版本[devtools](https://github.com/vuejs/devtools)支持Vue 3，旧版本[devtools-v6](https://github.com/vuejs/devtools-v6)支持Vue 2。若2个插件一起启动则无法工作。
+1. Vue 2 和 Vue 3 的应用都可使用 TypeScript。Vue 2 早期核心源码使用 Flow，Vue 2.7 已包含 TypeScript 源码，Vue 3 核心用 TypeScript 编写。[Vue 2 的 TypeScript 支持](https://v2.vuejs.org/v2/guide/typescript.html)
+1. 调试 Vue 3 可使用 [Vue DevTools](https://github.com/vuejs/devtools)，Vue 2 项目可使用 [DevTools v6](https://github.com/vuejs/devtools-v6)。同一浏览器装有多个版本时，可只启用当前项目需要的扩展。
 1. 单文件组件（*.vue）
 
     1. 最多可以包含一个顶层`<template>`块
@@ -464,7 +450,7 @@
 
     1. `scoped`
 
-        1. 默认情况下，作用域样式不会影响到`<slot/>`渲染出来的内容，因为它们被认为是父组件所持有并传递进来的。使用`:slotted`伪类以明确地将插槽内容作为选择器的目标：
+        1. `<slot/>` 的内容归父组件，子组件的作用域样式默认管不到。用 `:slotted` 选中它。
 
             ```vue
             <style scoped>
@@ -473,7 +459,7 @@
             }
             </style>
             ```
-        2. 如果想让其中一个样式规则应用到全局，比起另外创建一个`<style>`，可以使用`:global`伪类来实现：
+        2. 单条规则要全局生效，用 `:global` 就行，省得另写一个 `<style>`。
 
             ```vue
             <style scoped>
@@ -484,7 +470,7 @@
             ```
     2. `module`
 
-        一个`<style module>`标签会被编译为 CSS Modules 并且将生成的 CSS class 作为`$style`对象暴露给组件：
+        `<style module>` 编译成 CSS Modules，组件从 `$style` 取生成的 class。
 
         ```vue
         <template>
@@ -511,7 +497,7 @@
             }
             </style>
             ```
-        - 可以通过`useCssModule`API 在`setup()`和`<script setup>`中访问注入的 class。对于使用了自定义注入名称的`<style module="名称">`块，`useCssModule`接收一个匹配的 module attribute 值作为第一个参数：
+        - 在 `setup()` 或 `<script setup>` 里用 `useCssModule()` 取 class。写了 `<style module="名称">` 就传同名参数 `useCssModule('名称')`。
 
             ```js
             import { useCssModule } from 'vue'
@@ -523,19 +509,19 @@
             // 具名情况下，返回 <style module="classes"> 的 class
             useCssModule('classes')
             ```
-      3. `<style>`里的`v-bind(变量名 或 '变量名.属性名')`
+    3. `<style>` 中的 `v-bind()` 可将组件状态绑定到 CSS 属性。例如脚本声明 `const color = ref('red')` 后，`.label { color: v-bind(color); }` 会随之更新。表达式用引号包裹，如 `v-bind('theme.color')`。
 
 ### Vue 3的组合式API
 
 >[Vue 3 API 参考](https://cn.vuejs.org/api/)
 
-1. 不像react的函数组件（每次渲染，都执行一遍函数），`<script setup>`中的代码会在每次组件实例被创建的时候仅执行一次，通过响应式系统追踪依赖
-1. `reactive()`只接受引用数据类型（创建Proxy对象以引用数据类型对象作为目标，具有响应性）；`ref()`可以接受任何值类型（包括组件或DOM，此时建议初始化为`ref(null)`或`ref([])`），会返回一个ref对象，并在`.value`属性下暴露内部值（使`.value`的值具有响应性）。
-1. Ref 具有深层响应性（`ref`、`reactive`、等）
+1. `<script setup>` 中的初始化代码在每个组件实例创建时执行一次，后续渲染由响应式依赖驱动。
+1. `reactive()` 用于普通对象、数组及 Map、Set 等集合，不接受基本类型。`ref()` 可以保存任意值，在脚本中通过 `.value` 读写。
+1. 普通 `ref()` 持有对象时会对其进行深层响应式转换，`reactive()` 默认也支持嵌套更新。
 
-    Vue 3对具有深层响应性的代理对象 **新增属性** 能够保证新增属性的响应性。
+    通过代理给普通对象新增属性，之后读写它也能参与响应式更新。
 
-    >Vue 2需要用`Vue.set`或`vm.$set`（Vue 3已废弃）才能新增属性，直接`vm.新属性 = 值`不具有响应性。
+    > Vue 2 中，给已观察的嵌套对象新增响应式属性需要 `Vue.set` 或 `vm.$set`，根级数据属性应预先在 `data` 中声明。Vue 3 可直接在响应式代理上新增属性。
 
     <details>
     <summary>e.g. </summary>
@@ -545,32 +531,30 @@
     const data = ref({  // reactive效果相同
       a: { b: { c: 1, d: [{ e: 1 }] } },
     })
-    // 都会保持响应性
+    // 依次修改、替换和新增字段，保持 a.b.d 的结构，便于重复调用。
     function changeData() {
       data.value.a.b.d[data.value.a.b.d.length - 1].e = 2
       data.value.a.b.d.push({ e: 3 })
     }
     function changeData2() {
-      data.value.a = { b: 1 }
+      data.value.a = { b: { c: 2, d: [{ e: 4 }] } }
     }
     function changeData3() {
-      data.value.a.b = 2
+      data.value.a.b = { c: 3, d: [{ e: 5 }] }
     }
     function changeData4() {
       data.value.a.f = 2
     }
     ```
     </details>
-1. 解包（.value）与自动解包（automatically unwrapped。不需要手动输入`.value`就能返回`.value`的值）
+1. 什么情况下能省掉 ref 的 `.value`（自动解包）？
 
-    >自动解包：自动浅层解包。
+    1. `<script setup>` 的顶层绑定可直接用于模板。e.g. `const count = ref(0)` 在模板里写 `count + 1`。普通对象里的 ref 参与运算要加 `.value`，单独作为文本插值的最终结果时会自动解包。[模板中的 ref 解包](https://vuejs.org/guide/essentials/reactivity-fundamentals.html#caveat-when-unwrapping-in-templates)
 
-    1. 在组件的`<script setup>`中的**顶层的导入、声明的变量、函数**可在同一组件的`模板`中直接使用（有包裹的对象会在模板中自动浅层解包，因此不需要再手动 ~~`.value`~~）。
+        `<script setup>` 每个实例执行一次，里面创建的 ref 通常各用各的。从模块导入同一个 ref 就会共享它。
 
-        >`<script setup>`里面的代码会被编译成组件`setup()`函数的内容。这意味着与普通的`<script>`只在组件被首次引入的时候执行一次不同，`<script setup>`中的代码会在每次组件实例被创建的时候执行。因此顶层的变量、函数 不会在多个组件中~~共享~~。可以理解为：`<script>`执行一遍后，`export default`的是组件，因此可以在导出之外的代码中包含共用的变量、方法；`<script setup>`就是`setup()`钩子里的代码，同一个组件不同实例间没有任何共用的逻辑。
-
-        1. 有包裹的对象（`isRef()`返回`true`）：`ref()`、`shallowRef()`、`customRef()`、`computed()`、`toRefs()`、`toRef()`（、`pinia`的`storeToRefs()`）
-        2. 无包裹的对象（`isRef()`返回`false`，普通引用数据类型、普通基本数据类型也返回`false`）：`reactive()`、`shallowReactive()`、`readonly()`、`shallowReadonly()`
+        1. `ref()`、`shallowRef()`、`customRef()`、`computed()` 和 `toRef()` 可返回 ref。`toRefs()` 和 Pinia 的 `storeToRefs()` 返回普通对象，属性值才是 ref。
+        2. `reactive()`、`shallowReactive()`、`readonly()`、`shallowReadonly()` 返回代理。能否解包要看代理和容器类型。
     1. `ref`的自动解包逻辑
 
         1. `ref`对象作为`reactive()`返回对象的属性时，会自动解包
@@ -597,8 +581,8 @@
             console.log(count.value) // 1
             ```
             </details>
-        1. `ref`对象作为`shallowReactive()`返回对象的属性时 或 `shallowReadonly()`返回对象的属性时，不会~~自动解包~~
-        1. `ref`对象作为`reactive()`返回对象的数组或集合的项时，不会~~自动解包~~
+        1. `shallowReactive()`、`shallowReadonly()` 的 ref 属性不自动解包。
+        1. 响应式数组按下标取出的 ref、响应式 `Map` 用 `get()` 取出的 ref 都需要显式读 `.value`。
 
             <details>
             <summary>e.g. </summary>
@@ -618,45 +602,48 @@
             若`ref`是文本插值的最终计算值（即`{{ }}`标签），则它将被解包。
 
             ```vue
-            const count = ref(0)          // 顶级属性count
-            const object = { id: ref(1) } // 顶级属性object；非顶级属性id
-            const { id } = object         // 顶级属性id
+            <script setup>
+            import { ref } from 'vue'
+            const count = ref(0)
+            const object = { id: ref(1) }
+            const { id } = object
+            </script>
 
             <template>
-            {{ count + 1 }} ✅
-            {{ object.id + 1 }} ❌ => [object Object]1
-            {{ object.id.value + 1 }} ✅
-            {{ object.id }} ✅ 若`ref`是文本插值的最终计算值（即`{{ }}`标签），则它将被解包。该特性仅仅是文本插值的一个便利特性，等价于 {{ object.id.value }}
-            {{ id + 1 }} ✅
+              <p>{{ count + 1 }}</p>           <!-- 1，count 是顶层 ref -->
+              <p>{{ object.id + 1 }}</p>       <!-- [object Object]1，普通对象内的 ref 参与运算 -->
+              <p>{{ object.id.value + 1 }}</p> <!-- 2，显式读取后运算 -->
+              <p>{{ object.id }}</p>           <!-- 1，ref 是文本插值的最终结果 -->
+              <p>{{ id + 1 }}</p>              <!-- 2，id 是顶层 ref -->
             </template>
             ```
-1. 响应式对象 整体替换
+1. 响应式对象的整体替换
 
-    1. `reactive()`（、`shallowReactive()`）返回的对象：
+    1. `reactive()`、`shallowReactive()` 返回的代理
 
-        >1. 只能在「属性层面」更新，不能替换整个proxy
-        >2. 对同一个对象多次调用`reactive()`，Vue返回的是同一个proxy
-        >3. 对一个已存在的代理对象调用`reactive()`会返回这个已存在的代理对象本身
+        >1. 重新给局部变量赋值不会通知依赖旧代理的代码。要沿用同一个代理，就修改它的属性。
+        >2. 对同一个普通对象多次调用 `reactive()`，Vue 返回同一个代理。
+        >3. 再对这个代理调用 `reactive()`，返回的仍是它自己。
 
         ```js
         const state = reactive({ a: 1, b: 2 })
 
-        Object.assign(state, { a: 100, b: 200 })  // ✅ 可以整体替换，响应式保留
+        Object.assign(state, { a: 100, b: 200 })  // ✅ 更新已有代理上的属性，未列出的属性会保留
 
-        // 不能赋值替换：state = { a: 100, b: 200 }  // ❌ 响应式丢失
+        // 如果改用 let 并重新给 state 赋值，已持有旧代理的代码仍指向旧对象。
         ```
-    2. `ref()`（、`shallowRef()`）返回的对象：
+    2. `ref()`、`shallowRef()` 返回的 ref
 
-        >ref本质是对任意值（包括对象）的响应式"壳子"，替换 .value 等于换了一个新引用。
+        >保留 ref 本身，给 `.value` 赋一个新对象，依赖它的代码就能读到新值。
 
         ```js
         const state = ref({ a: 1, b: 2 })
 
         state.value = { a: 100, b: 200 }          // ✅ 可以整体替换，响应式保留
         ```
-1. 复杂`reactive`赋值
+1. 替换 `reactive()` 对象里的数组、对象属性
 
-    >`ref`代理对象直接`.value =`赋新值，或类似`reactive`赋值的方式都行。
+    >`ref` 持有深层响应式对象时也可以这样改，脚本里先取 `.value`。
 
     ```js
     const apiData = reactive({
@@ -669,20 +656,16 @@
     })
 
     // 数组可以直接赋值，Vue 会自动处理。
-    apiData.list = 新数组
-    // 对象最好不要整体替换，用Object.assign 或 手动更新属性 或 赋值给reactive包裹的新对象
-    Object.assign(apiData.pagination, 新对象) // 或：apiData.pagination = reactive(新对象) // 真实业务一般只会更新total，因此也可以直接apiData.pagination.total = 新值
+    apiData.list = [{ id: 1 }]
+    // 对象属性也可以直接替换。若其他代码持有原 pagination 引用，则用 Object.assign 原地更新。
+    apiData.pagination = { current: 1, pageSize: 10, total: 1 }
     ```
-1. 不能解构：
+1. 解构时区分值、代理和编译器改写
 
-    >只是不能直接解构，不是不能使用，①可以通过特殊函数包裹后的解构使用（`toRefs`、`pinia`的`storeToRefs`），②也可以不解构直接`.属性`使用。
-
-    1. `reactive()`返回的对象、`setup(props)`的`props`、`vue-router`的`useRoute()`返回的对象：需要用`toRefs()`才能解构
-    2. `pinia`的store：需要用`pinia`的`storeToRefs`才能解构
-    3. `ref`的`.value`手动解包后不是响应式对象：一般直接`.value`去操作，不会进行解构（除非`const object = { id: ref(1) }`需要`const {id} = object`解构为顶级属性）
-
-    - 支持解构：`toRefs()`、`pinia`的`storeToRefs()`、`defineProps()`、`defineModel()`
-1. `toRefs`、`toRef`创建的 ref 与其源属性保持同步：改变源属性的值将更新 ref 的值，反之亦然。
+    1. 从普通 `reactive()` 对象、`setup(props)` 的 props 或 `ref.value` 解构，只拿到当时的值。嵌套对象可能仍是代理，但父级换了对象，你拿着的还是旧引用。要跟着变，传 `() => state.field` 或 `toRef(state, 'field')`。
+    2. Vue 3.5+ 编译器会改写同一 `<script setup>` 里从 `defineProps()` 直接解构出来的属性读取。传给组合式函数仍要写 `() => id`，`useDetail(id)` 只传当时的值。3.4 及以前默认用 `const props = defineProps(...)` 配合 `() => props.id`。[响应式 props 解构](https://vuejs.org/api/sfc-script-setup.html#reactive-props-destructure)
+    3. Pinia 的 state 和 getter 可用 `storeToRefs(store)` 解构，action 可以直接从 store 解构。`defineModel()` 的数组解构则用于取得模型 ref 和修饰符。
+1. `toRef(state, 'foo')` 和 `toRefs(state).foo` 都能跟踪源属性。源属性可写时，给 ref 赋值也会改到源对象。props 的只读约束仍然有效。Vue 3.3+ 可用 `toRef(() => props.foo)` 得到只读 ref，传给组合式函数。
 
     ```js
     const state = reactive({
@@ -691,7 +674,7 @@
     })
 
     // 双向 ref，会与源属性同步
-    const fooRef = toRef(state, 'foo')    // 不同于：const fooRef = ref(state.foo)，tate.foo是一个纯数值
+    const fooRef = toRef(state, 'foo')    // 不同于：const fooRef = ref(state.foo)，state.foo是一个纯数值
 
     // 更改该 ref 会更新源属性
     fooRef.value++
@@ -711,7 +694,7 @@
     console.log(state.foo) // 5
     ```
 
-    - `toRefs()`在调用时只会为源对象上可以枚举的属性创建 ref。若要为可能还不存在的属性创建 ref，则改用`toRef()`
+    - `toRefs()` 只处理调用时已有的可枚举属性。属性可能还没加，用 `toRef()`。
 
         ```js
         const state = reactive({
@@ -734,21 +717,21 @@
         ```
 1. `toRaw`
 
-    返回由`reactive()`、`readonly()`、`shallowReactive()`、`shallowReadonly()`、`ref().value`、`shallowRef().value`代理对应的原始对象。
+    `toRaw(proxy)` 取回原对象，传普通对象就原样返回。`shallowRef(obj).value` 已保留原对象，通常不用再取。直接改原对象会绕过更新通知。[toRaw](https://vuejs.org/api/reactivity-advanced.html#toraw)
 1. `markRaw`
 
-    将一个对象标记为不可被转为代理。返回该对象本身。
+    `markRaw(obj)` 标记并返回原对象，例如不希望被代理的第三方类实例。标记只作用于对象本身。若将它的某个普通子对象单独放进 `reactive()`，再读出来仍可能是代理，和原子对象做 `===` 比较就会得到 `false`。
 1. `computed`
 
-    >返回值为一个计算属性`ref`。
+    > 返回计算属性 ref，按响应式依赖缓存结果。getter 应只计算并返回值，网络请求、DOM 修改等副作用放在侦听器或事件处理器中。
 
-    1. 上一次返回的值：第一个参数`computed((previous) => {/* 按需return */})`；
+    1. Vue 3.4+ 的组合式写法可以在 getter 第一个参数中读取上一次结果，例如 `computed(previous => count.value <= 3 ? count.value : previous)`。首次计算时 `previous` 为 `undefined`。
     2. 可写计算属性：`computed({ get(previous) {/* 按需return */}, set(newValue) { /* 特殊设置给其他值 */ } })`
 
-        >Vue 2也有get（但没有参数）、set写法。
+        >同样在 Vue 3.4+，选项式 `computed` 的 getter 要用**第二个**参数拿上次的结果，如 `get(_, previous) { … }`。Vue 2 也能写 `get` 和 `set`，但没有这个 `previous` 参数。
 1. 侦听器
 
-    1. `watch(响应式对象 或 () => 包含响应式对象的表达式, (new, old, onCleanup) => {}, 配置对象)`、`watch([多个响应式对象 或 getter函数], ([new1, new2,], [old1, old2,], onCleanup) => {}, 配置对象)`
+    1. `watch(source, (newValue, oldValue, onCleanup) => {}, options)` 可以侦听 ref（包括计算属性）、响应式对象、getter 或由这些来源组成的数组。默认先收集依赖，来源变化后才调用回调。
 
         ```js
         const obj1 = reactive({ count: 0 })
@@ -770,12 +753,12 @@
           (count) => {console.log(`Count: ${count}`)},
         )
         watch(
-          () => obj2.value.count + obj1.count + 2,  // 包含响应式对象即可
+          () => obj2.value.count + obj1.count + 2,  // 任一依赖变化就重新求和，和变了才调用回调
           (count) => {console.log(`Count: ${count}`)},
         )
         ```
 
-        - **直接给`watch()`传入一个响应式对象，会隐式地创建一个深层侦听器**——该回调函数在所有嵌套的变更时都会被触发。相比之下，一个返回响应式对象的 getter 函数，只有在返回不同的对象时，才会触发回调
+        - **直接传响应式对象，默认深层侦听**，改嵌套属性也会触发。传返回这个对象的 getter，默认要换个对象才触发。
 
             ```js
             const state = reactive({ someObject: { count: 0 } })
@@ -786,7 +769,7 @@
               // 注意：`newValue` 此处和 `oldValue` 是相等的
               // 因为它们是同一个对象！
 
-              // 如果修改someObject对象，这个监听器会失效，再也无法触发
+              // 替换 state.someObject 后，此监听器仍侦听旧对象，新对象的变化不会触发它
             })
 
             watch(
@@ -807,32 +790,48 @@
               { deep: true }
             )
             ```
-        - `deep`选项还可以是一个数字，表示最大遍历深度——即 Vue 应该遍历对象嵌套属性的级数。
+        - Vue 3.5+ 可用数字指定 `deep` 最多往下遍历几层。
 
-            >深度侦听需要遍历被侦听对象中的所有嵌套的属性，当用于大型数据结构时，开销很大。因此请只在必要时才使用它，并且要留意性能。
-        - `immediate`、`once`、`flush: 'pre'（默认）或'post'或'sync'`
+            >对象越大，遍历所有嵌套属性越费时。按需限制深度。
+        - Vue 3.5+ 用 `watch(items, callback, { deep: 1 })` 侦听数组 ref 的整体替换、增删等变化。还要听元素内部字段，就加深或直接用字段的 getter。[数组侦听迁移](https://v3-migration.vuejs.org/breaking-changes/watch.html)
+        - `immediate: true` 立即跑一次，`once: true`（Vue 3.4+）跑一次就停。两个一起用，立即执行就用完了这一次。
     1. `watchEffect`（类似：`watchPostEffect`、`watchSyncEffect`）
 
-        追踪以下期间的所有依赖项从而触发回调：在同步执行期间 或 异步回调的第一个`await`正常工作之前。
+        默认立即执行一次，自动跟踪同步读取的依赖。`watchEffect(async () => …)` 只跟踪第一次 `await` 前读到的值，e.g. 下例的 `todoId.value`。`watch` 则只跟踪显式传入的来源，回调里额外读取的值不参与触发。
 
         ```js
-        watchEffect(async () => {
-          const response = await fetch(
-            `https://jsonplaceholder.typicode.com/todos/${todoId.value}`
-          )
-          data.value = await response.json()
+        import { ref, watchEffect } from 'vue'
+
+        const todoId = ref(1)
+        const data = ref(null)
+        const error = ref(null)
+
+        watchEffect(async (onCleanup) => {
+          const id = todoId.value
+          const controller = new AbortController()
+          onCleanup(() => controller.abort())
+          error.value = null
+          data.value = null
+          try {
+            const response = await fetch(`/api/todos/${id}`, { signal: controller.signal })
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            const todo = await response.json()
+            if (!controller.signal.aborted) data.value = todo
+          } catch (err) {
+            if (!controller.signal.aborted) error.value = err
+          }
         })
         ```
     1. 副作用清理
 
-        当侦听器失效并准备重新运行时会被调用：
+        侦听器重新运行前或停止时会执行已登记的清理函数，适合取消上一次请求、移除监听器或清除定时器。
 
-        1. `onWatcherCleanup`
+        1. `onWatcherCleanup`（Vue 3.5+）
 
-            必须在`watchEffect`效果函数或`watch`回调函数的同步执行期间调用：不能在异步函数的 await 语句之后调用它。
-        2. onCleanup 函数还作为`watch`回调函数的第三个参数，以及`watchEffect`作用函数的第一个参数：
+            在 `watchEffect` 函数或 `watch` 回调里同步调用，放在第一次 `await` 前。
+        2. 也可以用 `onCleanup`，它是 `watch` 回调的第三个参数、`watchEffect` 函数的第一个参数。
 
-            >通过函数参数传递的 onCleanup 与侦听器实例相绑定，因此不受 `onWatcherCleanup` 的同步限制。
+            >参数 `onCleanup` 绑定到侦听器实例，没有 `onWatcherCleanup` 的同步限制。取消旧请求的清理仍应尽早注册，否则等待期间来源可能已经变化。
 
             ```js
             watch(id, (newId, oldId, onCleanup) => {
@@ -849,41 +848,32 @@
               })
             })
             ```
-      1. 触发时机：侦听器回调会在父组件更新 (如有) 之后、所属组件的 DOM 更新之前被调用。这意味着如果你尝试在侦听器回调中访问所属组件的 DOM，那么 DOM 将处于更新前的状态。
+    1. 触发时机。默认 `flush: 'pre'` 的回调会批量执行，在父组件更新之后、所属组件 DOM 更新之前运行。
 
-          修改调用时机：`watch`或`watchEffect`传参配置`flush: 'post'或'sync'` 或`watchPostEffect`、`watchSyncEffect`。
-      1. 停止侦听器
+        读更新后的 DOM 用 `flush: 'post'` 或 `watchPostEffect()`。写入时立即响应，用 `flush: 'sync'` 或 `watchSyncEffect()`，同步回调不批处理。`watch(..., { immediate: true, flush: 'post' })` 的首次回调仍会立即执行，不能假定 DOM 已挂载。[侦听器](https://cn.vuejs.org/guide/essentials/watchers.html)
+    1. 停止侦听器
 
-          1. 在`setup()`或`<script setup>`中用**同步语句**创建的侦听器，会自动绑定到宿主组件实例上，并且会在宿主组件卸载时自动停止
+        在 `setup()` 或 `<script setup>` 中同步创建，组件卸载时就会自动停止。数据来得晚，可以先建侦听器，回调里再判断数据是否就绪。Vue 3.5+ 的返回值还提供 `pause()`、`resume()`、`stop()`，直接调用返回值也能停止。
 
-              ```vue
-              <script setup>
-              import { watchEffect, watch } from 'vue'
+        ```js
+        const data = ref(null)
+        const stop = watchEffect(() => {
+          if (data.value) console.log(data.value)
+        })
+        // 如需在组件卸载前停止，可调用 stop()。
+        ```
 
-              // 它会自动停止
-              watchEffect(...)
-              watch(...)
+        在定时器等异步回调中创建的侦听器，需要保存并调用其返回的停止函数。
+1. `<script setup>` 里的 `defineProps`、`defineEmits`、`defineExpose`、`defineModel`、`defineOptions`、`defineSlots` 是编译器宏。无需导入，宏本身不能当函数传，返回值可以接住。e.g. `const props = defineProps(...)`、`const emit = defineEmits(...)`、`const model = defineModel()` 分别得到 props、发事件的函数和模型 ref。[SFC 编译器宏](https://vuejs.org/api/sfc-script-setup.html#defineprops-defineemits)
 
-              // ...这个则不会！你必须手动停止它，以防内存泄漏
-              setTimeout(() => {
-                watchEffect(...)
-                watch(...)
-              }, 100)
-              </script>
-              ```
-          2. 手动停止：调用`watch`或`watchEffect`等返回的函数
-
-              `const unwatch = watchEffect(() => {}); unwatch();`
-1. `defineProps`、`defineEmits`、`defineExpose`、`defineModel`、`defineOptions`、`defineSlots`是编译器宏（compiler macro），并不需要导入（但也不能打印或赋值给其他变量），都是**只能在`<script setup>`顶层中使用（只要代码不在`.vue`文件的`<script setup>`标签内部，这些宏就无法使用。不能在其他文件使用，也不能在其他文件以任何方式引用，与生命周期钩子不同）**
-
-    >`defineProps`、`defineEmits`、`defineOptions`（等其他能够引用变量的宏）内的参数只能依赖模块级的纯值或导入（宏在编译阶段会被移出到组件外部的“静态上下文”或以编译器能静态处理的方式处理，宏内表达式只能安全引用在模块评估阶段就已定义的东西，例如 import、const、顶层纯函数、不含 Vue runtime 的普通值）；不能依赖运行时/组件实例相关的 Vue 变量（`ref`、`reactive`、`computed`、生命周期等）。
+    `defineProps` 和 `defineEmits` 的运行时选项会提升到实例外，能用导入的定义。依赖实例 ref 或 computed 的逻辑放到实例处理函数里。公开实例方法用 `defineExpose({ focus })`。
 
     ```vue
     <script setup>
     const props = defineProps({ // 支持解构
-      msg: String           // 传参会变成驼峰变量
+      msg: String
     })
-    console.log(props.msg)  // 必须props.msg
+    console.log(props.msg)  // 此例将返回值绑定为 props
     </script>
 
     <template>
@@ -892,14 +882,15 @@
     ```
 
     ```js
-    const emit = defineEmits(['注册事件名1','注册事件名2',])
+    const emit = defineEmits(['select'])
+    function selectItem(id) {
+      emit('select', id)
+    }
+    // 模板中也可直接调用 $emit('select', id)。
+    ```
 
-    emit('注册事件名2', 参数1, 参数2, ) // 必须先注册事件再使用
-
-    // 在<template>中还是可以使用$emit（不能在`<script setup>`使用），但是已经被标记为已弃用
-
-
-    // 可传对象，进行校验（就算校验失败，也会触发事件并传参）
+    ```js
+    // 或者使用对象形式声明并校验事件（就算校验失败，也会触发事件并传参）
     const emit2 = defineEmits({
       // 没有校验
       click: null,
@@ -928,12 +919,12 @@
     </script>
     ```
 
-    `defineSlots`为组件的插槽 (Slots) 提供严格的 TypeScript 类型检查和智能提示，仅用于ts，不支持纯js。
+    `defineOptions()` 与 `defineSlots()` 自 Vue 3.3 起可用。`defineSlots<...>()` 通过类型参数描述插槽名及插槽参数，为 TypeScript 与 IDE 提供检查和补全。
 1. 模板引用（组件、DOM）
 
     1. `useTemplateRef()`
 
-        Vue 3.5+
+        Vue 3.5+。首次挂载前引用为 `null`，通过 `v-if` 移除元素后也会回到 `null`。
 
         ```vue
         <script setup>
@@ -979,18 +970,18 @@
     - 支持与`v-for`配合使用，对应的 ref 中包含的值是一个数组，它将在元素被挂载后包含对应整个列表的所有元素
 
         >ref 数组并不保证与源数组相同的顺序。
-    - 除了使用字符串值作名字，`:ref`还可以绑定为一个函数，会在每次组件更新时都被调用。该函数会收到元素引用作为其第一个参数：
+    - `:ref` 也能绑函数。组件每次更新时都会调用，首参是元素引用。
 
         `<input :ref="(el) => { /* 将 el 赋值给一个数据属性或 ref 变量 */ }">`
 
-        当绑定的元素被卸载时，函数也会被调用一次，此时的 `el` 参数会是 `null`。你当然也可以绑定一个组件方法而不是内联函数。
+        卸载时再调一次，`el` 为 `null`。也可以直接绑组件方法。
     - 子组件的暴露信息
 
-        1. 若一个 子组件 没有使用`<script setup>`（`选项式API`加了`setup()`也还是没有使用`<script setup>`的效果），则被引用的组件实例和该子组件的`this`完全一致，这意味着父组件对子组件的每一个属性和方法都有完全的访问权（强耦合）。
-        2. 使用了`<script setup>`的组件是默认私有的：一个父组件无法访问到一个使用了`<script setup>`的子组件中的任何东西，除非子组件在其中通过`defineExpose`宏显式暴露
+        1. 选项式组件默认公开实例上的数据和方法，可用 `expose: ['focus']` 限定对外接口。普通 `setup(props, { expose })` 中也可调用 `expose({ focus })`。
+        2. `<script setup>` 的局部绑定默认私有。父组件通过模板引用调用子组件方法时，子级应使用 `defineExpose({ focus })` 显式公开。
 
-            >`defineExpose`必须在任何 await 操作之前调用。否则，在 await 操作后暴露的属性和方法将无法访问。
-        - 暴露的信息都会自动解包（无论子组件是组合式API还是选项式API）
+            >在第一个 `await` 前调用 `defineExpose()`，确保父组件取得实例时就能访问这些属性和方法。
+        - 公开实例上的顶层 ref 会自动解包，如下例中的 `b`。
 
             ```vue
             <script setup>
@@ -1007,7 +998,7 @@
             ```
 1. 生命周期钩子应当在组件初始化时被**同步**注册。
 
-    这并不意味着对生命周期钩子的调用必须放在`setup()`或`<script setup>`内的词法上下文中，也可以在一个外部函数中调用，只要调用栈是同步的，且最终起源自`setup()`就可以。
+    钩子也能写在外部函数里，只要从 `setup()` 或 `<script setup>` 一路同步调用到它。
 
     ```js
     setTimeout(() => {
@@ -1017,7 +1008,7 @@
     }, 100)
     ```
 
-    - 组合式API没有 ~~`beforeCreate`~~、~~`created`~~ 相关的钩子，可以用直接写在`<script setup>`的同步逻辑（组件实例初始化前后时刻）作为替代。
+    - 组合式 API 直接在 `setup()` 中写实例初始化逻辑；若与选项式 API 共用，这段代码会在 `beforeCreate` 和 `created` 之前执行。
 
     `<script setup>`的同步代码、`onBeforeMount`、`onMounted`、`onBeforeUpdate`、`onUpdated`、`onBeforeUnmount`、`onUnmounted`，`onErrorCaptured`、`onRenderTracked`、`onRenderTriggered`、`onActivated`、`onDeactivated`、`onServerPrefetch`
 
@@ -1032,69 +1023,25 @@
     <summary>异步组件</summary>
 
     ```js
-    import { defineAsyncComponent, hydrateOnIdle, IntersectionObserver, hydrateOnMediaQuery } from 'vue'
+    import { defineAsyncComponent, hydrateOnVisible } from 'vue'
+    import LoadingCard from './LoadingCard.vue'
+    import ErrorCard from './ErrorCard.vue'
 
-    const AsyncComp = defineAsyncComponent(() => {
-      return new Promise((resolve, reject) => {
-        // ...从服务器获取组件
-        resolve(/* 获取到的组件 */)
-
-        // 加载失败
-        reject(reason)
-      })
-    })
-
-    const AsyncComp = defineAsyncComponent(() => import('./components/MyComponent.vue'))
-    // ... 像使用其他一般组件一样使用 `AsyncComp`
-
-    // 全局注册
-    const app = createApp(根组件);
-    app.component('MyComponent', defineAsyncComponent(() =>
-      import('./components/MyComponent.vue')
-    ))
-
-    // 传对象形式，配置加载与错误状态
-    const AsyncComp = defineAsyncComponent({
-      // 加载函数
-      loader: () => import('./Foo.vue'),
-
-      hydrate: hydrateOnIdle(/* 传递可选的最大超时 */),
-      hydrate: hydrateOnVisible(),  // 在元素变为可见时进行激活
-      hydrate: hydrateOnVisible({ rootMargin: '100px' }), // 监听选项
-      hydrate: hydrateOnMediaQuery('(max-width:500px)'),  // 媒体查询匹配才激活
-      hydrate: hydrateOnInteraction('click'), // 交互时激活
-      hydrate: hydrateOnInteraction(['wheel', 'mouseover']),  // 多个事件
-      hydrate: (hydrate, forEachElement) => { // 自定义策略
-        // forEachElement 是一个遍历组件未激活的 DOM 中所有根元素的辅助函数，
-        // 因为根元素可能是一个片段而非单个元素
-        forEachElement(el => {
-          // ...
-        })
-        // 准备好时调用 `hydrate`
-        hydrate()
-        return () => {
-          // 如必要，返回一个销毁函数
-        }
-      },
-
-      // 加载异步组件时使用的组件
-      loadingComponent: LoadingComponent,
-      // 展示加载组件前的延迟时间，默认为 200ms
+    const ReportCard = defineAsyncComponent({
+      loader: () => import('./ReportCard.vue'),
+      loadingComponent: LoadingCard,
+      errorComponent: ErrorCard,
       delay: 200,
-
-      // 加载失败后展示的组件
-      errorComponent: ErrorComponent,
-      // 如果提供了一个 timeout 时间限制，并超时了
-      // 也会显示这里配置的报错组件，默认值是：Infinity
-      timeout: 3000
+      timeout: 10000,
+      hydrate: hydrateOnVisible({ rootMargin: '100px' })
     })
     ```
 
-    搭配`<Suspense>`使用。
+    纯客户端首次渲染 `<ReportCard />` 才调 loader，等待时可显示 LoadingCard。SSR 已有 HTML，3.5+ 用 `hydrateOnVisible` 等元素接近视口再激活，也可选 `hydrateOnIdle`、`hydrateOnMediaQuery`、`hydrateOnInteraction`。父级 `<Suspense>` 默认接管加载状态。要用组件自己的 loading/error/delay/timeout，设 `suspensible: false`。[异步组件与延迟激活](https://vuejs.org/guide/components/async.html) · [Suspense](https://vuejs.org/guide/built-ins/suspense.html)
     </details>
-1. `unref()`若参数是 ref（`isRef()`返回`true`），则返回内部值，否则返回参数本身（`val = isRef(val) ? val.value : val`的语法糖）
-1. `toValue()`若参数是 ref（`isRef()`返回`true`），则返回内部值（`unref(ref)`的值）；若参数是函数，则调用函数并返回其返回值。否则，原样返回参数
-1. `<script setup>`是唯一在**顶层**调用`await`之后仍可调用组合式函数的地方。编译器会在异步操作之后自动为你恢复当前的组件实例。
+1. `unref(val)` 等价于 `isRef(val) ? val.value : val`。
+1. `toValue()`（Vue 3.3+）还能调用 getter 取值。组合式函数要跟踪依赖，在 `watchEffect` 里调用 `toValue(source)`。[响应式工具](https://vuejs.org/api/reactivity-utilities.html#tovalue)
+1. `<script setup>` 的顶层 `await` 经过编译器处理，恢复后仍可调用依赖当前组件实例的组合式函数，如 `useRoute()`。
 
     <details>
 
@@ -1136,15 +1083,15 @@
     ```
     </details>
 
-    - 当`<script setup>`中包含顶层`await`时，Vue 会认为该组件是一个 异步组件 (Async Component)。
+    - SFC 顶层 `await` 会被编译为 `async setup()`。
 
-        1. 异步组件：代码执行到 await 时会“暂停”，等待 Promise 完成。在 Promise 完成之前，该组件不会被挂载，对应的 DOM 结构也就不会出现在页面上。
-        2. Vue的规则： 若一个组件是异步的，则它的父组件必须使用`<Suspense>`组件包裹它，否则该组件将一直处于“挂起”状态，表现为“不显示内容”或“白屏”。
+        1. 在普通 Vue 客户端应用里，含 `async setup()` 的组件要放在祖先 `<Suspense>` 内。等异步初始化完成再显示组件，期间可用 `#fallback` 展示占位内容。
+        2. 只想懒加载组件代码，单用 `defineAsyncComponent` 就行。[异步依赖](https://vuejs.org/guide/built-ins/suspense.html#async-dependencies)
 
             ```vue
             <Suspense>
               <template #default>
-                <异步组件 />
+                <AsyncPanel />
               </template>
               <template #fallback>
                 <div>Loading...</div>
@@ -1153,30 +1100,13 @@
             ```
 
 ### Vue 3最佳实践
->可维护性、TypeScript支持、代码复用、性能优化。
+1. 新项目用组合式 API 写 SFC，可选 `<script setup>` 搭配 TypeScript。
 
-- 结论先行：
-
-    1. 新项目默认：`<script setup>` + Composition API + TypeScript + Pinia
-    1. 状态声明默认优先：`ref`
-    1. 逻辑复用默认优先：Composables，而不是 mixins
-    1. 性能优化默认优先：稳定 `key`、异步组件、避免深度 watch 滥用
-
-1. 始终使用`<script setup>`语法糖
-
-    简洁、可读性好，自动暴露顶层变量到模板，是 Vue 3 单文件组件的默认写法。
-
-    - `<script setup>`支持很多特殊逻辑：
-
-        1. 任何以`v`开头的驼峰式命名的变量都可以当作 自定义指令
-        2. 在组件的`<script setup>`中的顶层的导入、声明的变量、函数可在同一组件的模板中直接使用（有包裹的对象会在模板中自动浅层解包，因此不需要再手动 ~~.value~~）
-        3. 顶层变量、函数不会在多个组件中共享，可以理解为一个vue实例属性
-        4. `defineProps`、`defineEmits`、`defineExpose`、`defineModel`、`defineOptions`、`defineSlots`是编译器宏，并不需要导入（但也不能打印或赋值给其他变量），都是只能在`<script setup>`顶层中使用
-        5. `<script setup>`是唯一在**顶层**调用`await`之后仍可调用组合式函数的地方。编译器会在异步操作之后自动为你恢复当前的组件实例
+    顶层变量和 `vMyDirective` 这类指令可直接用于模板。各实例单独创建状态，共享的才从模块导入。顶层宏的返回值可用，e.g. `defineEmits()` 返回的 `emit`。顶层 `await` 恢复后仍能访问当前实例。
 
 2. 用Composables（组合式函数）替代~~mixins~~
 
-    组合式函数常以`use`开头，提供更好的类型推断、逻辑复用、代码组织、明确的依赖关系、避免命名冲突、易于测试。
+    组合式函数常以 `use` 开头。依赖写在参数里，返回值自己命名，方便复用、推断类型和测试，也避免重名。
 
     ```js
     // composables/useCounter.js
@@ -1188,29 +1118,16 @@
       return { count, increment, decrement }
     }
     ```
-3. 优先使用`ref`，谨慎使用`reactive`
+3. 状态要不要整体换？
 
-    >推荐`ref`一把梭，即使是对象，也使用`ref`
+    - 默认用 `ref`，什么值都能装。e.g. 换一页数据就写 `result.value = nextPage`。模板能解包顶层 ref，脚本要一直读 `someRef.value`，`const { value } = someRef` 只拿到当时的值。
 
-    1. `ref`的特性：
-
-        1. 可以接受任何值类型，使用更灵活
-        1. 可以整体替换（`ref.value = 新值`），`reactive`只能属性层面更新
-        1. 是包裹对象，但在模板中能自动解包（还有其他自动解包逻辑）
-        1. 对象本身解构会失去响应性，但通常不需要解构（直接使用`ref.value`即可）
-
-    2. `reactive`的限制：
-
-        1. 只接受引用数据类型
-        1. 只能在「属性层面」更新，不能替换整个proxy
-        1. 属性修改
-
-            1. 若是数组则可以直接赋值`proxy.属性 = 新数组`
-            1. 若是对象则要`Object.assign(proxy.属性, 新对象)`或`proxy.属性 = reactive(新对象)`
-        1. 不能直接解构（需进行`toRefs()`才能解构）
+    - 普通对象、数组、集合要保留同一个代理，逐项改，用 `reactive`。
+        1. 数组、对象属性都能直接换，e.g. `proxy.属性 = 新数组`、`proxy.属性 = 新对象`。要保留原对象引用，用 `Object.assign(proxy.属性, 新对象)`。这只是浅合并，新对象没有的旧字段会保留。
+        2. 持续跟踪属性，用 getter 或 `toRef`、`toRefs`。直接解构保留的是旧值或旧引用。
 4. 使用 TypeScript 定义 Props 和 Emits
 
-    Vue 3 对 TS 的支持很好。使用类型注解定义 props / emits，通常比纯运行时声明更易维护。
+    在 `<script setup lang="ts">` 中可用类型参数声明 props / emits。下面为事件参数使用命名元组的写法需要 Vue 3.3+。
 
     ```ts
     const props = defineProps<{
@@ -1225,10 +1142,8 @@
     ```
 5. 状态管理：使用 Pinia 替代 Vuex
 
-    Pinia API 更贴近组合式API，类型推导更自然，也更适合 Vue 3 项目。
-6. 合理使用`v-model`和多个`v-model`（通过`v-model:propName`的形式）
-
-    组件需要支持多个受控字段时，优先考虑多个`v-model`，避免把多个值塞进一个对象再手动拆分。
+    只在一个组件里用的状态放组件内。要跨页共享、独立于组件生命周期，再用 Pinia。它的 API 贴近组合式 API，方便类型推断。
+6. 多个字段分开绑定，用多个 `v-model:propName`，省得先装进对象再拆。
 7. 性能优化
 
     1. 异步组件
@@ -1241,37 +1156,36 @@
         ```
     2. `v-memo`指令
 
-        缓存组件片段，避免不必要的重新渲染。适用于`v-for`中渲染大型列表。
+        测过确实是大列表更新慢，再用固定长度的依赖数组跳过子树更新。`v-memo` 和 `v-for` 写在同一元素上。漏掉该行的渲染依赖，界面就可能停在旧值。
 
         ```vue
-        <div v-for="item in list" :key="item.id" v-memo="[item.id, item.selected]">
-          <!-- 只有 item.id 或 item.selected 变化时才重新渲染 -->
+        <div v-for="item in list" :key="item.id" v-memo="[item.label, item.selected]">
+          {{ item.label }} {{ item.selected ? '已选中' : '未选中' }}
         </div>
         ```
     3. `shallowRef`和`shallowReactive`
 
-        对于大型数据结构，若只需要浅层响应性，则使用`shallowRef`或`shallowReactive`可以提升性能。
+        大对象只关心外层变化时，省掉深层响应式处理。
     4. 合理使用`computed`和`watch`
 
         - 使用`computed`处理派生状态，而不是在模板中写复杂表达式
-        - 使用`watchEffect`自动追踪依赖，避免手动维护依赖列表
+        - 要明确控制触发来源或比较新旧值，用 `watch`。依赖就是副作用里同步读到的值，可用 `watchEffect`。
         - 对于大型数据结构，使用`watch`的`deep`选项要谨慎，考虑使用`shallowRef`
-        - 使用`watch`的`immediate`和`once`选项优化性能
+        - 创建时就要跑，用 `immediate`。只跑一次用 `once`（3.4+）。详情页还要跟着 ID 变，就别开 `once`。
     5. 列表渲染优化
 
-        - 始终为`v-for`提供稳定的`key`
+        - 对会排序、增删或带有组件状态的列表，使用稳定且在同级中唯一的 `key`，例如 `item.id`。
         - 避免在`v-for`中使用复杂计算，使用`computed`预处理
         - 对于超长列表，考虑虚拟滚动
-    6. 组件懒加载
+    6. 路由懒加载
 
-        使用动态导入和路由懒加载，按需加载组件。
+        路由记录可直接写 `component: () => import('./Detail.vue')`。Vue Router 在首次进入该路由时加载并缓存结果。[路由懒加载](https://router.vuejs.org/guide/advanced/lazy-loading.html)
 8. 组件设计原则
 
-    1. 单一职责：每个组件只做一件事
-    2. 组件命名：使用 PascalCase，语义清晰
-    3. Props 验证：使用 TypeScript 或运行时验证
-    4. 事件命名：使用 kebab-case，语义明确
-    5. 组件大小：保持组件小而专注，复杂逻辑提取到 Composables
+    1. 每个组件只做一件事，复杂逻辑提取到 Composables。
+    2. 组件名用 PascalCase，见名知意。
+    3. 用 TypeScript 或运行时校验 props。
+    4. 脚本里 `emit('saveDraft')`，父组件模板用 `@save-draft` 监听。
 9. 一个实用的团队约定（Vue 2、Vue 3都一样）
 
     - 页面组件负责组装数据和交互流程
@@ -1282,56 +1196,59 @@
 ---
 
 ## Vue 2版本（[vue](https://github.com/vuejs/vue)）
+
+> 本节适用于维护 Vue 2 项目。Vue 2 已于 2023 年 12 月 31 日结束官方维护，最终版本为 2.7.16。[官方说明](https://v2.vuejs.org/eol/)
+
 - 心得
 
-    1. 针对不在vue视图内出现的变量：
+    1. 声明组件状态和常量
 
-        >组件的多个实例会共用模块内、组件外的变量（闭包），组件内部的数据则互相独立（Vue实例）。
+        >同一模块中的可变对象会被多个组件实例共享。需要各实例独立的对象或数组，应在组件的 `data()` 中新建并返回。
 
         1. 若是常量，则可以放在组件外，用`const` + 大写和下划线组成。
-        2. 若是会变化的量，则必须放在组件内（`data`或`computed`或不提前定义就直接`this.新属性 = 值`）。
+        2. 视图要用的状态先在 `data()` 声明，派生值用 `computed`。事后加的 `this.新属性 = 值` 只是普通实例属性，Vue 2 跟踪不到。[深入响应式原理](https://v2.cn.vuejs.org/v2/guide/reactivity.html)
     2. 注意内存泄漏（全局副作用）：
 
-        1. 在Vue实例内部`new`的其他实例或DOM，应放在`data`内进行掌控，当使用完毕后引导垃圾回收。
-        2. 在Vue实例内部手动绑定的事件（如：`addEventListener`）、定时器、http连接、以及任何需要手动关闭的内容，需要在`beforeDestroy`手动清除（`destroyed`仅自动清除Vue自己定义、绑定的内容）。
+        1. 第三方实例、DOM 引用和定时器句柄可保存在实例上。组件销毁后，若全局监听器仍通过闭包引用组件，垃圾回收器就无法释放它。
+        2. `beforeDestroy` 里移除手动注册的全局监听，清理定时器、订阅和第三方实例。`<keep-alive>` 缓存的组件可在 `deactivated` 暂停，`activated` 恢复。[避免内存泄漏](https://v2.cn.vuejs.org/v2/cookbook/avoiding-memory-leaks.html)
     3. 请求异步数据的业务结构：
 
-        1. 独立的API模块专门进行请求数据异步
-        2. 在view层触发异步请求（页面创建钩子触发、或用户交互触发）
+        1. 由独立的 API 模块封装异步请求。
+        2. 页面创建或用户交互时，由视图层发起请求。
 
-            1. 使用vuex（建议方式）：
+            1. 需要跨组件共享数据时，可以使用 Vuex：
 
-                1. 在view层使用store的`dispatch`发起（模板的响应式数据使用store的`state/getters`）；
-                2. 在store模块内引入异步API模块，在`actions`内请求异步数据，得到数据后`commit`改变`state`；
+                1. 视图层用 `store.dispatch()` 分发 action，模板读取 store 的 state 或 getter。
+                2. 在 `actions` 中调用 API 模块，拿到数据后 `commit` 对应的 mutation，由 mutation 修改 state。
                 3. 返回的数据保存位置：
 
-                    1. （一般情况下，）保存在store的`state`，供所有组件使用。
-                    2. 当且仅当数据仅是某组件单独使用时（不需要共享数据），`actions`的方法`return`数据给view层，保存在Vue组件实例的`data`。
+                    1. 多个组件共享的数据保存在 store 的 state 中。
+                    2. 只有当前组件需要的数据，action 也可直接 `return` 给调用方，由组件保存在自己的 `data` 中。
             2. 不使用vuex、直接在view层引入API模块：
 
                 返回的数据保存在Vue组件实例的`data`。
-    4. 项目内文件的命名：
+    4. 项目内文件的命名（以下为项目约定）：
 
         1. 图片文件用：`_`；（除了.vue）其他所有文件用：`-`
         2. .vue组件用：大驼峰式（PascalCase）或`-`短横线隔开式（kebab-case）
         3. 路由.vue组件用：按该网站当前已有的路由规范命名，如：`-`短横线隔开式（kebab-case）
-    5. Vue实例代理的属性（`props`、`methods`、`data`、`computed`、`provide/inject`的属性，或`mixins/extends`传入的属性），在内部`vm.名字`访问，可以直接使用，**所有属性名字都不能重复**（filters不属于同一类）；也有以`$`开头的Vue实例属性（如：`vm.$el`、`vm.$props`、`vm.$data`、`vm.$watch`）。
+    5. `props`、`data`、`methods`、`computed` 和声明的 `inject` 可通过 `this.名字` 访问，应避免重名。`provide` 声明供后代注入的值。框架自带的实例属性和方法通常以 `$` 开头，如 `vm.$el`、`vm.$data`、`vm.$watch`。
 
-        只有已经被代理的内容是响应的（Vue实例被创建时传入的属性），值的改变（可能）会触发视图的重新渲染。
-    6. **Vue实例的属性**和**Vue实例的属性的属性**，慎用~~箭头函数~~，因为`this`的指向无法按预期指向Vue实例。
-    7. 因为HTML不区分大小写，所以大/小驼峰式命名的JS内容，在HTML使用时要转换为相应的`-`短横线隔开式。
+        能通过实例访问，与修改后是否触发渲染，是两个问题。组件渲染时会跟踪实际读取的响应式数据，相关值发生变化后，Vue 将 DOM 更新放入异步队列。
+    6. 在需要访问组件 `this` 的选项中，用普通函数声明方法、计算属性或生命周期钩子。方法内部的箭头回调可以继承外层方法的 `this`。
+    7. 浏览器会把 DOM 模板里的标签名和属性名转成小写。组件名和 prop 名采用短横线形式，e.g. `UserCard` 写成 `<user-card>`，`userId` 写成 `user-id`。
 
-        不受限制、不需要转换：`.vue`组件、JS字符串模版（`<script type="text/x-template">`、内联模板字符串`template: '模板内容'`）。
+        `.vue` 文件、JS 字符串模板和 `<script type="text/x-template">` 里的模板交给 Vue 编译，能保留大小写。
 
-        >[DOM 内模板解析注意事项](https://cn.vuejs.org/guide/essentials/component-basics#in-dom-template-parsing-caveats)
-    8. Vue实例（`Vue`）或Vue组件实例（`VueComponent`）挂载在DOM，会在这个DOM上增加`__vue__`属性指向这个Vue实例或Vue组件实例（生产环境也行）。
+        >[Vue 2 组件名大小写](https://v2.cn.vuejs.org/v2/guide/components-registration.html#组件名大小写)
+    8. 调试时可以用 Vue Devtools 查看组件实例。DOM 上可能出现的 `__vue__` 属于内部实现，业务代码应通过组件的 `ref` 获取引用。
 
 ### 模板插值
 双大括号——“Mustache”语法。
 
 1. 支持JS表达式（单个），不支持~~语句~~、~~流控制~~。
 
-    >一个简单的判断 是单一表达式 的方法：是否可以合法地写在 `return` 后面。
+    >简单判断一下，把内容写在 `return` 后面，能否作为一个表达式返回？
 
     <details>
     <summary>e.g.</summary>
@@ -1341,8 +1258,8 @@
     {{ number + 1 }}
     {{ ok ? 'YES' : 'NO' }}
     {{ Array.from(words).reverse().join('') }}
-    <div :id="'list-' + id"/>
-    <div :id="`list-${id}`"/>
+    <div :id="'list-' + id"></div>
+    <div :id="`list-${id}`"></div>
 
     <!--
     是语句，不是表达式
@@ -1358,41 +1275,41 @@
     </details>
 
     - 双大括号~~不能在HTML attributes中使用~~。想要响应式地绑定一个attribute，应该使用`v-bind`。
-2. 只能访问部分全局变量（Vue 2：[白名单](https://github.com/vuejs/vue/blob/v2.7.16/src/core/instance/proxy.ts#L10-L13)；Vue 3：[白名单](https://github.com/vuejs/core/blob/main/packages/shared/src/globalsAllowList.ts#L3-L6) 以及 `app.config.globalProperties`注册能够被应用内所有组件实例访问到的全局属性的对象）；不允许访问自定义的全局变量（引入的其他库变量仅在JS代码中使用）。
+2. Vue 2 模板能用组件里的名字和少数全局对象（如 `Math`、`Date`）。要用模块导入的函数，选项式 API 可把它挂到 `methods`。[模板语法](https://v2.cn.vuejs.org/v2/guide/syntax.html)
 3. 作用域在所属Vue实例范围内。
 
     >在模板中使用Vue实例的属性/方法时，省去 ~~`this`~~。
 
     父级模板里的所有内容都是在父级作用域中编译的；子级模板里的所有内容都是在子级作用域中编译的。
 
-    >特例：父级通过`v-slot="临时变量"`去使用子级`<slot>`给定的属性对应的值；父级通过给子级添加`inline-template`，能够直接用子级的属性。
+    >作用域插槽中，父级模板仍在父级作用域编译，可通过 `v-slot` 的局部变量访问子级显式传出的值。Vue 2 的 `inline-template` 则会把包裹的内容作为子级自身的模板。
 4. `v-slot`和`<slot>`
 
-    用于父级（`v-slot:某名字="临时变量"`）向子组件（`<slot name="某名字" :临时变量的属性="x">`）插入内容。
-5. 所有渲染结果不包含`<template>`
-6. 注意：在.html的DOM上书写模板时，不能用大写字母命名组件（同理：HTML中的属性名也是大小写不敏感的）。
+    父级使用 `<template #header="slotProps">` 提供内容，子级使用 `<slot name="header" :title="title"></slot>` 指定插入位置。父级可以在该插槽中读取 `slotProps.title`。
+5. 用于条件、循环或插槽分组的 `<template>` 不生成额外 DOM 元素。
+6. 直接在 `.html` 里写 DOM 模板时，组件名用短横线形式，原生 HTML 属性名会被浏览器转成小写。
 
     ><https://v2.cn.vuejs.org/v2/guide/components-registration.html#组件名大小写>
 
 ### 指令 && 特殊attribute
-指令（directives）是带有`v-`前缀的DOM的特殊属性。
+指令（directives）是 Vue 模板中带 `v-` 前缀的特殊 attribute。`:`、`@`、`#` 分别是 `v-bind:`、`v-on:`、`v-slot:` 的缩写。
 
->JS表达式的值改变时，将响应式地改变DOM（Compile解析器解析模板中的指令，收集指令所依赖的方法和数据，等待数据变化后进行渲染）。
+>编译器将模板转换为渲染函数。组件执行渲染函数时记录读取的响应式依赖，之后相关数据变化才会触发更新。
 
 1. `:`参数
 
     用于添加指令后的参数。
 
-    - `某指令:[表达式]`动态指令参数
+    - `某指令:[表达式]` 动态指令参数（Vue 2.6+）
 
-        由表达式计算的结果为最终`:`后跟的值。表达式计算的结果应当是 字符串 或 `null`（意为显式移除该绑定）。注意在.html的DOM上书写模板时，对表达式的约束（应避免使用：**空格、引号、大写字母**）。
+        冒号后是动态参数名，e.g. `:[attrName]="value"` 里，`attrName` 为 `'title'` 就绑定 `title`，为 `null` 就移除绑定。表达式应返回字符串或 `null`。参数名中避免空格、引号，DOM 模板里还要避免大写字母。
 
         >e.g. `v-bind:[表达式]='xx'`（`:[表达式]='xx'`）、`v-on:[表达式]='xx'`（`@[表达式]='xx'`）、`v-slot:[表达式]`（`#[表达式]`）、`v-自定义指令:[表达式]`
 2. `v-if`、`v-else`、`v-else-if`
 
-    DOM或组件判定为`false`，则完全销毁（组件会调用`destroyed`）；判定为`true`，则新建。除非使用`<keep-alive/>`包裹。
+    条件初次为假时，分支不会挂载。条件切换时，Vue 会移除失效分支并渲染新分支；同类型节点可能复用。由 `<keep-alive>` 缓存的组件可以停用并保留状态。
 
-    - 若切换的DOM或组件是相同的，则根据`key`属性是否相同判断是否复用（若未设置`key`则也认为是相同）。
+    - 在 Vue 2 中，同类节点还要看 `key` 才能判断能否复用。下面切换登录方式时，用户名和邮箱输入框分别重建，标签和密码框可以复用。Vue 3 会自动给不同条件分支生成不同的 `key`。
 
         ><details>
         ><summary>e.g.</summary>
@@ -1401,19 +1318,19 @@
         ><template v-if="loginType === 'username'">
         >  <label>Username</label><!-- 复用 -->
         >  <input placeholder='username' key='username'><!-- 不复用（仅复用相同key值或无key值的DOM） -->
-        >  <input placeholder='password'><!-- 复用 -->
+        >  <input type="password" placeholder="password"><!-- 复用 -->
         ></template>
         ><template v-else>
         >  <label>Email</label><!-- 复用 -->
         >  <input placeholder='address' key='email'><!-- 不复用 -->
-        >  <input placeholder='password'><!-- 复用 -->
+        >  <input type="password" placeholder="password"><!-- 复用 -->
         ></template>
         >```
         ></details>
 3. `v-for="值/(值, 键)/(值, 键, 索引) in/of JS表达式/整数"`
 
     ><details>
-    ><summary>处于同一节点时，<code>v-for</code>比<code>v-if</code>优先级更高（<code>v-if</code>将分别重复运行于每个<code>v-for</code>循环中）</summary>
+    ><summary>Vue 2 同一节点上 <code>v-for</code> 先执行，<code>v-if</code> 每轮判断一次</summary>
     >
     >```html
     ><!-- e.g. -->
@@ -1424,44 +1341,44 @@
     >
     >避免`v-if`和`v-for`同时用在同一个元素上，可用`<template>`分开。
     >
-    >数组的建议写法：
+    >按项过滤时，可将 `visibleItems() { return this.lis.filter(li => !li.isComplete) }` 定义为计算属性，再遍历结果：
     >
     >```html
-    ><li v-for="li in lis.filter(li => !li.isComplete)">
+    ><li v-for="li in visibleItems" :key="li.id">
     >  {{ li }}
     ></li>
     >```
     ></details>
 
-    - 在组件中使用`v-for`时，必须添加`key`属性
+    - 对带局部状态的组件列表，给每项提供稳定且在同级唯一的 `key`。Vue 2.2+ 的开发版会提示组件使用 `v-for` 时缺少 `key`。
     - 尽可能在使用`v-for`时提供`key`属性（除非输出的DOM非常简单，或刻意重用DOM以获取性能提升）
 
         ><details>
         ><summary>e.g.</summary>
         >
         >```html
-        ><div v-for="(item, key) in items" :key="item.id || key">
+        ><div v-for="item in items" :key="item.id">
         >  <!-- 内容 -->
         ></div>
         >```
         ></details>
-    - `v-for`子组件时，最好都用`props`传入参数，而不用~~全局数据（如：vuex）~~
+    - 在组件上使用 `v-for` 时，循环变量处于父级作用域，需要显式传给子级，例如 `<todo-item v-for="item in items" :key="item.id" :todo="item"></todo-item>`。
 
->（相同标签名的DOM或相同组件切换展示时，）没有提供`key`属性：若数据项的展示/顺序被改变，则Vue将不会~~销毁再新建DOM/移动DOM来匹配数据项的顺序~~，而是保持原DOM尽量不变化，尽量仅在原DOM上修改属性和内部内容，以确保渲染正确。
+    >默认按位置复用同类型元素。列表换了顺序，输入框的值或子组件状态可能留在原位。给每项稳定的 `key`，节点就能跟着数据走。[列表渲染](https://v2.cn.vuejs.org/v2/guide/list.html)
 
 4. `v-bind`（`v-bind:xx`缩写：`:xx`；`v-bind:[表达式]='xx'`缩写：`:[表达式]='xx'`）绑定DOM属性与JS表达式的结果
 
-    >此DOM属性随表达式最终值改变而改变，直接修改此DOM属性值不改变表达式的值。若绑定的值是`null`或`undefined`，则该`attribute`将会从渲染的元素上移除。绑定的attribute也作为普通的 HTML attribute 设置在HTML标签上（e.g. `<p :a="'aa'" b="bb"/>` -> `<p a="aa" b="bb">`）。
+    >绑定是单向的。Vue 2 中，`:data-id="false"` 会移除这个 attribute。Vue 3 会保留 `data-id="false"`，要移除就传 `null` 或 `undefined`。`disabled` 等布尔属性以及 `value` 等 DOM property 有各自的处理规则。
 
     1. 绑定修饰符：
 
         1. <details>
 
-            <summary><code>.sync</code></summary>
+            <summary><code>.sync</code>（Vue 2.3+）</summary>
 
             1. 仅为语法糖：`<my-component :foo.sync="bar"/>`
 
-                >导致`foo`值改变：可以用`@update:foo="方法"`（会传入新值）、或`watch` `bar`。
+                >子组件发出 `update:foo` 时，父级用事件携带的新值更新 `bar`。
 
                 等价于：`<my-component :foo="bar" @update:foo="val => bar = val"/>`
 
@@ -1478,7 +1395,7 @@
                       }
                     })
                     ```
-                >不能和表达式一起使用，仅能绑定属性名，错误：~~`v-bind:title.sync="属性名 + '!'"`~~。
+                >右侧必须可赋值，例如 `doc.title`。拼接结果 `doc.title + '!'` 无法写回。
             2. 同时设置多个prop的语法糖：`<my-component v-bind.sync="对象1"/>`（`对象1`假设有`属性1`、`属性2`）
 
                 等价于：`<my-component :属性1.sync="对象1.属性1" :属性2.sync="对象1.属性2"/>`
@@ -1510,10 +1427,10 @@
             - 多重值：渲染数组中最后一个被浏览器支持的值
 
                 e.g. `:style="{ display: ['-webkit-box', '-ms-flexbox', 'flex'] }"`
-        3. 对于[布尔型的attribute](https://developer.mozilla.org/zh-CN/docs/Web/HTML/Attributes#布尔属性)，若绑定的值是 `真值 或 空字符串`，则这个属性存在，否则 绑定的值是其他假值时 这个属性被忽略。
+        3. Vue 2 只有遇到 `false`、`null`、`undefined` 才移除 `disabled` 等原生布尔属性。空字符串、数字 `0`、字符串 `"false"` 都会禁用按钮。[Vue 2 属性处理源码](https://github.com/vuejs/vue/blob/v2.7.16/src/platforms/web/runtime/modules/attrs.ts)
 
-        当在一个自定义组件上使用`class`或`style`时，这些值将被添加到该组件的**根元素**上面（若根元素也是自定义组件，则还会继续向内添加至根元素，直到最后添加到HTML标签。永远不会被子组件的props声明接受，仅能作为普通的 HTML attribute），不受`inheritAttrs`影响；`class`、`style`属性会合并（而不是覆盖）；`class`、`style`永远不会传递进`$props`，无论子级`props`是否声明接受`class`、`style`。
-    3. 传递给子组件DOM属性的值类型
+        组件标签上的 `class`、`style` 会与根元素已有的类名、样式合并，即使指定 `inheritAttrs: false` 也一样。Vue 2 将它们单独处理，组件的 `$attrs` 中不含这两项。
+    3. 传给子组件的 prop 是字符串还是表达式的值？
 
         <details>
         <summary>e.g.</summary>
@@ -1529,17 +1446,17 @@
         <my-component :some-prop="a">传递表达式：a（变量是什么类型就是什么类型）</my-component>
         ```
         </details>
-    4. 若不带参数的`v-bind="表达式"`（不能用缩写 ~~`:属性名`~~：不是同一个含义，并且这个写法在Vue 3.4+才支持），则绑定表达式的所有属性到DOM。
+    4. 不带参数的 `v-bind="对象"` 一次绑定对象里的多个属性。Vue 3.4+ 的 `:属性名` 是单个同名绑定的简写，用途不同。
 
-        >同名的属性优先级：①`:同名属性="表达式"`与`同名属性="值"`，哪一个写在后面哪一个生效；②`v-bind="{同名属性:'值'}"`优先级最低；③`class`、`style`任何情况下都是合并处理。
+        >Vue 2 中，单独声明的普通属性优先于 `v-bind="对象"` 的同名属性，与两者书写顺序无关。Vue 3 改为按书写顺序合并。[迁移指南](https://v3-migration.vuejs.org/breaking-changes/v-bind.html)
 
         <details>
         <summary>e.g.</summary>
 
         ```html
         <div id="test">
-          <div v-bind="objs">绑定了title和href属性</div>
-          <div v-bind="{alt: 123, href:'https://asd.asd'}">绑定了alt和href属性</div>
+          <a v-bind="objs">绑定 title 和 href</a>
+          <a v-bind="{ title: '帮助', href: '#help' }">帮助</a>
         </div>
 
         <script>
@@ -1555,29 +1472,29 @@
         </script>
         ```
 
-        `v-bind="{...$props, ...$attrs}"`（$props：组件显式接收的属性，`-`转化为驼峰。$attrs：除了$props、class、style之外，传给组件的属性，**不受`inheritAttrs`取值影响**，属性名的大小写、`-`不会做任何变化）
+        `v-bind="{...$props, ...$attrs}"`。Vue 2 的 `$props` 是声明接收的属性，短横线名转驼峰。`$attrs` 收其余属性（不含 class、style），保留原大小写和 `-`，**不受 `inheritAttrs` 影响**。
         </details>
 5. `v-on`（`v-on:xx`缩写：`@xx`；`v-on:[表达式]='xx'`缩写：`@[表达式]='xx'`）事件监听
 
     >和原生DOM事件不一样，组件触发的事件没有~~冒泡机制~~，只能监听到直接子组件触发的事件。
 
-    0. 绑定方法名：`v-on:xx="方法名"`；内联JS语句`v-on:xx="方法名(参数)"`、
+    0. 绑定方法名，如 `@click="submit"`；或写内联表达式，如 `@click="submit(item)"`。
 
-        >模板编译器会通过检查 v-on 的值是否是合法的JS标识符或属性访问路径来断定是何种形式的事件处理器。举例来说，`foo、foo.bar、foo['bar']`会被视为方法事件处理器（指向一个在组件方法methods中预先定义好的函数），而`foo()、count++`会被视为内联事件处理器（内联地执行）。
+        >编译器看 `v-on` 的值。合法 JS 标识符或属性路径（`foo`、`foo.bar`、`foo['bar']`）指向处理方法，`foo()`、`count++` 则直接在事件发生时执行。
     1. 事件修饰符：
 
-        1. `.stop`（阻止冒泡）、`.prevent`（阻止默认行为）、`.capture`或`!`前缀（捕获事件流）、`.self`（只当事件在该元素本身而不是子元素触发时才触发）、`.once`或`~`前缀（事件将只触发一次）、`.passive`或`&`前缀（滚动事件的默认滚动行为将立即触发，而不等待~~scroll~~事件处理函数完成）
+        1. `.stop` 阻止事件继续传播，`.prevent` 取消默认行为，`.capture` 在捕获阶段监听，`.self` 仅在事件目标为当前元素时执行，`.once` 只执行一次。`.passive` 告知浏览器监听器不会取消默认行为，适用于滚动相关的触摸事件，不能与 `.prevent` 合用。
 
             - 特殊：
 
                 `.stop/prevent`：不带方法名的修饰符也有效果。`@click.stop`所有该节点的点击事件阻止冒泡，`@click.prevent`所有该节点的点击事件阻止默认行为。
         2. `.enter`、`.tab`、`.delete`、`.esc`、`.space`、`.up`、`.down`、`.left`、`.right`、`.数字键值`、[KeyboardEvent.key的短横线形式](https://developer.mozilla.org/zh-CN/docs/Web/API/UI_Events/Keyboard_event_key_values)、`Vue.config.keyCodes`自定义的键位别名
 
-            键盘。
+            键盘按键。`.数字键值` 和 `Vue.config.keyCodes` 是 Vue 2 的写法，Vue 3 已移除。迁移时用按键名，e.g. `@keyup.enter`、`@keyup.page-down`。
 
             - 系统按键：`.ctrl`、`.alt`、`.shift`、`.meta`
 
-                系统按键修饰符和常规按键不同：与`keyup`事件一起使用时，该按键必须在事件发出时处于按下状态。换句话说，`@keyup.ctrl`只会在你仍然按住`ctrl`但松开了另一个键时被触发。若你单独松开`ctrl`键将不会触发。
+                系统键配合 `keyup` 时，触发那一刻还得按着系统键。e.g. 按住 `ctrl` 松开另一个键，才触发 `@keyup.ctrl`。只松开 `ctrl` 不行。
         3. `.left`、`.right`、`.middle`
 
             鼠标。
@@ -1586,7 +1503,7 @@
             监听组件根元素的原生事件，仅在父级引用子组件处添加。
         5. `.exact`
 
-            精确匹配（有其他按键则失败）。
+            只匹配指定的系统修饰键组合（Ctrl、Alt、Shift、Meta）。
 
         >- 可同时使用，但改变顺序会产生不同效果。
         >
@@ -1607,73 +1524,75 @@
         >    <div @click.self.prevent="doThat">...</div>
         >    ```
         >    </details>
-    2. `$event`原生DOM事件的变量：①内联传入$event（但不能是内联箭头函数） 或 ②不调用的方法名默认传入第一个参数 或 ③内联箭头函数的第一个参数（内联箭头函数就不存在 ~~$event~~ 变量）
+    2. 在内联处理器中，`$event` 表示原生 DOM 事件，也可以是组件 `$emit` 传来的第一个参数。直接绑定方法名时，方法接收事件的参数；写成箭头函数时，在形参中接收。
 
         <details>
         <summary>e.g.</summary>
 
         ```html
         <div id="test">
-          <a @click="a($event)">click（第一个）</a>
-          <a @click="a(1, $event)">click（1, 第二个）</a>
-          <a @click="a">click（默认传入第一个参数）</a>
-          <a @click="(e)=>a(1,e)">click（1, 内联箭头函数的第一个参数）</a>
-          <a @click="()=>a(1,$event)">click（1, undefined此时不存在）</a>
+          <button @click="report($event)">传入点击事件</button>
+          <button @click="report(1, $event)">额外传入数字</button>
+          <button @click="report">直接绑定方法</button>
+          <button @click="e => report(1, e)">用形参接收事件</button>
         </div>
 
-        methods: {
-          a: function (e1, e2) {
-            console.log(e1, e2)
-          }
-        }
+        <script>
+          new Vue({
+            el: '#test',
+            methods: {
+              report(...args) { console.log(...args) }
+            }
+          })
+        </script>
         ```
         </details>
     3. 自定义事件
 
-        仅定义在父组件对子组件的引用上，只能由子组件内部`vm.$emit`触发，然后触发父级方法，再通过改变父级属性去改变子组件的`props`（或置换组件）。
+        在父组件的模板中用 `@事件名` 监听子组件 `this.$emit(事件名, ...参数)` 发出的通知。事件名必须匹配，使用短横线命名可避开 DOM 模板的大小写转换。
 
-        >Vue 2所有写在子组件上的事件（无论是不是原生事件名）都需要由子组件内部触发，除非加了`.native`才表示原生事件。
+        >Vue 2 组件上的 `@click` 默认监听子组件发出的 `click`。若想直接监听根元素的原生事件，写 `@click.native`。包装组件也可把 `$listeners` 转给内部控件。
     4. 支持不带参数绑定（值为**事件-监听器**的键-值的对象）
 
         >不支持修饰符。
 
         e.g. `<button v-on="{ mousedown: doThis, mouseup: doThat }"/>`
-6. `v-slot`（`v-slot:xx`缩写：`#xx`；`v-slot:xx="变量"`缩写：`#xx="变量"`；`v-slot="变量"`缩写：`#default="变量"`；`v-slot:[表达式]`缩写：`#[表达式]`；`v-slot:[表达式]="变量"`缩写：`#[表达式]="变量"`）插槽
+6. `v-slot` 插槽。把 `v-slot:` 换成 `#` 就是简写，e.g. `#xx`、`#xx="变量"`、`#[表达式]`、`#[表达式]="变量"`。默认插槽的 `v-slot="变量"` 写成 `#default="变量"`。
 
-    只允许添加在`<template>`上（特例见下），只允许在**引用子组件的顶级**使用（不允许上级是~~HTML标签~~、不能~~嵌套~~使用）。子组件使用`<slot>`（插槽出口）在内部插入父级引入的内容。
+    `v-slot` 从 Vue 2.6 起可用。具名插槽写在所引用子组件的直接子级 `<template>` 上。子组件通过 `<slot>` 指定内容出口。[Vue 2 插槽](https://v2.cn.vuejs.org/v2/guide/components-slots.html)
 
-    >（若同时使用了具名插槽与默认插槽，则需要为默认插槽使用显式的`<template #default>`标签。）`v-slot`只允许添加在`<template>`上的特例：被引用的子组件**仅传入**默认插槽时，可以简写在引用的子组件上（若要使用多个插槽，则必须始终为所有的插槽使用完整的基于`<template>`的语法），e.g. 特例：`<子组件 v-slot:default="临时变量">`、`<子组件 v-slot="临时变量">`、`<子组件 #default="临时变量">`（若不使用临时变量则不需要加default在子组件上：默认所有未包含在具名插槽内的都是default插槽，除非有default具名插槽）。
+    >只有默认插槽，可直接在组件标签上写 `v-slot="slotProps"` 或 `#default="slotProps"`。混用具名插槽时，读取默认插槽参数的内容放进 `<template #default="slotProps">`，普通内容可以不包。
 
-    0. 抛弃内容
+    0. 未使用的插槽内容
 
-        1. 若子组件没有包含`<slot name="某名字">`，则父组件引用子组件时的`v-slot:某名字"`的DOM会被抛弃（没有对应的插槽出口）。
-        2. 若父组件引用子组件时包含`v-slot=default`，则抛弃父组件引用子组件内的其他所有不包含在`v-slot`内的DOM（同名插槽内容，优先级）。
+        1. 父级提供具名插槽后，只有子组件渲染对应的 `<slot name="名字">` 出口时，这部分内容才会出现。
+        2. 使用显式 `<template #default>` 时，把属于默认插槽的内容都放在该模板内。
 
-    >组件内相同名字的`<slot>`可以使用任意多次、放在任意位置；传给某一个子组件相同名字的`v-slot`仅最后一个生效（不允许相同名字的`v-slot`）。
+    >同一个组件调用中，每个插槽名应只提供一份内容。需要多段内容时，将它们放在同一个 `<template #名字>` 中。
 
     1. 后备内容
 
-        1. 子组件中没有`name`属性或`name="default"`的`<slot>`，①先匹配父级中的`default`插槽，若父级中不存在default插槽 则②匹配父级中*去除所有包含`v-slot`之后的DOM*的内容。
+        1. 子组件的 `<slot>` 和 `<slot name="default">` 都渲染默认插槽。父级可以显式提供 `#default`，也可以直接在组件标签内书写默认内容。
 
             >`<slot>`默认`name`、`v-slot`默认插槽名都为：`default`。
 
-            >default的slot（父级插槽 传递给 子级的`<slot>` 的default部分）类似React父子间传递的`props.children`。
-        2. 子组件中`<slot>`内的DOM内容，当且仅当没有父级匹配占用时显示。
+            >默认插槽类似 React 的 `props.children`。父级提供内容，子级决定插入位置。
+        2. 父级未提供可用内容时，显示 `<slot>` 内的后备内容，例如 `<slot>提交</slot>`。
     2. 具名插槽
 
-        父级引用子组件，在元素内部添加的标签的DOM属性`v-slot:某名字`，会匹配子组件模板的`<slot name="某名字">`。
+        父级用 `<template v-slot:header>` 或 `<template #header>` 提供内容，子组件在 `<slot name="header">` 处渲染它。
     3. 作用域插槽
 
-        父级引用子组件时，使用子组件`<slot>`上的属性对应的值（除了`name`属性）。
+        父级模板要使用子组件的数据，子级在 `<slot>` 上传出属性，父级用 `v-slot` 接收。
 
-        >`<slot>`插槽上的`name`是一个 Vue 特别保留的 attribute，不会作为 props 传递给插槽内容v-slot。
+        >`name` 保留给 Vue 选择插槽，不会传给插槽内容。
 
         1. 子组件的模板，在插槽出口上添加：
 
             `<slot 子组件属性1="字符串" :子组件属性2="表达式">`
 
-            >`<slot>`内部是子组件的作用域，和在其上添加的属性内容无关。
-        2. 父级利用`v-slot="变量"`去使用 子组件`<slot>`上显性提供的属性对应值：
+            >`<slot>` 里的后备内容在子组件作用域中编译，直接用子组件的数据。
+        2. 父级用 `v-slot="临时变量"` 读取子级在插槽出口处传出的值。
 
             `<template v-slot="临时变量">{{ 临时变量.子组件属性1 }}{{ 临时变量.子组件属性2 }}</template>`
 
@@ -1681,11 +1600,10 @@
 
             >`临时变量`支持解构。
 
-    - 子组件的`JSON.stringify(vm.$slots.名字)` === `JSON.stringify(vm.$scopedSlots.名字())`，都返回`Array<VNode> | undefined`
+    - `vm.$slots.名字` 提供普通插槽的 VNode 数组；Vue 2.6+ 还允许通过 `vm.$scopedSlots.名字` 以函数形式访问所有插槽。调用前应确认该插槽存在。
 
-        >0. `<slot>`模板里的插槽出口
-        >1. `vm.$slots`不包含父级使用了 作用域插槽 的那个slot（`vm.$scopedSlots`都包含）。
-        >2. `vm.$scopedSlots.名(参数)`会把 参数 传递给 父级 作用域插槽 的 临时变量。
+        >1. 父级用作用域插槽接收参数时，从 `vm.$scopedSlots` 取插槽函数，别依赖 `vm.$slots` 也有同名项。
+        >2. `vm.$scopedSlots.名(参数)` 传入的对象，正是父级 `v-slot` 收到的临时变量。
         >
         >    e.g.
         >
@@ -1703,34 +1621,34 @@
         >
         >
         >    // Son子级调用
-        >    vm.$scopedSlots.name1({ a: 'a' }) // -> 返回 VNode：`<div> 父级使用子级显性提供的属性对应值： a </div>`
+        >    vm.$scopedSlots.name1({ a: 'a', b: 'b' }) // 返回插槽内容对应的 VNode 数组
         >    ```
 
     - 嵌套与非嵌套
 
-        `v-slot`针对的是离它最近（**就近原则**）的子组件。
+        `v-slot` 声明的内容交给它所写在的组件，或直接包着这层 `<template>` 的组件。下面的 `xx1` 传给 `Son1`，`xx2` 传给 `Son2`。
 
         ```vue
         <Son1>
           <template v-slot:xx1>
             传递给Son1的插槽，下面的内容也是插槽的一部分
 
-            <slot>Son1中替换</slot>
+            <slot>当前组件默认插槽的后备内容</slot>
 
             <Son2>
               <template v-slot:xx2>
                 传递给Son2的插槽（不是Son1插槽的嵌套）
 
-                <slot>Son1中替换</slot>
+                <slot>这里也读取当前组件的默认插槽</slot>
               </template>
             </Son2>
           </template>
         </Son1>
         ```
 
-        >`<slot>`没有~~就近原则~~的说法，仅作用在当前组件作用域（可以理解为：先统一换成父级传入的内容——不再是`<slot>`后，继续渲染）。
+        >两个 `<slot>` 都在当前组件的模板里，读的是**当前组件收到的插槽**。外面多包一层 `Son1` 或 `Son2` 不会改变它的作用域。
 
-        - 根据上面的原理，实现**传递插槽**（父级传给子级的插槽`v-slot`，子级不丢失任何信息地传给子子级的插槽`v-slot`）：
+        - 利用这个规则可以**逐层转发插槽**。中间组件遍历收到的插槽名，为下一层声明同名插槽，再把下一层传来的插槽参数转回父级。
 
             ```vue
             // 父级
@@ -1750,11 +1668,11 @@
               ...
               <子子级>
                 <!-- ①+②+③=传递插槽 -->
-                <template v-for="(slotFunc, name) in $scopedSlots" v-slot:[name]="slotProps">   <!-- ①就近原则，写入<子子级>的v-slot -->
-                  <slot :name="name" v-bind="slotProps" />  <!-- ②<slot>没有就近原则，仅是当前组件作用域功能 --><!-- ③slotProps是上层的临时变量 -->
+                <template v-for="(slotFunc, name) in $scopedSlots" v-slot:[name]="slotProps">
+                  <slot :name="name" v-bind="slotProps" />  <!-- 用同名出口把 slotProps 传给父级 -->
                 </template>
 
-                <!-- 注意：v-slot同名的只生效最后一个、不具名的视作default的后备 -->
+                <!-- 默认插槽的名称也是 default -->
               </子子级>
             </div>
             ```
@@ -1763,7 +1681,7 @@
     <summary>e.g.</summary>
 
     ```vue
-    // 父级
+    <!-- 父级 -->
     <template>
       <div>
         <!-- 特例：被引用的子组件只使用默认插槽 -->
@@ -1799,9 +1717,10 @@
       }
     }
     </script>
+    ```
 
-
-    // 子级
+    ```vue
+    <!-- 子级 VSlotSon.vue -->
     <template>
       <div>
         <slot xx="xxx">slot默认内容</slot>
@@ -1826,19 +1745,19 @@
     </details>
 7. `v-model`表单的双向绑定
 
-    >忽略表单元素上的`value`、`checked`、`selected`等初始值、忽略`<textarea>`包裹的内容，而仅通过Vue实例赋值。
+    >表单的初始状态由 Vue 数据决定。勾选状态在数据里初始化，`<textarea>` 的初值也写在数据里。单选框、复选框和 `<option>` 上的 `value` 仍用来指定选项值。
 
     1. 表单修饰符：
 
-        `.lazy`（`change`而不是~~input~~事件触发）、`.number`（输入值转为`Number`类型，若该值无法被`parseFloat()`处理，则返回原始值。会在输入框有`type="number"`时自动启用）、`.trim`（过滤首尾空格）
+        `.lazy` 等 `change` 再同步文本。`.trim` 去首尾空白。`.number` 用 `parseFloat()` 转数字，失败就保留原值，清空得到空字符串。对 `type="number"` 的输入框，Vue 2 要显式加 `.number`，Vue 3 自动应用该转换。[Vue 2 表单绑定](https://v2.cn.vuejs.org/v2/guide/forms.html)
     2. 仅针对部分元素：`<input>`、`<textarea>`、`<select>`、组件
 
         1. 文本类型的`<input>`、`<textarea>`会绑定`value`并侦听`input`事件
-        2. `<input type="checkbox">`（①值为`true/false`或②值为`:true-value="表达式"`、`:false-value="表达式"`或③若绑定数组则值为其`value`）、`<input type="radio">`（值为其`value`）会绑定`checked`并侦听`change`事件
-        3. `<select>`会绑定`value`并侦听`change`事件
-        4. 组件、DOM的`value`属性的值；
+        2. 复选框和单选框通过 `checked` 和 `change` 同步。单个复选框默认绑定布尔值，可设 `true-value`、`false-value`；绑定数组时按选中状态增删该选项的值。单选框写入选中项的值。
+        3. 单选 `<select>` 读取选中项的值；`<select multiple>` 绑定数组。两者均通过 `change` 更新。
+        4. 组件默认使用 `value` prop 和 `input` 自定义事件。原生文件选择框的文件列表只读，应用 `@change` 并读取 `$event.target.files`。
 
-    >不能和表达式一起使用，仅能绑定属性名：错误：~~`v-model="属性名 + '!'"`~~。
+    >双向绑定的目标必须可赋值，例如 `form.title` 或带 setter 的计算属性。
 
     3. <details>
 
@@ -1848,16 +1767,16 @@
 
             `<input v-model="bar">`
 
-            等价于：`<input :value="bar" @input="bar = $event.target.value">`
+            对于普通文本输入，核心行为相当于 `<input :value="bar" @input="bar = $event.target.value">`。Vue 还会处理输入法组字。
 
-            >`<input v-model.trim="bar">`等价于：[`<input :value="bar" @input="bar = $event.target.value.trim()">`](https://github.com/vuejs/vue/blob/main/src/platforms/web/compiler/directives/model.ts#L164-L166)
+            >加 `.trim` 时，赋值前会调用 `$event.target.value.trim()`。[Vue 2 编译器实现](https://github.com/vuejs/vue/blob/v2.7.16/src/platforms/web/compiler/directives/model.ts)
         2. 组件
 
             `<my-input v-model="bar"/>`
 
-            等价于（默认：属性绑定为`value`、事件绑定为`input`。可由组件属性`model`修改，e.g. `model: { prop: 'checked', event: 'change' }`）：`<my-input :value="bar" @input="bar = arguments[0]"/>`
+            默认等价于 `<my-input :value="bar" @input="bar = $event"/>`。子组件可用 `model: { prop: 'checked', event: 'change' }` 改写这对名称。
 
-            >若`<my-input v-model.trim="bar"/>`达不到期望效果，则可以尝试`<my-input v-model="bar" @blur或@change="bar = bar.trim()"/>`
+            >子组件应发出新值。例如文本框发出 `this.$emit('input', e.target.value)`，父级可用 `v-model.trim` 处理收到的字符串。
 
             - 若要达到效果（双向数据绑定），还需要在组件中添加：
 
@@ -1873,49 +1792,27 @@
                 })
                 ```
         </details>
-    4. 对于需要使用[IME](https://zh.wikipedia.org/wiki/输入法)的语言（如：中文、日文、韩文等），`v-model`不会在IME输入还在拼字阶段时触发更新。若需要拼字阶段也触发更新，则使用`input`事件监听器和`value`绑定而不要使用 ~~`v-model`~~。
+    4. 用 [IME](https://zh.wikipedia.org/wiki/输入法) 输入中文、日文、韩文等，拼字时 `v-model` 不更新。要实时拿到拼字内容，自己绑 `value` 并监听 `input`。
 8. `v-once`只渲染元素和组件一次
 
     随后的重新渲染，元素/组件及其所有的子节点将被视为静态内容并跳过。这可以用于优化更新性能。
-9. `v-text`等价于：`{{  }}`
+9. `v-text` 设置元素的整个 `textContent`，`{{ 表达式 }}` 可以只替换文本中的一部分。
 
-    - 模板对`空格`、`HTML的字符实体`的不同输入有所不同输出
-
-        ><details>
-        ><summary>e.g.</summary>
-        >
-        >```vue
-        ><template>
-        >  <div>
-        >    <span v-text="'&'"></span><!-- <span>&amp;</span> -->
-        >    <span v-text="'&nbsp;'"></span><!-- <span>&amp;nbsp;</span> -->
-        >    <span>{{ '&nbsp;' }}</span> <!-- <span> </span> -->
-        >    <span>{{ ' ' }}</span><!-- <span> </span> -->
-        >
-        >    <span>{{ '&nbsp;&nbsp;&nbsp;' }}</span><!-- <span> </span> -->
-        >    <span v-text="'   '"></span><!-- <span>   </span> -->
-        >    <span>{{ '   ' }}</span><!-- <span> </span> -->
-        >    &nbsp;&nbsp;&nbsp;<!-- 不存在 -->
-        >    1&nbsp;&nbsp;&nbsp;2<!-- 1 2 -->
-        >    1   2<!-- 1 2 -->
-        >  </div>
-        ></template>
-        >```
-        ></details>
-10. `v-html`输入真正HTML
+    - 例如 `<span v-text="name"></span>` 渲染姓名；`<span>你好，{{ name }}</span>` 会保留问候语。两种写法都把动态值作为纯文本处理；字符串中的 `<b>` 或 `&nbsp;` 会原样显示。
+10. `v-html` 将绑定字符串作为 HTML 插入元素
 
     ><details>
     ><summary>与其他插值（如：模板插值）的区别</summary>
     >
     >1. `v-html`：`innerHTML`。
-    >2. `v-text`、`{{ }}`及其他插值：`innerText（或textContent）`。
+    >2. `v-text` 写入 `textContent`，文本插值生成文本节点。
     >
     >    >`innerText`与`textContent`的区别：[MDN：textContent](https://developer.mozilla.org/zh-CN/docs/Web/API/Node/textContent#与innerText的区别)。
     ></details>
 
-    - 不能使用`v-html`来拼接组合模板（会把值原封不动地`el.innerHTML=值`，而不会 ~~把值进行模板编译`<template>值</template>`~~），因为Vue不是一个基于字符串的模板引擎。在使用Vue时，应当使用组件作为UI重用和组合的基本单元。
+    - `v-html` 直接赋值 `el.innerHTML = 值`，不会把字符串当 Vue 模板编译。要组合、复用 UI 就用组件。
 
-    >可以用[v-dompurify-html](https://github.com/LeSuisse/vue-dompurify-html)替代`v-html`进行适量XSS处理。
+    >仅向 `v-html` 传入可信 HTML。需要展示用户提交的富文本时，应先用合适的 HTML 净化库按允许列表清洗，再渲染。[Vue 2 安全指南](https://v2.vuejs.org/v2/guide/security.html)
 11. `v-pre`不编译
 
     >e.g. `<p v-pre>{{ 不编译 }}</p>`
@@ -1924,33 +1821,30 @@
     总是渲染出DOM，根据值切换`display`值。
 
     >不支持`<template>`、不支持`v-else`。
-13. `v-cloak`指令保持在元素上直到关联实例结束编译
+13. `v-cloak` 用于直接写在 HTML 中的模板，避免 Vue 接管前露出 `{{ … }}`。
 
-    与CSS一起使用时，在编译完成前使用样式，编译完成后去除样式。
+    先让浏览器加载 `[v-cloak]` 对应的 CSS。挂载后 Vue 移除 `v-cloak`，内容就显示出来。单文件组件的模板在构建时已经编译，通常用不到它。
 
     >e.g.
     >
-    >```vue
-    ><template>
-    >  <div v-cloak>
-    >    {{context}}
-    >  </div>
-    ></template>
-    >
+    >```html
     ><style>
-    >  [v-cloak] {
-    >    display: none;
-    >  }
+    >  [v-cloak] { display: none; }
     ></style>
+    ><div id="app" v-cloak>{{ message }}</div>
+    ><script>
+    >  // 已加载带模板编译器的 Vue 2
+    >  new Vue({ el: '#app', data: { message: '加载完成' } })
+    ></script>
     >```
 14. `.`修饰符
 
     >用于指出一个指令应该以特殊方式绑定。
 
     使用在`v-on`、`v-bind`、`v-model`后添加。
-15. `|`使用filters过滤器，参数带入函数运行出结果（支持过滤器串联）
+15. `|` 将表达式的结果传给过滤器，多个过滤器可串联。
 
-    仅可以在`{{ }}`和`v-bind`中使用（其他如：~~`v-html`~~ 无效、无法在Vue实例中使用）。
+    Vue 2 只在文本插值 `{{ }}` 和 `v-bind` 表达式中解析过滤器语法。Vue 3 已移除过滤器，改用方法或计算属性。
 
     <details>
     <summary>e.g.</summary>
@@ -1959,7 +1853,7 @@
     <div id="test">
       <p>{{ 1 | a | b }}</p>    <!-- 3 -->
       <p>{{ num | a | b }}</p>  <!-- 5 -->
-      <p :title="num | a | b"/>  <!-- 5 -->
+      <p :title="num | a | b"></p>  <!-- title 为 5 -->
     </div>
 
     <script>
@@ -1980,9 +1874,9 @@
       })
 
 
-      // 全局
-      Vue.filter('a', function (e) {})
-      Vue.filter('b', function (e) {})
+      // 另一种写法：全局注册时，把下面两行放在 new Vue() 之前，省略局部 filters。
+      Vue.filter('a', value => value * 2)
+      Vue.filter('b', value => value + 1)
     </script>
     ```
     </details>
@@ -2016,7 +1910,7 @@
     ><summary><code>钩子对象中的钩子函数</code></summary>
     >
     >```js
-    >{
+    >const myDirective = {
     >  // 只调用一次，指令第一次绑定到元素时调用。在这里可以进行一次性的初始化设置
     >  bind (el, binding, vnode) {},
     >
@@ -2059,26 +1953,22 @@
     1. `key`
 
         <details>
-        <summary>决定是否重用DOM（无<code>key</code>或<code>key</code>相同：保持原DOM尽量不变化，尽量仅在原DOM上修改属性和内部内容；有<code>key</code>且变化：销毁再新建DOM 或 移动DOM来匹配数据项的顺序）</summary>
+        <summary>同类节点没写 <code>key</code> 或 <code>key</code> 相同，尽量复用 DOM。换了 key 就找匹配节点移动，找不到才新建，旧节点没用上就销毁。</summary>
 
-        `key`主要用在Vue的虚拟DOM算法，在新旧nodes对比时辨识VNode。
+        `key` 帮助 Vue 在同一父节点下匹配新旧 VNode。
 
-        1. 若不使用`key`，则Vue会使用一种最大限度减少动态元素并且尽可能的尝试修复/再利用相同类型元素的算法。
-        2. 使用`key`，它会基于`key`的变化重新排列元素顺序，并且会移除`key`不存在的元素。
-
-            1. 切换的DOM的没有`key`属性或`key`属性相同时：最大化重用DOM。
-            2. 切换的DOM的`key`属性不同：不重用DOM（就算DOM完全相同，也会重新渲染）。
-
-                >对于仅有的一个元素（不是数组），`key`的变化会导致销毁再新建DOM。
+        1. 没写 `key` 的普通列表通常按位置更新，行内输入框的内容可能留在旧位置。
+        2. 用稳定的业务 ID 作 `key`，排序时可找到对应节点并移动，删掉数据时也能移除对应节点。
+        3. 同一位置只有一个组件时，主动换 `key` 可以重建实例、重置本地状态。使用 `<keep-alive>` 时还要考虑实例缓存。
         </details>
 
-        >针对：有相同父元素的子元素必须有独特的`key`（重复的`key`会造成渲染错误）。相同标签名的DOM切换展示、或相同组件间切换展示。主要当出现这些时使用：`v-for`、`v-if`、`<transition/>`、`<transition-group/>`。
+        >同级 `key` 必须唯一，重复会渲染出错。列表或相同标签、组件切换时尤其要注意，e.g. `v-for`、`v-if`、`<transition/>`、`<transition-group/>`。
 
         - `key`的取值：
 
-            1. 不要用`v-for`生成的~~键或索引~~，因为重新渲染且项的顺序变化时会发生错误（每一个项的`key`都各自等于重新渲染之后的每一个项的`key`）。
-            2. 尽量不要用随机数（如：`Math.random()`），除了小概率会碰撞之外，框架无法优化性能。
-            3. 每项数据需要一个唯一值作为`key`（如：id），若原数据项没提供，则可在拉到数据时由前端额外加入。但是要对数据来源进行去重，避免渲染相同`key`导致报错。
+            1. 数据可排序、插入或删除时，数组索引只表示位置，无法标识具体记录。对象遍历的属性名若本身就是稳定的业务标识，则可以作为 `key`。
+            2. 别在每次渲染时用 `Math.random()` 生成 `key`。即使没有碰撞，同一条记录也会换键，输入框或子组件可能被重建。
+            3. 在同一组兄弟节点中，优先用稳定、唯一的字符串或数字，如记录 ID。仅保存在客户端的新条目，可以在创建时分配一次 ID 并一直保留。
 
                 <details>
                 <summary>e.g.</summary>
@@ -2096,15 +1986,15 @@
                 item1._id = getLocalCounter()
                 ```
                 </details>
-            4. `id + 键或索引`，能复用没有改变位置的DOM。
+            4. 已有稳定 ID 时，直接使用 ID；拼上数组索引会使同一项在移动后换键，丢失局部状态。
     2. `ref`
 
         被用来给原生DOM元素或子组件注册引用信息。引用信息注册在`vm.$refs`对象上。
 
-        >1. `vm.$refs`初始渲染时无法访问。
+        >1. 首次读取放在 `mounted`；若刚切换了 `v-if`，在 `this.$nextTick()` 之后读取更新后的引用。
         >2. `vm.$refs`不是响应式的，因此不应该在`template`或`computed`做数据绑定。
-        >3. 多个DOM或子组件命名为同一个ref值，最后的会覆盖之前的，ref值只能取到最后的一个。
-        >4. `vm.$refs`属性值只会指向对象（单个引用）或者一维数组（v-for的引用），没有多维数组（多个嵌套的v-for也都平铺为一维数组）
+        >3. 对于不在循环中的元素，应分别命名；不要依赖重复名称的覆盖顺序。
+        >4. Vue 2 将循环内同名的字符串引用收集到数组中；数组下标不应作为数据项移动后的稳定标识。
 
         1. 添加在原生DOM：指向DOM元素
 
@@ -2121,14 +2011,14 @@
         `<组件 slot="名字"/>`或`<template slot="名字"><组件/></template>` 改为 `<template v-slot:名字><组件/></template>`。
     5. ~~`slot-scope`、`scope`~~（已废弃，用`v-slot`替代）
 
-        父级使用子组件字符串的作用域名字。
+        父级通过这个局部变量读取子组件传出的插槽参数。
 
-        `<组件 slot-scope="临时变量"/>`或`<template slot-scope="临时变量"><组件/></template>` 改为 `<template v-slot="临时变量"><组件/></template`。
+        `<template slot-scope="临时变量"><组件/></template>` 改为 `<template v-slot="临时变量"><组件/></template>`。
 
 - 针对`<template>`
 
-    1. 支持的指令或attribute（结构型指令，影响DOM结构本身）：`v-if`、`v-else`、`v-else-if`、`v-for`、`key`（配合 v-for）
-    2. 不支持的指令或attribute（除了上面的之外，都不支持）：~~样式/类、事件、任何属性（无论是绑定值还是写死、`v-model`）、自定义指令~~
+    1. Vue 2 的 `<template>` 可以组合 `v-if`、`v-else-if`、`v-else`、`v-for`，也可以用 `v-slot` 声明插槽。在 `<template v-for>` 中，应给其实际子元素分别设置唯一 `key`。Vue 3 才把 `key` 移到 `<template>` 上。[迁移指南](https://v3-migration.vuejs.org/breaking-changes/key-attribute.html)
+    2. 分组用的 `<template>` 不生成元素，因此需要实际元素的 `class`、`style`、DOM 事件和自定义指令应写在子元素上。
 
 - <details>
 
@@ -2176,11 +2066,11 @@
     </details>
 
 ### 组件
->所有Vue组件同时也都是Vue实例。
+>普通有状态组件每挂载一次，就创建一个 Vue 实例。Vue 2 的函数式组件没有实例，也没有组件自己的 `this`。
 
 1. 注册组件方式：
 
-    >要确保在初始化Vue实例之前注册了组件。
+    >全局组件一般在创建根实例之前注册。局部注册的组件可在声明它的组件模板中使用。
 
     ```js
     // 局部
@@ -2195,15 +2085,13 @@
     ```
 2. 组件命名：
 
-    >W3C规定的组件命名要求：小写，且包含一个`-`。
+    >Vue 建议组件使用多词名称，以免与原生 HTML 元素冲突。注册浏览器原生自定义元素时，名称还必须含短横线；Vue 组件也可以使用 PascalCase 注册。
 
-    1. JS注册组件或`props`：
+    1. JS 中注册组件常用 PascalCase 或短横线式，声明 prop 常用小驼峰式（camelCase）。
+    2. 模板里引用组件和 prop 时，先看谁解析模板。
 
-        `-`短横线隔开式（kebab-case）、小驼峰式（camelCase）、大驼峰式（PascalCase）。
-    2. HTML中：
-
-        1. 仅能使用`-`短横线隔开式（把大/小驼峰式用`-`隔开并小写单词替代）
-        2. 在JS字符串模版、`.vue`组件，可以使用额外方式
+        1. 浏览器直接解析的 DOM 模板会把大写字母转为小写。用 `<my-card :user-id="id"></my-card>` 对应 `MyCard` 和 `userId`。
+        2. JS 字符串模板和 `.vue` 文件能保留大小写，具体能否匹配取决于注册时的名字。
 
             <details>
             <summary>e.g.</summary>
@@ -2222,9 +2110,9 @@
 
 
             <!-- HTML必须是`-`短横线隔开式 -->
-            1. <kebab-cased-component/>
-            2. <camel-cased-component/>
-            3. <pascal-cased-component/>
+            1. <kebab-cased-component></kebab-cased-component>
+            2. <camel-cased-component></camel-cased-component>
+            3. <pascal-cased-component></pascal-cased-component>
 
             <!-- 在JS字符串模版、.vue组件额外可以使用（https://eslint.vuejs.org/rules/component-name-in-template-casing.html） -->
             1. 无
@@ -2236,16 +2124,16 @@
 
     1. `<组件名/>`
 
-        >不会导致渲染出错的方式：JS字符串模版、`.vue`组件。
-    2. `<有效标签 is="组件名"/>`
-    3.  动态组件：`<component :is="表达式"/>`
+        >单文件组件和字符串模板可使用自闭合写法。浏览器先解析的 DOM 模板中，自定义组件必须写结束标签，例如 `<my-card></my-card>`。
+    2. DOM 模板需保留合法的 HTML 嵌套，如表格中用 `<tr is="my-row"></tr>` 渲染行组件。
+    3. 动态组件：`<component :is="表达式"/>`
 
-        >~~`<component is="组件名字符串"/>`~~ 也可执行，只不过写死了某个组件，没有了「动态」的意义。
+        >`<component is="组件名字符串"/>` 也有效，只是固定渲染这个组件。需要按条件切换时用 `:is`。
 
         ```html
         <div id="test">
-          <component :is="current1"/>
-          <component :is="current2"/>
+          <component :is="current1"></component>
+          <component :is="current2"></component>
         </div>
 
         <script>
@@ -2262,33 +2150,29 @@
         </script>
         ```
 
-        - `<keep-alive/>`包裹，保留它的状态或避免重新渲染。
+        - 外层使用 `<keep-alive>` 可缓存切走的组件实例，切回时保留局部状态。缓存的实例仍会响应数据更新。
     4. `<keep-alive/>`
 
-        `<keep-alive>组件</keep-alive>`，会缓存不活动的组件实例，而不是销毁、重建。当组件在其内被切换时，组件的`activated`、`deactivated`被对应执行。
+        把动态组件包在 `<keep-alive>` 中，切走时停用并缓存实例，切回时激活原实例。`include`、`exclude` 按组件名筛选，`max` 限制缓存个数。超出上限会淘汰最久未访问的实例。
 4. 通信
 
-    >组件（Vue实例）有自己独立的作用域，虽然可以访问到互相依赖关系（`vm.$parent`、`vm.$children`、`vm.$refs`），但是不推荐（不允许）通过依赖获取、修改数据。
+    >日常父子通信可用 props 和事件，使数据的来源和修改位置清楚。需要调用输入框的聚焦方法等命令式操作时，可使用 `ref`。
 
     1. 父子组件间通信
 
-        1. 父（`props`） -> 子：传入属性值；子（`vm.$emit`） -> 父：触发外部环境事件，外部事件再改变传进组件的`props`值。
+        1. 父级传入 props，子级用 `vm.$emit` 通知父级发生了什么。是否修改数据、传回什么值，由父级决定。
 
-            >单向数据流：父组件可以向子组件传递props，但子组件不能修改父组件传递来的props，子组件只能通过事件通知父组件进行数据更改。
+            1. 父 -> 子：通过 `props` 传递数据；父级更新绑定值，子级也会收到新值。
 
-            1. 父 -> 子：通过`props`向下传递初始化数据给子组件实例（不出现在DOM中）
+                >已声明的 prop 由组件接收。其余普通 attribute 默认落到组件根元素；设置 `inheritAttrs: false` 后，可用 `v-bind="$attrs"` 将它们传给指定元素或内部组件。Vue 2 单独处理 `class` 和 `style`。
 
-                >（当`inheritAttrs`默认`true`时，）若添加在子组件的props但不在子组件`props`的声明，则仅添加到子组件的根元素（若根元素也是自定义组件，则还会继续向内添加至根元素，直到最后添加到HTML标签。永远不会被子组件的props声明接受，仅能作为普通的 HTML attribute）。其中`class`和`style`属性会合并，其他属性会覆盖。`inheritAttrs`不影响`style`和`class`的绑定（style、class绑定逻辑固定不变）。
-
-                1. `props`是单向传递的：当父级的属性变化时，将传导给子组件，不会反过来
-
-                    每次父组件更新时，子组件的所有prop都会更新为最新值。
-                2. 不应该 ~~在子组件内部改变`props`~~（只能`vm.$emit`到父级再由父级传`props`进子组件来改变）。
+                1. 父级下次渲染时会按最新数据传入 props。子级直接给 prop 赋值，既违反单向数据流，改动也可能被父级覆盖。
+                2. 根据用途选择写法。
 
                     1. 仅展示：直接在模板引用`props`。
-                    2. 一次性传值（仅首次传值有效，后续传值无法修改`data`。故不推荐）：`props` -> `data`。
-                    3. 每次对传值内容进行修改后使用：`props` -> `computed`。
-                    4. 每次根据传值内容进行其他逻辑：`props` -> `watch`。
+                    2. 仅用作本地可编辑状态的初始值：`props` -> `data`。父级替换 prop 后，此本地字段不会自动同步。
+                    3. 随传入的值变化而重新计算展示结果，用 `computed`。
+                    4. 传入的值变化后要发请求、写日志等，用 `watch`。
 
                     <details>
                     <summary>e.g.</summary>
@@ -2297,19 +2181,19 @@
                     Vue.component(
                       'myComponent',
                       {
-                        props: ['father'], // 可以直接用在子组件内展示
+                        props: { father: { type: String, default: '' } },
                         data () {
                           return {
-                            son1: this.father  // 仅接受首次传值，后续的props变化不再改变（不推荐）
+                            son1: this.father  // 取初始值；父级随后替换 father 时不跟随
                           }
                         },
                         computed: {
                           son2() {
-                            return this.father // 每次对传值内容进行修改后使用
+                            return this.father.trim() // 按最新值派生展示文本
                           }
                         },
                         watch: {
-                          father(data) { // 每次根据传值内容进行其他逻辑
+                          father(data) { // 父级传来的值变化后记录日志
                             console.log(data)
                           }
                         },
@@ -2319,7 +2203,7 @@
                     ```
                     </details>
 
-                >注意：避免**引用数据类型**导致的子组件改变父级。
+                >对象和数组按引用传递。用 prop 初始化本地字段后，如果两者仍指向同一对象，修改内部属性仍会影响父级数据。
 
                 ><details>
                 ><summary>传递<code>Function</code>数据类型</summary>
@@ -2349,14 +2233,14 @@
                 >  data () {
                 >    return {
                 >      funcData () {
-                >        console.log(f())   // 传递给子组装件，f也是本组件方法
-                >        console.log(this)  // 不会bind本组件上下文，this指向null（若传递给子组件并在`methods`使用，会bind子组件的上下文）
+                >        console.log(f())   // 可访问定义所在模块的函数
+                >        console.log(this)  // data 中的函数不会绑定到父实例；this 取决于调用方式
                 >      }
                 >    }
                 >  },
                 >  methods: {
                 >    funcMethods () {
-                >      console.log(f())     // 传递给子组装件，f也是本组件方法
+                >      console.log(f())     // 同样可以访问模块函数
                 >      console.log(this)    // 会bind本组件上下文，this指向本组件（传递给子组件或其他bind都不改变this指向本组件）
                 >    }
                 >  }
@@ -2374,15 +2258,15 @@
                 2. 在子组件方法体内添加`vm.$emit('自定义事件1', 参数)`向上传递。
 
                 ><details>
-                ><summary><code>this.$emit('事件名', e)</code>和<code>this.$listeners['事件名']?.(e)</code>虽然都能触发父组件的事件，但它们的机制和适用场景有本质区别</summary>
+                ><summary>要通知父组件，<code>this.$emit('事件名', e)</code> 和 <code>this.$listeners['事件名']?.(e)</code> 怎么选？</summary>
                 >
                 >| ​对比项​ | `this.$emit('事件名', e)` | `this.$listeners['事件名']?.(e)` |
                 >|------------|-------------|--------------|
                 >| ​通信方向​ | 子组件主动通知父组件（向上通信） | 子组件直接调用父组件方法（类似反向调用） |
-                >| ​事件监听​ | 父组件需通过`@事件名`监听 | 父组件方法需通过`$listeners`透传到子组件 |
+                >| 事件监听 | 调用当前实例上为此事件注册的监听器 | 直接访问父级用 `v-on` 传入的监听器 |
                 >| ​调试可见性​ | Vue DevTools可追踪事件流 | Vue DevTools无法追踪直接方法调用 |
-                >| ​返回值处理​ | 无法直接获取父组件处理结果 | 可直接获取父组件方法的返回值 |
-                >| ​适用场景​ | 标准父子组件间通信（推荐标准做法） | 高阶组件封装、跨层级事件透传（特殊场景） |
+                >| 返回值 | `$emit` 返回组件实例 | 监听器可能被合并或包装，不适合依赖其返回值 |
+                >| 适用场景 | 通知父级发生了某事 | 包装组件一般用 `v-on="$listeners"` 整体转交监听器 |
                 ></details>
 
         >（不推荐）可以传递组件的Vue实例，提供给父级或子级调用。
@@ -2390,15 +2274,15 @@
         2. 父 -> 子：触发子组件的方法
 
             1. 父级引用子组件通过`$refs`直接调用子组件的方法（`vm.$refs.子组件引用名.子组件的methods方法()`）。
-            2. 父级引用子组件通过`$refs`直接触发子组件事件，子组件监听后触发子组件方法（父：`vm.$refs.子组件引用名.$emit("子组件事件名")`，子：`vm.$on("子组件事件名", function () {})`）。
-            3. 父级通过传递`props`，子组件`watch`而触发子组件方法（或其他方式让子组件能够`watch`而执行的方式，如：vuex、pinia）。
+            2. Vue 2 还可以在子组件实例上用 `$on` 注册事件，再由父组件通过 `$refs` 对这个实例调用 `$emit`。这种写法依赖组件实例，Vue 3 已移除 `$on`。
+            3. 用 prop 表达目标状态，例如 `:open="showDialog"`。子组件要同步第三方控件时，再 `watch` 这个 prop。
     2. 非父子组件通信
 
         1. 祖孙组件间的通信
 
-            1. 通过`provide/inject`从祖辈向所有孙辈传递（不是响应式的，除非传递一个观察对象）数据
+            1. `provide/inject` 可从最近的提供者向任意层后代传递数据。Vue 2 不会自动跟踪提供者对普通值的重新赋值；若传递的是已观察对象，读取其响应式属性仍会跟踪变化。
 
-                >可以传递组件的Vue实例，提供给孙辈调用。
+                >只需调用某个方法时，可以直接提供该方法，减少后代组件对祖先实例结构的依赖。
             2. 逐层传递
 
                 1. 祖（`props`） -> 孙：逐层往下传递
@@ -2458,21 +2342,11 @@
                             }
                             </script>
                             ```
-                        2. 不增加方法名（传递参数列表组成的数组）
+                        2. 不增加方法名（将父级监听器直接传给孙组件，原样保留各参数）
 
                             ```vue
                             <template>
-                              <div>
-                                <!-- 不能用`...`展开元素，和Babel不兼容 -->
-
-                                <Emit2
-                                  @transmission="$emit('transmission', Array.prototype.slice.call(arguments))"
-                                />
-                                <!-- 或 -->
-                                <Emit2
-                                  @transmission="(...data) => $emit('transmission', data)"
-                                />
-                              </div>
+                              <Emit2 v-on="$listeners" />
                             </template>
 
                             <script>
@@ -2489,9 +2363,9 @@
 
                         ```vue
                         <template>
-                          <a href="javascript:" @click="$emit('transmission', 1, [], {a:3})">
+                          <button type="button" @click="$emit('transmission', 1, [], {a:3})">
                             Emit2按钮
-                          </a>
+                          </button>
                         </template>
                         ```
                     </details>
@@ -2501,7 +2375,7 @@
                     <summary>e.g.</summary>
 
                     ```vue
-                    // 祖辈
+                    <!-- 祖辈 -->
                     <template>
                       <Son>
                         <template v-slot:next="sonData">
@@ -2521,9 +2395,10 @@
                       }
                     }
                     </script>
+                    ```
 
-
-                    // 中间子级 Son.vue
+                    ```vue
+                    <!-- 中间子级 Son.vue -->
                     <template>
                       <SonSon>
                         <template v-slot:next="sonSonData">
@@ -2543,9 +2418,10 @@
                       }
                     }
                     </script>
+                    ```
 
-
-                    // 孙辈 SonSon.vue
+                    ```vue
+                    <!-- 孙辈 SonSon.vue -->
                     <template>
                       <div>
                         孙辈
@@ -2557,17 +2433,23 @@
                     </details>
         2. 通用
 
-            1. 专门状态管理模式，如：[vuex](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Vue.js学习笔记/README.md#vuex)、[pinia](https://github.com/vuejs/pinia)。
+            1. 多组件共享状态可用 [Vuex](#vuex)。Vue 2 项目用 Pinia 要选 2.x。[Pinia 迁移说明](https://pinia.vuejs.org/cookbook/migration-v2-v3.html)
             2. 在简单的场景下，可以使用一个空的Vue实例作为中央事件总线。
 
                 ```js
-                const bus = new Vue()   // vm.$emit只能向自己的Vue实例发送触发事件通知
+                const bus = new Vue() // 将同一实例导出给发布者和订阅者
 
-                // 触发组件 A 中的事件
-                bus.$emit('事件名', 传参)
+                // 组件 B 的选项
+                const subscriber = {
+                  created() { bus.$on('saved', this.onSaved) },
+                  beforeDestroy() { bus.$off('saved', this.onSaved) },
+                  methods: {
+                    onSaved(id) { console.log(id) }
+                  }
+                }
 
-                // 在组件 B 创建的钩子中监听事件
-                bus.$on('事件名', function (para) {})
+                // 组件 A 在保存完成后触发；B 此时应已订阅
+                bus.$emit('saved', 42)
                 ```
             3. ~~其他能被任意地方调用的全局属性（如：cookie、Web Storage、window、等）~~
             4. ~~`postMessage`（或`MessageChannel`）~~
@@ -2583,9 +2465,9 @@
 
             >`$listeners`
 
-        >注意`vm.$attrs/$listeners`对象的属性名和传参名完全一致，属性名、事件名的大小写、`-`不会做任何变化。e.g. 若父级传递`asd`、`aSd`、`a-sd`，则子级收到3个不同属性名。
+        >DOM 模板中的属性名和事件名会先被浏览器转为小写。为便于两种模板共用，同一个自定义事件在声明和监听时都写成短横线形式。
 
-        >一般情况下`vm.$attrs/$listeners`不是响应式对象，但会在某些情况变成响应式对象，并且会出现项的值不变但触发更新（影响computed、watch等）。
+        >Vue 2 的 `$attrs`、`$listeners` 只读、浅层响应，跟着父级绑定更新。包装组件可直接转给内部组件。[Vue 2 实现](https://github.com/vuejs/vue/blob/v2.7.16/src/core/instance/render.ts)
 
         3. `slots`：允许外部环境将额外的内容组合在组件中。
 
@@ -2594,10 +2476,10 @@
 5. 内置组件
 
     1. `<component/>`动态组件
-    2. `<transition/>`
-    3. `<transition-group/>`
+    2. `<transition/>` 为单个元素或组件的进入、离开添加过渡。
+    3. `<transition-group/>` 对列表项的增删与移动应用过渡，每个直接子项都要有唯一的 `key`。
     4. `<keep-alive/>`
-    5. `<slot/>`
+    5. `<slot/>` 是标记插槽出口的模板元素。
 
 - 杂项
 
@@ -2625,7 +2507,7 @@
           template: '#id名'
         })
         ```
-    4. 当组件中包含大量静态内容时，可以考虑使用`v-once`将渲染结果在组件注册的`template`字段里缓存起来。
+    4. `v-once` 会保留首次渲染结果，适合预期之后不再变化的子树。
     5. 若组件内有多个`if-else`的展示逻辑，则尽量创建新的子组件，把每个子组件的逻辑放到子组件内部。
     6. 异步组件。
 
@@ -2643,359 +2525,111 @@
           require(['./my-async-component'], resolve)
         })
         ```
-    7. 高级异步组件。
-    8. 递归组件。
-    9. 循环组件。
+    7. Vue 2.3+ 的异步组件工厂可返回含 `component`（Promise）、`loading`、`error`、`delay` 和 `timeout` 的对象，分别配置加载过程和失败状态。[动态组件与异步组件](https://v2.cn.vuejs.org/v2/guide/components-dynamic-async.html)
+    8. 递归组件可通过自身 `name` 在模板内引用自己，并用 `v-if` 提供终止条件，例如仅在节点有子项时继续渲染。
+    9. 两个文件相互导入组件时，若注册时拿到的组件尚未定义，可以让其中一边通过异步组件延迟解析。[处理边界情况](https://v2.cn.vuejs.org/v2/guide/components-edge-cases.html)
 
-    - 包裹组合其他组件（调用组件A的任何方式，就像调用组件B一样，只是额外处理了一些内容）
+    - 包装组件：转发普通属性、事件和插槽，并显式公开需要的方法。
 
-        >1. vm.$attrs：包含了父作用域中不作为 prop 被识别 (且获取) 的 attribute 绑定 (~~class~~、~~style~~除外)。（**不受`inheritAttrs`取值影响**）
+        >1. `vm.$attrs` 收集父级传入但未声明为 prop 的普通 attribute。Vue 2 的 `class` 和 `style` 单独处理，`inheritAttrs` 不影响 `$attrs` 的内容。
         >
-        >    配合inheritAttrs：false。根元素传递class和style。
-        >2. vm.$listeners：包含了父作用域中的 (不含 .native 修饰器的) v-on 事件监听器
+        >    设 `inheritAttrs: false` 后，普通属性由包装组件决定传到哪里。`class` 和 `style` 仍合并到根元素。
+        >2. `vm.$listeners` 收集父级传入的组件事件监听器，不含 `.native`。
         >
-        >注意`vm.$attrs/$listeners`对象的属性名和传参名完全一致，属性名、事件名的大小写、`-`不会做任何变化。e.g. 若父级传递`asd`、`aSd`、`a-sd`，则子级收到3个不同属性名。
+        >在 DOM 模板中，浏览器会先将属性名转为小写。
         >
-        >3. vm.$scopedSlots：包含了父作用域中加入的所有插槽的函数
+        >3. `vm.$scopedSlots` 可按函数形式访问所有插槽（Vue 2.6+）。
 
         ```vue
         <template>
-          <!-- 使用v-bind="$attrs"和v-on="$listeners"传递所有参数。ref传递给父级引用的ref -->
-          <已有组件 ref="innerComponent" v-bind="$attrs" v-on="$listeners">
+          <!-- 父级 ref 引用包装组件；内部组件单独保存在 innerComponent -->
+          <BaseInput ref="innerComponent" v-bind="$attrs" v-on="$listeners">
             <!-- 传递插槽 -->
             <template v-for="(slotFunc, name) in $scopedSlots" #[name]="slotProps">
               <slot :name="name" v-bind="slotProps" />
             </template>
-          </已有组件>
+          </BaseInput>
         </template>
 
         <script>
-        import { 已有组件 } from '？'
-        // 导出一个组件，所有调用方式都和直接调用`<已有组件>`一样，并可以做额外处理
+        import BaseInput from './BaseInput.vue'
+
         export default {
-          components: { 已有组件 },
-          inheritAttrs: false, // 禁止将根元素的属性作为普通的 HTML attribute 自动应用到根元素上
-          data() {
-            return {
-              parentRefName: undefined,
-              parentRefPath: undefined,
-            }
-          },
-          mounted() {
-            // 将内部组件的引用暴露给外部
-            const refSlot = findThisFromParentRefs(this.$parent.$refs, this)
-            if (!refSlot) return
-            this.parentRefName = refSlot.refName
-            this.parentRefPath = refSlot.refArrayIndex
-            changeParentRef(
-              this.$parent.$refs,
-              refSlot.refName,
-              refSlot.refArrayIndex,
-              this.$refs.innerComponent
-            )
-          },
-          beforeDestroy() {
-            // 清除引用以防内存泄漏
-            if (!this.parentRefName) return
-            clearParentRef(
-              this.$parent.$refs,
-              this.parentRefName,
-              this.parentRefPath,
-              this.$refs.innerComponent
-            )
-          },
-        }
-
-        /**
-         * 在父组件的 $refs 中查找当前实例（$refs的属性值指向：单个组件 或 v-for产生的一维实例数组）
-         * @returns {{ refName: string, refArrayIndex: number|null }} refArrayIndex 为 null 表示 refs[refName] 整项即 self；为 number 表示一维数组下标
-         */
-        function findThisFromParentRefs(parentRefs, self) {
-          for (const refName of Object.keys(parentRefs)) {
-            const vm = parentRefs[refName]
-            if (vm === self) return { refName, refArrayIndex: null }
-            if (Array.isArray(vm)) {
-              const refArrayIndex = vm.indexOf(self)
-              if (refArrayIndex !== -1) return { refName, refArrayIndex }
-            }
-          }
-          return null
-        }
-
-        // 将父级组件的 $refs 中指定位置替换为内层组件实例
-        function changeParentRef(refs, refName, refArrayIndex, selfRef) {
-          if (refArrayIndex === null) {
-            refs[refName] = selfRef
-          } else {
-            refs[refName][refArrayIndex] = selfRef
-          }
-        }
-
-        // 销毁前清理引用
-        function clearParentRef(refs, refName, refArrayIndex, selfRef) {
-          if (refArrayIndex === null) {
-            if (refs[refName] === selfRef) {
-              refs[refName] = undefined
-            }
-          } else {
-            const arr = refs[refName]
-            if (Array.isArray(arr) && arr[refArrayIndex] === selfRef) {
-              arr[refArrayIndex] = undefined
+          components: { BaseInput },
+          inheritAttrs: false,
+          methods: {
+            // 假设 BaseInput 提供 focus()；父级可调用 this.$refs.field.focus()
+            focus() {
+              this.$refs.innerComponent.focus()
             }
           }
         }
         </script>
         ```
 
-        >e.g. [时区的时间选择器利用了这个实现](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/其他前端专项/海外应用总结/多时区/README.md#多时区的一些问题解决方案)
+        >父级的 `ref` 由 Vue 管理。通过包装组件的公开方法调用内部实例，可避免在重排、切换条件或销毁组件时手动同步父级 `$refs`。[组件实例引用](https://v2.cn.vuejs.org/v2/guide/components-edge-cases.html) · [时区选择器的项目案例](../其他前端专项/海外应用总结/多时区/README.md#多时区的一些问题解决方案)
 
 ### 单文件组件（Single-File Component，SFC）
+SFC 把模板、组件逻辑和样式放在同一份 `.vue` 文件中。构建工具会预编译模板，也可用 `src` 从独立文件引入脚本或样式：
+
 ```vue
-<!-- my-component.vue -->
+<!-- MyComponent.vue -->
 <template>
-  <div>
-    This will be pre-compiled
-
-    Vue 2不支持Fragment，必须：`<template><div>多个节点</div></template>`。
-
-    Vue 3支持Fragment，允许：`<template>多个节点</template>`。
-  </div>
+  <div class="message">模板会在构建时编译</div>
 </template>
 
 <script src="./my-component.js"></script>
-
 <style src="./my-component.css"></style>
 ```
 
-1. （有导出的）组件内部可以直接引用自身组件（小心无止境的循环引用），Vue 2、Vue 3都可以
-
-    >e.g. Vue 3：<https://cn.vuejs.org/examples/#tree>
-2. 大部分都用局部注册。除非是大范围的统一功能，才用全局方式，才用插件方式。
+1. Vue 2 的普通有状态组件模板需要一个根元素。Vue 3 支持多个根节点（Fragment），此时要明确把透传属性绑定到哪个元素，例如 `<main v-bind="$attrs">`。
+2. 递归组件要能停下来，e.g. 有子节点才继续渲染。Vue 2 用 `name` 引用自己。Vue 3 的 `<script setup>` 也能用文件名，e.g. 在 `TreeNode.vue` 里写 `<TreeNode />`。[树形组件示例](https://cn.vuejs.org/examples/#tree)
 3. 样式引入
 
-    1. 全局起作用（在任意地方引入样式，导致所有页面都使用样式）
+    1. 全局样式可以放入口 `import './assets/base.css'`、普通 `<style>` 或 `<style src="./base.css"></style>`。HTML 的 `<link rel="stylesheet">` 也参与层叠。共用基础样式放入口，路径别名、合并和分包看构建配置。
 
-        1. 在任意地方引入CSS文件（非 ~~`scoped`~~）
+        <details>
+        <summary>多处引入同一份 CSS 时会发生什么？</summary>
 
-            1. `<script>import '@/assets/文件名.css'</script>`
-            2. `<style src="@/assets/文件名.css"/>`
-
-        ><details>
-        ><summary>在多个组件多次引入同一个CSS文件（允许同时使用JS和CSS多种方式混合引入），认为是同一个样式，最终只会引入同一个CSS文件一次（打包）。</summary>
-        >
-        >e.g. `<script>import '@/assets/文件名.css'</script>` 等价于 `<style src="@/assets/文件名.css"/>` 等价于 `<style>@import "@/assets/文件名.css"</style>`（加不加`url()`都一样） ~~不等价于 `<style>@import "@/assets/文件名.css"; 其他内容</style>`~~
-        ></details>
-
-        2. 在任意地方引入没有 ~~`scoped`~~ 的`<style>样式内容</style>`（包含`<style>@import "../assets/文件名.css";</style>`，加不加`url()`都一样）
-
-            >在多个组件多次引入同一个`<style>样式内容</style>`（若`样式内容`完全一致则认为是同一个`<style>`），最终只会引入同一个`<style>`一次（打包）。
-        3. 在`public/index.html`中添加静态样式
-
-            >相同的**本地**`<link>`样式文件，最终只会引入一次（打包）。
+        同一份 base.css 从入口和 SFC 都引了，会不会去重？资源查询参数、预处理、分包和生产提取配置都有影响。对照构建产物和浏览器实际应用的规则看。
+        </details>
     2. 局部样式
 
-        1. `scoped`（[vue-loader的Scoped CSS](https://vue-loader.vuejs.org/zh/guide/scoped-css.html)）
+        1. `scoped` 给选择器和节点加同一标记，e.g. `.title` 变成 `.title[data-v-xxxx]`。父组件仍能给子组件的单个根元素做布局。插槽归提供内容的父组件，Vue 3 接收方用 `:slotted(.title)` 选中它。`v-html` 生成的节点没标记，从容器用深度选择器匹配。
 
-            1. `scoped`方式引用整个样式文件：
+            <details>
+            <summary>Vue 2 的 scoped、深度作用选择器解析结果（vue-loader 15）</summary>
 
-                `<style scoped src="@/assets/文件名.css"/>`
+            ```css
+            .card .title { color: navy; }
+            /* 编译后类似 .card .title[data-v-xxxx] { color: navy; } */
 
-                >~~全局起作用、无法识别`@`~~：`<style scoped>@import "../assets/文件名.css";</style>`。`<style>`内只能用相对路径，不能用`@/~`。
-            2. `scoped`的`<style>`：
+            .card >>> .title { color: navy; }
+            /* 编译后类似 .card[data-v-xxxx] .title { color: navy; } */
+            ```
 
-                `<style scoped>样式内容</style>`
+            后一条规则会匹配作用域内的 `.card` 下更深处的 `.title`，包括子组件内部的元素。vue-loader 15 也支持 `/deep/` 和 `::v-deep` 组合符，可用于无法解析 `>>>` 的预处理器。[vue-loader 的 Scoped CSS](https://vue-loader.vuejs.org/zh/guide/scoped-css.html)
+            </details>
 
-            - 使用`scoped`的**单文件组件**内所有Element（包括：该组件直接写的所有DOM（包括slot） + **其引用的第一层子组件（子组件必须是`template`渲染才会有，如：element-ui；若是 ~~render函数~~ 生成的则没有，如：element-plus）**），都会添加自定义`attributes`（如：`data-v-2185bf6b`）；非Vue生成的节点（手动添加、第三方插件生成）不会添加自定义`attributes`。
+            <details>
+            <summary>Vue 3 的 scoped、深度作用选择器解析结果</summary>
 
-                >因为`scoped`会在该组件直接写的所有DOM（包括slot）都添加自定义`attributes`，所以deep的作用就只是针对子组件（或其他非当前组件直接书写的DOM），而不是针对 slot等书写在该组件上的任何DOM。
+            ```css
+            .card .title { color: navy; }
+            /* 编译后类似 .card .title[data-v-xxxx] { color: navy; } */
 
-                - 若已添加`scoped`的父组件，它的子组件（假设是`template`渲染）也添加`scoped`，则：父组件写的所有DOM（包括slot）有父组件的自定义`attributes`；子组件的根节点有 父组件+子组件 的2份自定义`attributes`（如：`<div data-v-2185bf6b data-v-7a7a37b1>`）；Vue 3的Fragments没有根节点（多个最外层片段不是根节点），不会有父组件的自定义`attributes`；子组件除了根节点之外的其他DOM有子组件的自定义`attributes`；子组件的插槽，若被父组件匹配则仅有父组件的自定义`attributes`，否则仅有子组件的自定义`attributes`。
+            .card :deep(.title) { color: navy; }
+            /* 编译后类似 .card[data-v-xxxx] .title { color: navy; } */
+            ```
 
-            - 深度作用选择器：若希望`scoped`样式中的一个选择器能够作用得「更深」（如：影响子组件），则可使用`>>>`、`/deep/`、`::v-deep`（Vue 2） 或 `:deep()`（Vue 3）操作符
-
-                总结：编译结果：若增加deep，则自定义`attributes`添加在deep之前。否则添加在最后一个选择器。忽略伪元素、伪类。但Vue 2和Vue 3有区别。
-
-                >因此`:depp(不能填写组件根节点、可以填写引用的子节点甚至不出现在当前组件中的选择器)`）
-
-                ><details>
-                ><summary>Vue 2的 scoped、深度作用选择器 解析结果</summary>
-                >
-                >```vue
-                ><style scoped>
-                >.a0 .b0 {
-                >  p{}
-                >}
-                >/*
-                >.a0 .b0[data-v-d4948df9]  {
-                >  p[data-v-d4948df9]{}
-                >}
-                >*/
-                >
-                >/* >>>、/deep/、::v-deep、::v-deep() 解析结果完全一致 */
-                >
-                >.a1 >>> {
-                >  p{}
-                >}
-                >/*
-                >.a1[data-v-d4948df9]  {
-                >  p[data-v-d4948df9]{}
-                >}
-                >*/
-                >.a1 >>> .b1 {
-                >  p{}
-                >}
-                >/*
-                >.a1[data-v-d4948df9] .b1 {
-                >  p[data-v-d4948df9]{}
-                >}
-                >*/
-                >>>> .b1 {
-                >  p{}
-                >}
-                >/*
-                >[data-v-d4948df9] .b1 {
-                >  p[data-v-d4948df9]{}
-                >}
-                >*/
-                >>>> {
-                >  p{}
-                >}
-                >/*
-                >[data-v-d4948df9] {
-                >  p[data-v-d4948df9]{}
-                >}
-                >*/
-                >.a2 /deep/ {
-                >  p{}
-                >}
-                >.a2 /deep/ .b2 {
-                >  p{}
-                >}
-                >/deep/ .b2 {
-                >  p{}
-                >}
-                >/deep/ {
-                >  p{}
-                >}
-                >.a3 ::v-deep {
-                >  p{}
-                >}
-                >.a3 ::v-deep .b3 {
-                >  p{}
-                >}
-                >::v-deep .b3 {
-                >  p{}
-                >}
-                >/*
-                >::v-deep { 不支持这样写
-                >  p{}
-                >}
-                >*/
-                >.a4 ::v-deep() {
-                >  p{}
-                >}
-                >.a4 ::v-deep() .b4 {
-                >  p{}
-                >}
-                >.a4 ::v-deep(.b4) .c4 {
-                >  p{}
-                >}
-                >::v-deep() {
-                >  p{}
-                >}
-                >::v-deep() .b4 {
-                >  p{}
-                >}
-                >::v-deep(.b4) .c4 {
-                >  p{}
-                >}
-                ></style>
-                >```
-                ></details>
-
-                ><details>
-                ><summary>Vue 3的 scoped、深度作用选择器 解析结果</summary>
-                >
-                >```vue
-                ><style scoped>
-                >.a0 .b0 {
-                >  p{}
-                >}
-                >/*
-                >.a0 .b0 {
-                >  p[data-v-d4948df9] {}
-                >}
-                >*/
-                >/* Vue 3 的 >>>、/deep/、::v-deep、::v-deep() 解析结果不一致，已废弃，不要用 */
-                >.a5 :deep() {
-                >  p{}
-                >}
-                >/*
-                >.a5[data-v-d4948df9]  {
-                >  p{}
-                >}
-                >*/
-                >.a5 :deep() .b5 {
-                >  p{}
-                >}
-                >/*
-                >.a5[data-v-d4948df9] .b5 {
-                >  p{}
-                >}
-                >*/
-                >.a5 :deep(.b5) .c5 {
-                >  p{}
-                >}
-                >/*
-                >.a5[data-v-d4948df9] .b5 .c5 {
-                >  p{}
-                >}
-                >*/
-                >:deep() .b5 {
-                >  p{}
-                >}
-                >/*
-                >[data-v-d4948df9] .b5 {
-                >  p{}
-                >}
-                >*/
-                >:deep() {
-                >  p{}
-                >}
-                >/*
-                >[data-v-d4948df9] {
-                >  p{}
-                >}
-                >*/
-                >:deep(.b5) .c5 {
-                >  p{}
-                >}
-                >/*
-                >[data-v-d4948df9] .b5 .c5 {
-                >  p{}
-                >}
-                >*/
-                >:deep(.b5) {
-                >  p{}
-                >}
-                >/*
-                >[data-v-d4948df9] .b5 {
-                >  p{}
-                >}
-                >*/
-                ></style>
-                >```
-                ></details>
-        2. `module`（[vue-loader的CSS Modules](https://vue-loader.vuejs.org/zh/guide/css-modules.html)）
-
-            在`<style>`添加`module`，即在Vue实例内加入`$style`对象，访问单文件组件内`<style module>`的选择器。
+            深度选择器的参数是实际要匹配的选择器。直接引入需要作用域处理的独立样式文件可写 `<style scoped src="./card.css"></style>`。[Vue 3 单文件组件 CSS 功能](https://cn.vuejs.org/api/sfc-css-features.html)
+            </details>
+        2. `module`：`<style module>.title { color: navy; }</style>` 生成局部类名，模板用 `<h2 :class="$style.title">` 引用。可与同一组件的全局样式或 scoped 样式共存。[vue-loader 的 CSS Modules](https://vue-loader.vuejs.org/zh/guide/css-modules.html)
 4. <details>
 
-    <summary><del>可以在组件内部（或Vue实例内部）或外部，再创建另一个Vue实例，并且可以互相通信</del></summary>
+    <summary>Vue 2 手动挂载独立实例</summary>
 
-    >不推荐、反模式。
-
-    主要为了解决：要挂载到不在组件操作范围内的DOM、或组件外生成的DOM（如：富文本内要嵌入Vue实例）。
+    第三方控件只给一个容器时，可手动挂载组件，外层销毁时清理实例和节点。下例假定已有 `#other`。Vue 3 只想换 DOM 位置，用 `<Teleport to="#other">` 就能保留组件关系。
 
     ```js
     // 某单文件组件One.vue
@@ -3014,7 +2648,7 @@
       mounted () {
         // 新建一个Vue实例
         const OtherVue = Vue.extend(OtherComponent)  // 创建Vue子类，继续创建Vue实例需要再`new`创建好的子类
-        this.vm = new OtherVue({  // 后定义，类似于mixin的合并逻辑（钩子和watch：先定义执行 -> 后定义执行；其他：合并，后定义执行、先定义忽略）
+        this.vm = new OtherVue({  // 这里的选项会和 OtherComponent 的选项按各自规则合并
           store,  // 共享store。若是nuxt，则直接：store: this.$store
           router, // 共享router。若是nuxt，则直接：router: this.$router
           beforeDestroy () {    // 合并。先定义的钩子先执行，后定义的钩子后执行
@@ -3030,9 +2664,7 @@
               return this.text  // this为当前的组件One.vue
             }
           },
-          propsData: {
-            传入的props属性: 值
-          }
+          propsData: { title: '详情' } // 假设 OtherComponent 声明了 title prop
         }).$mount()
 
         document.getElementById('other').appendChild(this.vm.$el)
@@ -3044,7 +2676,7 @@
     ```
     </details>
 
-- 官方建议的单文件组件命名：
+- Vue 2 风格指南中的单文件组件命名约定（项目内保持一致）：
 
     1. 通用
 
@@ -3054,71 +2686,63 @@
             >选择一种方式后，应该在项目中始终仅使用这种方式，不要在同一个项目中混用两种命名方式。
     2. 基础组件名（以`Base`、`App`、`V`开头）
 
-        应用特定样式和约定的基础组件（展示类的、无逻辑的、无状态的组件，绝对不包括~~全局状态，如：vuex~~），以一个特定的前缀开头，如：`Base`、`App`、`V`。
+        用统一前缀标识项目中的基础按钮、输入框等展示组件，例如 `BaseButton.vue`。
     3. 单例组件名（以`The`开头）
 
-        只应该拥有单个活跃实例的组件应该以`The`前缀命名，以示其唯一性。每个页面最多使用一次，不接收~~props~~。
+        表达每个页面只出现一次的组件，例如 `TheHeader.vue`。这是命名约定，Vue 不限制实例数量或 prop。
     4. 紧密耦合的组件名（以完整父组件名开头）
 
         和父组件紧密耦合的子组件应该以父组件名作为前缀命名。
 
+<a name="过渡动画"></a>
+
 <details>
 <summary><h3>过渡/动画</h3></summary>
 
->此处描述的「帧」是`requestAnimationFrame`（在浏览器下一次重绘之前执行），而不是~~Vue的`nextTick`~~（在Vue控制的DOM下次更新循环结束之后执行）。
+>下面的「下一帧」指浏览器绘制前的时机。Vue 用 `requestAnimationFrame` 安排过渡类名的切换。`nextTick()` 只等待 Vue 完成这一轮 DOM 更新，不保证浏览器已经绘制。
 
 - 插入、更新、移除DOM时，提供过渡/动画的操作
 
     1. 在CSS过渡/动画中自动应用class（可配合使用第三方CSS动画库，如：[animate.css](https://github.com/animate-css/animate.css)）
     2. 在过渡钩子函数中使用JS直接操作DOM（可配合使用第三方JS动画库，如：[velocity](https://github.com/julianshapiro/velocity)）
 
-1. `<transition/>`（仅针对第一个子元素）
+1. `<transition/>`（单元素或组件）
 
-    >1. 过渡/动画效果仅加在第一个子元素上（子元素内部不会触发）。
-    >2. `<transition/>`内仅能展示唯一一个子元素（多个元素用`<transition-group/>`）。
-    >3. 不添加真实的DOM，只有逻辑（`<transition-group/>`会添加真实的DOM）。
-    >4. 组件最外层是`<transition/>`无法触发动画，要在外部嵌套一层DOM。
+    它为当前唯一的直接子元素添加**进入/离开**过渡，本身不渲染额外的 DOM 元素。子组件应渲染可应用动画的单个根元素。
 
-    提供给包裹的第一个子元素（任何DOM或组件）**进入/离开**的过渡/动画效果。
-
-    1. 触发条件：
-
-        ①在`<transition/>`内嵌套子元素，在子元素上进行以下操作；或②引用根节点是`<transition/>`的组件，在父级引用上进行以下操作、或在此组件根节点`<transition/>`内嵌套的子元素进行以下操作：
+    1. 在 `<transition>` 的子节点上切换下列条件或改 `key` 触发过渡。封装时即使把 `<transition>` 当根节点，条件也放子节点上。Vue 2 从外面切换整个组件可能顺带触发内部过渡，Vue 3 已移除这行为。[过渡作为根节点](https://v3-migration.vuejs.org/breaking-changes/transition-as-root.html)
 
         1. `v-if`（`v-else`、`v-else-if`）
         2. `v-show`
         3. `<component :is="表达式"/>`
     2. 触发机制：
 
-        1. 自动嗅探目标元素是否应用了CSS过渡/动画。若是，则在恰当的时机添加/删除CSS类名。
-        2. 若`<transition/>`添加了过渡钩子，则这些钩子函数在恰当的时机被调用。
-
-        - 若以上都没有，则DOM操作在下一帧执行。
+        1. 启用 CSS 过渡时，Vue 在进入/离开的不同阶段切换类名，并根据元素计算样式判断何时结束。CSS 控制插值与动画。
+        2. 注册了 JavaScript 钩子时，Vue 在相应阶段调用它们。纯 JavaScript 动画可用 `:css="false"` 跳过 CSS 检测。
     3. 特殊的props（在`<transition/>`组件引用上添加）：
 
         1. `name`：用于自动生成CSS过渡/动画类名的前缀（默认：`'v'`）
 
             <details>
-            <summary>在进入/离开的过渡/动画中，class切换（若监测到已手动添加了相关类的样式，才会切换）</summary>
+            <summary>进入/离开时如何切换 CSS 类</summary>
 
-            >1. 以`name`默认为`'v'`为例。
-            >2. 过渡：CSS的`transition`；动画：CSS的`animation-@keyframes`。
+            >以下列出 Vue 2 的类名。Vue 3 将两个起始类改为 `v-enter-from` 和 `v-leave-from`，对应自定义属性改为 `enter-from-class` 和 `leave-from-class`。指定 `name="fade"` 后，把默认前缀 `v-` 换成 `fade-`。[Vue 2 过渡](https://v2.vuejs.org/v2/guide/transitions.html) · [Vue 3 过渡](https://cn.vuejs.org/guide/built-ins/transition.html)
 
             1. 进入过程
 
                 1. `v-enter`：
 
-                    >定义具体进入过渡的样式（若`v-enter-active`使用`animation-@keyframes`，则可以不设置`v-enter`的样式）。
+                    >定义具体进入过渡的样式（若`v-enter-active`使用`animation 配合 @keyframes`，则可以不设置`v-enter`的样式）。
 
                     定义进入过渡的开始状态。存在时间：在元素插入之前开始；在元素插入之后的下一帧结束（与此同时`v-enter-to`被添加）。
                 2. `v-enter-active`：
 
-                    >定义进入过渡/动画的过程时间、延迟、曲线函数（CSS的`transition`或`animation-@keyframes`）。
+                    >定义进入过渡/动画的过程时间、延迟、曲线函数（CSS的`transition`或`animation 配合 @keyframes`）。
 
                     定义进入过渡/动画的整个状态。存在时间：在`v-enter`存在之后、且元素插入之前开始；在过渡/动画完成之后结束。
                 3. `v-enter-to`：
 
-                    >定义元素的初始状态（若和元素本身样式相同，则可以不设置`v-enter-to`的样式）。
+                    >定义进入后的目标样式；与元素常态相同时可省略。
 
                     定义进入过渡的结束状态。存在时间：在元素插入之后下一帧开始 (与此同时`v-enter`被移除)；在过渡/动画完成之后结束。
             2. 离开过程
@@ -3130,14 +2754,14 @@
                     定义离开过渡的开始状态。存在时间：在离开过程触发时开始；下一帧结束（与此同时`v-leave-to`被添加）。
                 2. `v-leave-active`：
 
-                    >定义离开过渡/动画的过程时间、延迟、曲线函数（CSS的`transition`或`animation-@keyframes`）。
+                    >定义离开过渡/动画的过程时间、延迟、曲线函数（CSS的`transition`或`animation 配合 @keyframes`）。
 
                     定义离开过渡/动画的整个状态。存在时间：在`v-leave`存在之后开始；在过渡/动画完成之后结束。
                 3. `v-leave-to`：
 
-                    >定义具体离开过渡的样式（若`v-leave-active`使用`animation-@keyframes`，则可以不设置`v-leave-to`的样式）。
+                    >定义具体离开过渡的样式（若`v-leave-active`使用`animation 配合 @keyframes`，则可以不设置`v-leave-to`的样式）。
 
-                    定义离开过渡的结束状态。存在时间：在离开过程触发的下一帧开始（与此同时`v-leave`被移除）；在过渡/动画完成之后结束（与此同时元素移除）。
+                    离开过程的下一帧，移除 `v-leave` 并添加 `v-leave-to`。过渡结束后移除 `v-leave-to`。`v-if` 会移除元素，`v-show` 则保留元素并隐藏它。
             </details>
         2. 自定义过渡/动画的类名
 
@@ -3169,7 +2793,7 @@
                 1. `before-leave`
                 2. `leave`（与CSS结合使用。当只用JS过渡时，在`leave`中必须调用函数的第二个参数`done`）
                 3. `after-leave`
-                4. `leave-cancelled`
+                4. `leave-cancelled`（仅适用于 `v-show`）
         7. `appear`：是否在初始渲染时使用过渡/动画（默认：`false`）
 
             - （可选）初始渲染时使用额外的类名、钩子事件（`:appear="true"`）
@@ -3188,11 +2812,8 @@
         8. `mode`：（当有子元素切换时，）控制进入/离开的过渡顺序（`'out-in'`：先离开后进入；`'in-out'`：先进入后离开。默认：同时进行）
     4. `<transition/>`内嵌的子元素切换：
 
-        1. 若是**原生DOM**子元素用`v-if`（`v-else`、`v-else-if`）作为切换，则必须在这些子元素上添加 **`key`** 属性。
-        2. 若是**组件**子元素，则不需要额外添加 ~~`key`~~ 属性。
-
-            1. 用`v-if`（`v-else`、`v-else-if`）作为切换。
-            2. 用动态组件`<component :is="表达式"/>`进行切换。
+        1. Vue 2 会复用同一类型、同一 `key` 的节点。切换两个同标签元素或同类型组件时，为分支指定不同的 `key`，即可触发替换和过渡。不同类型通常已能区分。
+        2. Vue 3 为 `v-if/v-else` 分支自动生成不同的 key。若手动指定，分支间要保持不同。
 
 >选择：仅渲染一个节点：`<transition/>`；渲染多个节点：`<transition-group/>`。
 
@@ -3203,7 +2824,7 @@
     1. 触发条件、触发机制与`<transition/>`类似。
     2. 特殊的props（在`<transition-group/>`组件引用上添加）：
 
-        1. `tag`：子级外层嵌套的标签名（默认：`'span'`）
+        1. `tag`：外层包装元素。Vue 2 默认为 `span`，Vue 3 默认为片段；需要列表语义时可显式写 `tag="ul"`。
         2. `move-class`：用于自动改变定位时引用的类名（默认：`name`属性的值 + `'-move'`）
 
         - 除了 ~~`mode`~~ 无效之外，拥有与`<transition/>`相同的props
@@ -3213,10 +2834,10 @@
 </details>
 
 ### 插件（plugin）
-`Vue.use(对象 或 方法[, 参数])`
+Vue 2 使用 `Vue.use(plugin, ...options)`。Vue 3 使用 `app.use(plugin, ...options)`，安装范围是当前应用。[Vue 2 插件](https://v2.vuejs.org/v2/guide/plugins.html) · [Vue 3 插件](https://cn.vuejs.org/guide/reusability/plugins.html)
 
 ```js
-// 插件是.js文件，应当有一个公开的install方法。若插件是一个函数，它被当做install方法
+// 插件可以是带 install 方法的对象，也可以直接是安装函数。
 const MyPlugin = {}
 MyPlugin.install = function (Vue, options) { // 第一个参数是Vue构造器，第二个参数是Vue.use时传入的可选参数对象
   // 0. 插件可以包含所有Vue的全局设置
@@ -3245,8 +2866,8 @@ MyPlugin.install = function (Vue, options) { // 第一个参数是Vue构造器�
 // 安装插件处使用
 Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
-// ①Vue.use会自动阻止多次注册相同插件，届时只会注册一次该插件（其他的注册方式 Vue.directive、Vue.filter、Vue.component 对同名多次注册后，之后注册的会覆盖之前注册的——Vue 2、Vue 3都是）
-// ②必须在`new Vue()`之前调用`Vue.use()`才有效（其他全局设置，在任意时刻设置都有效）
+// 同一 Vue 构造器会按插件对象/函数的身份去重。通常在 new Vue() 之前安装，
+// 确保首批组件的创建、渲染等流程都能使用插件。
 ```
 
 - 制作插件供Vue项目使用：
@@ -3268,89 +2889,73 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
         export default 组件名字
         ```
-
         <details>
-        <summary>不推荐</summary>
+        <summary>同时导出安装函数和可按需注册的组件</summary>
 
         ```js
-        import 组件名字 from './路径/组件名字.vue'
+        import BaseButton from './BaseButton.vue'
 
-        const plugin = {
-          install (Vue, options = {}) {
-            // 具体install注册组件的各种方式
+        export { BaseButton }
+        export default {
+          install(Vue) {
+            Vue.component('BaseButton', BaseButton)
           }
         }
-
-        // 会导致一些打包模式下出问题
-        export {
-          plugin as default,
-
-          组件名字
-        }
         ```
+
+        Vue 2 的调用方可使用默认导出配合 `Vue.use()`，也可只导入 `BaseButton` 并在组件内局部注册。发布为库时要确保构建产物暴露了约定的导出。
         </details>
 
 ### 组件选项
-包含：`new Vue(组件选项)`、`Vue.component(名, 组件选项)`、`Vue.extend(组件选项)`/`extends(组件选项)`、`Vue.mixin(组件选项)`/`mixins([组件选项1, 组件选项2, ])`。
+以下按 Vue 2 选项式 API 说明。`new Vue(options)` 创建实例，`Vue.extend(options)` 创建子类，`extends: Base` 与 `mixins: [mixinA, mixinB]` 合并选项。[Vue 2 API](https://v2.vuejs.org/v2/api/)
 
-1. `props`（数组或对象）：接受父级传递内容
+1. `props`（数组或对象）：声明组件接受的输入
 
-    1. 数组：接受的DOM属性名
-    2. 对象：`{ 接受的DOM属性名: 验证方式, }`
+    1. 数组：prop 名的列表。
+    2. 对象：`{ prop名: 类型或验证选项 }`。
 
         - 验证方式：
 
-            1. 原生构造器（`String`、`Number`、`Boolean`、`Function`、`Object`、`Array`、`Symbol`、`Date`，Vue 3多一个`Error`）或 `自定义构造函数`（通过`instanceof`检查确认）或 `null/undefined`（允许任何类型）
+            1. 内置构造器（如 `String`、`Number`、`Boolean`、`Function`、`Object`、`Array`、`Symbol`、`Date`）或自定义构造器（用 `instanceof` 判断）。`type: null` 表示不限制类型。
             2. 上面类型组成的数组
             3. 对象
 
                 1. `type`：原生构造器、或`自定义构造函数`、或原生构造器和`自定义构造函数`的数组、或`null`
                 2. `required`：是否必须（默认：`false`）
-                3. `default`：基本数据类型的值；对象或数组必须从工厂函数返回默认值（当且仅当没有传入时才使用或调用）
+                3. `default`：值为 `undefined`（包括未传入）时使用默认值。对象或数组的默认值用工厂函数为每个实例分别创建。显式传入 `null` 会保留该值。
 
-                    `Function`类型的`default`直接就是这个props的默认方法（不是再返回的）：e.g.`func: { type: Function, default(args) { return args }}`，而不是~~default() { return (args) => args }~~。
+                    `Function` 类型直接把函数当默认值，e.g. `func: { type: Function, default(args) { return args }}`，不用再包一层 `default() { return (args) => args }`。
 
-                    >default是方法的，`this`返回组件实例，但因为执行顺序（beforeCreate -> props -> methods -> data -> computed -> watch -> created），因此此时的this只能拿到props写在当前参数之前的传参、拿不到之后的传参，拿不到methods、data、computed等属性。
+                    >在默认值工厂中避免依赖组件状态。Vue 3 中默认值工厂可接收原始 props，不能通过 `this` 访问实例。
 
-                >若 未传递prop && 未设置`default`，则`Boolean`类型默认值是`false`，其他类型（基本数据类型+引用数据类型）默认值是`undefined`。
+                >未传 prop 且未设 `default` 时，声明为 `Boolean` 的 prop 默认为 `false`，其他类型通常为 `undefined`。例如 `disabled: Boolean`，写 `<MyButton disabled />` 得到 `true`，写 `:disabled="false"` 才传入布尔值 `false`。`disabled="false"` 传入的是字符串。
+                >
+                >若同时接受两种类型，顺序也有影响。对 `<MyButton disabled />`，`[Boolean, String]` 得到 `true`，`[String, Boolean]` 得到空字符串。
 
-                >`required`和`default`二选一。
+                >`required` 和 `default` 可以同时声明，但前者仍会在开发时提示缺少必传 prop。应根据组件接口决定是否必传。
 
-                4. `validator`：验证方法（对子组件的任何修改包括`v-show`修改以及自身`default`，都会触发所有prop的验证方法）
+                4. `validator(value)`：返回布尔值，开发环境对不合规的输入给出警告。验证器应保持纯函数。Vue 3.4+ 还把完整 props 作为第二个参数传入。
 
-                    >props会在一个组件实例创建之前进行验证，因此`this`返回`undefined`（获取不到组件实例）。
-
-            - 任何类型都可以设置默认值为`undefined`
-    >- 子级修改props：
-    >
-    >    1. 修改props的值，不会影响父级，因此若父级再次修改props传入或父级重新渲染子级，则子级修改的内容会被覆盖（以父级传入props为准）
-    >
-    >        e.g. `<子组件 :子属性名="父属性名">`，子级内修改`this.子属性名=新值`，能够看到子组件内修改成功，但不会修改到`父属性名`，父级的任何新传入props或父级重新渲染子级，都会重新传递`:子属性名="父属性名"`给子级。
-    >    2. 修改props引用数据类型的属性，会影响父级，同步修改。
-    >
-    >        e.g. `this.子属性名.x=新值`会同步修改父级的`父属性名.x`。
+    >prop 从父传到子。要改值，子组件发事件让父组件改。数组和对象传的是引用，子组件改内部字段也会改到父级数据，接口要说清楚。[Vue 2 的 prop](https://v2.vuejs.org/v2/guide/components-props.html)
 2. `propsData`（对象`{键:值}`）：创建实例时传递props。
 
     >限制：只用于`new`创建的实例中。
 
-    主要作用是方便测试，替代`props`属性。
+    常用于测试或手动实例化，传入的值与组件自己的 `props` 声明配合使用。
 3. `data`（对象或方法）：数据
 
     >限制：组件的`data`是方法且返回一个数据对象。
 
     以`_`或`$`开头的属性不会被Vue实例代理，但可以使用`vm.$data`访问（e.g. `vm.$data._property`）。
 
-    >Vue内置的属性、API方法会以 `_`或`$` 开头，因此若看到不带这些前缀的Vue实例的属性时，则一般可认为是Vue实例代理的属性（`props`、`methods`、`data`、`computed`、`provide/inject`的属性，或`mixins/extends`传入的属性）。
-4. `computed`（对象）：依赖其他值（`props`、`data`、`computed`）的改变而执行，最后`return`值
-
-    >不支持~~副作用（改变其他值、异步操作、更改DOM、触发事件、路由跳转、日志记录、持久化写入）~~
+4. `computed`（对象）：读取响应式依赖并返回派生值，客户端按依赖缓存结果。getter 应保持同步且无副作用。
 
     <details>
-    <summary>默认：<code>get</code>（初始化时会调用一次）；显式设置：<code>set</code>（被赋值时执行）和<code>get</code>。</summary>
+    <summary>只读计算属性使用 getter，可写计算属性同时提供 get 和 set</summary>
 
-    当未设置`set`时，不能主动去设置`computed`的值（~~`this.计算属性 = 值`~~）；设置了`set`也不能改变自己的值（`set`函数里不能再循环设置自己的值）。
+    只写 getter 时，计算属性只读。写了 setter 后，给计算属性赋值会调用 setter，由它更新源数据。setter 内再次给同一计算属性赋值会递归调用自身。
 
-    >`get`（默认或显式设置get）不支持 ~~`async-await`~~。
+    >异步 getter 会返回 Promise，Vue 不会自动等待其结果。需要随输入发起异步请求时，可用 `watch`，将结果写回状态。
 
     ```js
     // e.g.
@@ -3362,7 +2967,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
       computed: {
         fullName: {
           // getter
-          get: function () { // 初始化和this.firstName或this.lastName改变时调用；this.fullName被赋值时不会直接调用
+          get: function () { // 首次读取时求值；依赖变更后，下次读取时重新计算
             return this.firstName + ' ' + this.lastName
           },
           // setter
@@ -3380,22 +2985,22 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     ```
     </details>
 
-    若`return`的内容不涉及Vue实例的响应式内容（非Vue实例的属性、或已经被`Object.freeze`处理而非响应式的Vue实例的属性），则`computed`的内容就不是响应式的（不进行Vue的响应式绑定处理）。
+    若 getter 没有读取任何响应式依赖，例如只返回 `Date.now()`，客户端就没有可使缓存失效的依赖。
 
     ><details>
     ><summary>最佳实践​</summary>
     >
     >1. Getter 不应有副作用​
     >
-    >    计算属性的 getter 应只做计算而没有任何其他的副作用，这一点非常重要，请务必牢记。举例来说，**不要改变其他值，不要在 getter 中做异步操作或更改DOM，注意数组的mutator方法会改变原数组，尤其是`reverse`、`sort`（用浅复制替代：`[...this.数组].reverse/sort()`）**。一个计算属性的声明中描述的是如何根据其他值派生一个值。因此 getter 的职责应该仅为计算和返回该值。
+    >    派生排序结果时，先复制数组再操作，例如 `[...this.rows].sort(compareRows)`。直接调用 `this.rows.sort()` 会修改源数组。
     >2. 避免直接修改计算属性值​
     >
-    >    从计算属性返回的值是派生状态。可以把它看作是一个“临时快照”，每当源状态发生变化时，就会创建一个新的快照。更改快照是没有意义的，因此计算属性的返回值应该被视为只读的，并且永远不应该被更改——应该更新它所依赖的源状态以触发新的计算。
+    >    返回值由源状态推导。需要改值时修改源状态；可写计算属性的 setter 也应将输入转换为相应的源状态更新。
     ></details>
 
->在（`props`、）`data`、`computed`先定义再使用，而不要对未使用过的变量进行`this.新变量名 = 值`（不先定义就直接使用无法绑定到响应式系统，无法触发视图更新渲染）。
+>要在模板中展示并随之更新的实例属性，先在 `props`、`data` 或 `computed` 中声明。实例创建后才添加的 `this.新变量名` 不会自动接入 Vue 2 的响应式系统。
 
-5. `watch`（对象`{键: methods方法名/方法/对象/数组}`）：被watch的值改变而执行函数（观察的值必须是`props`或`data`或`computed`的属性）
+5. `watch`（对象）：监听实例上的响应式属性或简单点分隔路径，用于执行副作用。需要监听表达式时，可向 `vm.$watch` 传入 getter。
 
     >支持副作用（改变其他值、异步操作、更改DOM、触发事件、路由跳转、日志记录、持久化写入）
 
@@ -3406,95 +3011,65 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         2. 可以设置`immediate`参数（侦听开始后立即调用一次）
         3. 可以设置`deep`参数
 
-            1. `: false`（默认）：仅监听的值变化才调用（引用数据类型变化需要引用地址变化）
-            2. `: true`：（针对已存在的属性，新增属性不触发）监听的对象的属性修改时调用一次，无论嵌套多深的属性（性能开销大）
+            1. `deep: false`（默认）通常只侦听属性替换。Vue 2 侦听数组时，`push` 等变异方法也会触发回调。侦听对象时，用 `$set`、`$delete` 增删这个对象自身的属性也能触发回调。
+            2. `deep: true`：遍历嵌套属性以收集依赖。原地修改对象时，回调的 `newValue`、`oldValue` 可能是同一引用。Vue 2 动态新增属性仍需 `$set`。
     3. 值是数组情况：逐一调用，e.g. `[方法1, 对象1, ...]`
 
     >还可以用`vm.$watch`（返回`unwatch`方法，取消观察）来观察属性改变。
 
->执行顺序是：（`props` -> ）`methods` -> `data` -> `computed` -> `watch`。
+>这些选项的**初始化**顺序是 `props` → `methods` → `data` → `computed` → `watch`。Vue 2.7 还会在 `props` 与 `methods` 之间调用 `setup()`。计算属性的 getter 通常等首次读取才执行。
 
 6. `el`（CSS选择器字符串 或 HTMLElement实例）：挂载目标
 
     >限制：只用于`new`创建的实例中。
 
-    若在实例化时存在`el`，则实例将立即进入编译过程，否则，需要显式调用`vm.$mount()`手动开启编译。
+    实例化时提供 `el` 会立即挂载，也可以稍后调用 `vm.$mount()`。是否需要编译取决于模板是否已经预编译。
 
     >若`render`和`template`都不存在，挂载DOM元素的HTML会被提取出来用作模板，此时，必须使用 Runtime + Compiler 构建的 Vue 库。
 7. `template`（字符串）：组件的字符串模板
 
     >限制：只在[完整版](https://v2.cn.vuejs.org/v2/guide/installation.html#对不同构建版本的解释)时可用（需要编译器；运行时的runtime版本没有编译器）。
 
-    1. 直接字符串作为模板，e.g. `template: '<div>{{ msg }}</div'`。
-    2. 若字符串包含`#id名`，则去取`<script type="x-template" id="id名">`的innerHTML作为模板。
-8. `render`（`(createElement: () => VNode) => VNode`）：[字符串模板的替代方案，可使用JSX](https://v2.cn.vuejs.org/v2/guide/render-function.html)
+    1. 直接使用字符串，例如 `template: '<div>{{ msg }}</div>'`。
+    2. 以 `#` 开头的选择器（如 `template: '#row-template'`）使用所选元素的 innerHTML 作为模板，可搭配 `<script type="text/x-template" id="row-template">`。
+8. `render(createElement)` 返回 VNode。[字符串模板的替代方案，可使用 JSX](https://v2.cn.vuejs.org/v2/guide/render-function.html)
 
     若组件是一个函数组件（`functional: true`），则渲染函数还会接收第二个`context`参数，为没有实例的函数组件提供上下文信息。
 
-    >Vue选项中的`render`函数若存在，则Vue构造函数不会从`template`选项或通过`el`选项指定的挂载元素中提取出的HTML模板编译渲染函数。
+    >同时写了 `render` 和 `template` 时，优先使用 `render`。
 
     ><details>
     ><summary>e.g.</summary>
     >
     >```js
-    >render(createElement) {
-    >  return createElement("h1", '标题内容');
-    >},
+    >export default {
+    >  render(createElement) {
+    >    return createElement("h1", '标题内容');
+    >  },
+    >}
     >```
     ></details>
 
-    - [jsx](https://github.com/vuejs/jsx-vue2)
+    - [Vue 2 的 JSX 转换工具](https://github.com/vuejs/jsx-vue2)
 
-        1. vue的jsx和react的jsx有些区别
+        1. **组件输入和事件。** Child 接收 `label`，发出 `save`。模板写 `<Child :label="label" @save="save" />`，Vue 2 JSX 分别放在 VNode 数据的 `props`、`on` 里。
 
-            1. vue的模板语法
+            ```jsx
+            export default {
+              render() {
+                return <Child {...{ props: { label: this.label }, on: { save: this.save } }} />
+              }
+            }
+            ```
 
-                ```vue
-                // 父级（父级是vue的模板语法；子级是什么语法不影响）
-                <子级 :props="{a:1,b:2}" :c="3" :on="{d:()=>{}}" on-e="1" onF="2" @g-g="()=>{}"/>
+            React 组件的 JSX 常通过普通 props 传回调。Vue 3 的 VNode 属性结构也有变化，不能把 Vue 2 的 `on: { save: fn }` 原样移植。
 
-                // 子级
-                获得5个$props属性：`props`、`c`、`on`、`onE`、`onF`（`-`转化为驼峰）；1个$listeners属性：`g-g`（事件名的大小写、`-`不会做任何变化）
-                ```
-            2. vue的jsx语法
+        2. **属性合并。** Vue 2 模板中，显式声明的普通属性优先于对象形式的 `v-bind`；Vue 3 模板中同名普通属性按书写顺序覆盖。`class`、`style` 等有各自的合并规则。
+        3. **插值与子节点。** 模板的 `{{ value }}` 会把值转为展示文本。编写渲染函数或 JSX 时，按用途显式构建文本、VNode 或子节点数组；例如展示对象可用 `JSON.stringify(item)`。
 
-                ①**先传递给[`createElement`的第二个参数](https://v2.cn.vuejs.org/v2/guide/render-function.html#深入数据对象)（`class`、`style`、`attrs`、`props`、`domProps`、`on`（`on-名`和`on`）、`nativeOn`、`directives`、`scopedSlots`、`slot`、`key`、`ref`、`refInFor`）**，②剩下未匹配的属性，若是`props`**定义了但未接收到的属性**，则再传递给`props`，③最后未匹配的剩余属性再传递给组件的`attrs`。
+>Vue 2 客户端首次挂载时，先用 `render`，其次是 `template`，都没有时完整版可取挂载元素的外部 HTML 作为模板。常规挂载会用生成的根节点替换挂载元素。Vue 3 的 `app.mount()` 保留容器元素。
 
-                ```jsx
-                // 父级（父级是vue的jsx语法；子级是什么语法不影响）
-                <子级 props={{a:1,'b-b':2}} c-c={3} on={{'d-d':()=>{}}} on-e={()=>{}} onF-e={()=>{}}/>
-
-                // 子级
-                获得3个$props属性：`a`、`bB`、`cC`（`-`转化为驼峰）；3个$listeners属性：`d-d`、`e`、`f-e`（on-x等价于onX，之后事件名的大小写、`-`不会做任何变化）（不支持`@事件名`语法）
-                ```
-            3. react的jsx语法
-
-                ```jsx
-                <子级 props={{a:1,b:2}} c={3} onA={4} on-b={5}/>
-
-                // 子级
-                获得4个props属性：`props`、`c`、`onA`、`on-b`（属性的大小写、`-`不会做任何变化）（没有`@事件名`语法，html标签支持`on事件名`）
-                ```
-        2. 注意有些是jsx或其他模板的语法，不是vue的template逻辑。如：`<组件 {...{props: 对象值, on: 对象值, attrs: 对象值 }}>`是jsx语法，不是vue的template语法。
-
-            - 同名属性合并覆盖逻辑：多个`{...{ attrs或props或其他: { 属性: 值 } }}`、`attrs或props或其他={{ 属性: 值 }}`、`某attr或某prop={值}`，会合并 且 同名属性后面覆盖前面。（`attrs`全部搜集之后也按照逻辑：会合并 且 同名属性后面覆盖前面）
-
-                >（不同于vue的jsx逻辑，）vue的template语法中，无论顺序如何，`v-bind="对象"`都被其他同名的属性覆盖（除了`class`、`style`合并之外）。
-            - `{...对象}`的语法主要用于传递的对象可以包含多个[`createElement`的第二个参数](https://v2.cn.vuejs.org/v2/guide/render-function.html#深入数据对象)的属性，e.g. `{...{ props: 对象1, attrs: 对象2, on: 对象3, 其他: 对象4 }}`等价于`props={对象1} attrs={对象2} on={对象3} 其他={对象4}`
-        3. 渲染非字符或非数字类型：
-
-            1. vue的template语法渲染
-
-                看起来都用`JSON.stringify`处理后展示。
-            2. jsx语法渲染
-
-                1. 正常渲染：组件、HTML标签、String类型、Number类型、数组；
-                2. 其他数据类型可能导致报错；
-                3. 渲染空白的返回：`false`、`true`、`null`、`undefined`、Symbol类型、BigInt类型。
-
->模板选择优先级：`render` > `template` > `el`挂载的DOM的HTML。若使用`render`或`template`，则挂载的节点会被完全替换（并非仅替换挂载节点的内部内容，而是直接把挂载节点整个替换），无论是`el`还是`vm.$mount(节点)`。`el`挂载的DOM的HTML 自然就没有替换逻辑。
-
-9. `renderError`（`(createElement: () => VNode, error: Error) => VNode`）：当`render`遭遇错误时，提供另外一种渲染输出
+9. `renderError(createElement, error)` 在 `render` 报错时返回备用 VNode。
 
     >限制：只在dev环境下工作。
 
@@ -3512,19 +3087,16 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
     1. 同名属性的处理
 
-        1. 钩子函数、`watch` 同名的都会调用：外层->里层->实例（同名的多个生命周期钩子**不**会等待Promise完成）。
-        2. 其他属性 同名的由优先级最高的覆盖其他：优先级 实例>里层>外层
-
-            >e.g. `data`、`methods`、`components`、`directives`等，合并为同一个对象；对象内部键名冲突时（如：`methods`都有某同名方法），使用组件对象的内容、丢弃mixin的内容。
+        1. 生命周期钩子和同名 `watch` 处理器会合并，mixin 的处理器先于组件自身的处理器执行。普通生命周期不会等待前一个处理器返回的 Promise。
+        2. Vue 2 的 `data` 会递归合并普通对象，冲突值以组件为先。`methods`、`components` 等按名称合并，同名项以组件为先。Vue 3 的 `data` 合并改为浅合并。
     2. 作用域
 
         1. 局部：组件局部注册，仅在本组件内起作用，对子组件无效。
         2. 全局：`Vue.mixin`全局注册，将会影响之后创建的（之前的不受影响）Vue实例，包括第三方模板。
 
->1. `Vue.mixin`/`mixins`、`Vue.extend`/`extends`的合并逻辑、优先级逻辑、调用顺序一致。
->2. 若同时有mixin和extend 或 有互相嵌套的情况，则作为父子嵌套逻辑合并：都会执行的按照顺序 外层->里层->实例 执行；覆盖的按照优先级 实例>里层>外层 仅保留最高优先级的。
+>Vue 2 在合并单个组件选项时先处理 `extends`，再按数组顺序处理 `mixins`，最后处理组件自身。每个选项有各自的合并策略。
 
->Vue的mixin（、extend）有着同React的mixin一样的问题：[不推荐在Vue 3中继续使用mixin](https://cn.vuejs.org/guide/reusability/composables.html#vs-mixins)（隐式依赖、mixin还可以依赖其他mixin，没有依赖关系图、是扁平化结构，名称冲突，重构/改名 风险很大、mixin一旦编写完成就很难移除或修改，使用相同mixin的组件间互相耦合，随业务增长从而复杂性增加、封装边界逐渐瓦解）。
+>[不推荐在Vue 3中继续使用mixin](https://cn.vuejs.org/guide/reusability/composables.html#vs-mixins)。Vue 的 mixin、extend 和 React 的 mixin 有类似问题。mixin 还可依赖其他 mixin，来源难追。成员混在一起会重名，改名、删除时又牵连多个组件，业务越多越难拆。
 
 13. `extends`（组件选项 或 Vue组件或Vue子类）：扩展、继承一个组件
 
@@ -3532,7 +3104,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 14. `directives`（对象）：自定义指令
 15. `provide`（对象 或 返回对象的方法）/`inject`（`Array<string> | { [本地绑定名: string]: provide名 | Symbol | {from: provide名, default: 初始值} }`）
 
-    1. 两个需要一起使用，以允许一个祖辈组件向其所有孙辈组件注入一个依赖，不论组件层次有多深，并在其上下游关系成立的时间里始终生效。
+    1. 祖先组件提供依赖，后代组件按键名注入，中间层无需用 props 逐层转交。
 
         1. 祖辈组件：`provide`写入
         2. 孙辈组件：从组件树中离自身最近（**就近原则**）匹配`provide`中读取到当前的`inject`值。
@@ -3540,9 +3112,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
         1. 传递响应式对象
 
-            1. state的响应式对象（必须是引用数据类型；基本数据类型无法响应式更新）
-
-                >传递`computed`的响应式对象无法~~响应式更新~~。
+            1. 传递已经响应式的对象。接收方继续访问它的嵌套属性即可跟踪变化。若提供方直接传递当前的基本类型值，后续重新赋值不会自动传到接收方。
 
                 ```js
                 export default {
@@ -3553,7 +3123,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                   },
                   provide() {
                     return {
-                      info: this.info // 不能是：this.info.count。若是computed的值则无法传递响应式
+                      info: this.info // 修改 info.count 可被接收方观察；整体替换 this.info 不会更新已注入的引用
                     };
                   }
                 };
@@ -3571,7 +3141,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                   },
                 };
                 ```
-        2. 传递方法，方法返回的值是响应式
+        2. 传递读取最新值的方法。后代在模板或计算属性里调用 `reactiveMessage()` 时，才会跟踪方法内部读取的 `this.message`。
 
             ```js
             export default {
@@ -3587,14 +3157,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               }
             }
             ```
-    3. `provide`若需要提供当前组件中的属性和方法等，则需要使用`返回对象的方法`方式来保证`this`的指向，否则`this`指向`undefined`（普通引用数据类型用哪种方式都正常注入）。
-    4. `inject`的`default`初始值（与`props`的`default`一致）：基本数据类型的值；对象或数组必须从工厂函数返回默认值（当且仅当没有传入时才使用或调用）。
+    3. 需要引用提供者实例时使用 `provide() { return { ... } }`，在方法内读取 `this`。
+    4. `inject` 可以用 `default` 指定缺少提供者时的回退值。每个接收方需要独立对象时使用工厂函数。
 16. `methods`（对象）：可调用方法
 
-    >1. `new`methods里的方法，方法体内的`this`指向这个实例，而非~~Vue实例~~。建议不要在methods中添加构造函数，而改用`import`方式引入构造函数。
-    >2. template的每次改变，都会导致VNode重新渲染，也会导致methods重新调用（无论methods使用的值是否变化）。
-    >
-    >    若在`template`里调用`methods`中的方法从而绑定了数据（因为template最终是成为render函数，且每一次的数据改变都会导致整个组件的VNode重新渲染（VNode在differ之后的nextTick才会真的在DOM中重新渲染），其他方式的数据都有缓存，而调用`methods`的值没有缓存），则数据由调用`methods`而绑定的值，会随着任意模板数据改变而重新执行求值（无论methods使用的值是否变化）。因此：尽量不要在渲染内容中使用methods，尝试用computed或data数据替代。
+    >模板中的 `{{ formatLabel(row) }}` 会在执行这段渲染代码时再次调用方法。事件监听 `@click="save"` 则在点击时执行。需要缓存有响应式依赖的派生结果时，用 `computed`。
 
 ><details>
 ><summary><code>methods</code>、生命周期钩子都能使用<code>async-await</code></summary>
@@ -3602,27 +3169,29 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 >e.g.
 >
 >```js
->async mounted () {
->  await this.login()
->
->  console.log('等待上面await的Promise完成或失败后才往下继续执行')
->},
->methods: {
->  login () {
->    return new Promise((resolve, reject) => {
->      shouldLogin(err => {
->        if (err) {
->          reject(err)
->        }
->        resolve()
->      })
->    })
->  },
->
->  async openQuestion () {
+>export default {
+>  async mounted () {
 >    await this.login()
 >
->    console.log('等待上面await的Promise完成或失败后才往下继续执行')
+>    console.log('登录成功后继续')
+>  },
+>  methods: {
+>    login () {
+>      return new Promise((resolve, reject) => {
+>        shouldLogin(err => {
+>          if (err) {
+>            return reject(err)
+>          }
+>          resolve()
+>        })
+>      })
+>    },
+>
+>    async openQuestion () {
+>      await this.login()
+>
+>      console.log('登录成功后打开问题')
+>    }
 >  }
 >}
 >```
@@ -3630,48 +3199,48 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
 17. 生命周期钩子
 
-    >`async-await`**不**会阻止继续向下执行生命周期，也**不**会阻止mixins/extends的多个同名生命周期执行。e.g. `beforeCreate(); mixins/extends的created(); created()...`。也**不**会阻止父子组件间生命周期执行、组件挂载。—— `async-await`仅影响函数内部执行，不影响函数之外的任何顺序执行逻辑。特殊：注意Vue 3的异步组件特性。
+    >`await` 只暂停当前钩子。普通生命周期钩子返回 Promise 后，Vue 会继续执行后续钩子，父子组件也照常挂载。需要等数据就绪才挂载子组件时，可用 `v-if` 控制。服务端渲染的 `serverPrefetch` 另有等待机制。
 
     1. `beforeCreate`
 
-    >实例的（`props`、）`methods`、`data`、`computed`、`watch`等实例内容的创建。
+        >此时还不能依赖 `props`、`methods`、`data`、`computed` 等选项。Vue 2 在这个钩子之后解析 `inject`，初始化状态，再处理 `provide`。Vue 2.7 的 `setup()` 也在 `beforeCreate` **之后**调用，顺序与 Vue 3 不同。
 
     2. `created`
 
-    >渲染模板。
+        >此时可读取已初始化的组件状态，挂载尚未开始。
 
     3. `beforeMount`
+
+        客户端首次执行渲染函数之前调用，此时还没有挂载好的组件 DOM。
     4. `mounted`
 
-        >`mounted`不判断子组件是否挂载完毕（虽然先子组件再父组件的挂载顺序）。若希望整个视图都渲染完毕（包括所有：自己、子级、父级、兄弟、所有），可以用`vm.$nextTick`。
+        >同步子组件通常先于父组件挂载。若要在改变状态后读取最新 DOM，可在赋值后 `await this.$nextTick()`。它只等待已排队的 Vue DOM 更新；异步组件、网络请求和浏览器绘制有各自的时机。
 
-    >页面加载后就要展现的数据，可以在`created`、`beforeMount`、`mounted`请求（`vue-router`、`nuxt`等封装了更方便的钩子，可控制更多执行时机，如：路由切换前后、数据加载完毕前后）。
+        >页面初始数据不依赖 DOM 时，可在 `created` 中请求。若要在切页前完成取数，可在路由守卫或 Nuxt 提供的数据钩子中处理。
 
     5. `beforeUpdate`
+
+        响应式数据已经变化，DOM 还没修补，可读取更新前的界面。
     6. `updated`
 
-        >不判断子组件是否更新完毕（虽然先子组件再父组件的更新顺序）。若希望整个视图都渲染完毕（包括所有：自己、子级、父级、兄弟、所有），可以用`vm.$nextTick`。
+        >`updated` 在本组件因更新而完成 DOM 修补后调用。要读取某次特定状态变更后的 DOM，可在修改处等待 `this.$nextTick()`。
     7. `activated`
 
-        >`<keep-alive/>`组件特有，内部组件激活时在内部组件调用。
+        >被 `<keep-alive>` 缓存的组件首次挂载及每次重新激活时调用，可在此处恢复轮询。
     8. `deactivated`
 
-        >`<keep-alive/>`组件特有，内部组件停用时在内部组件调用。
+        >被 `<keep-alive>` 缓存的组件切走时调用，可在此处暂停轮询。停用期间实例仍保留在缓存中。
     9. `beforeDestroy`
 
-        >可将大部分内存清理工作放在`beforeDestroy`。
-
-    >卸载组件及其孙辈组件。
+        >此时实例仍可用。清除定时器、手动注册的全局事件监听器和订阅，销毁第三方控件。
 
     10. `destroyed`
 
-        >调用后，Vue实例指示的所有内容都会解绑，所有Vue事件监听器会被移除，**所有子实例也会被销毁**。
+        >调用时实例的子组件已销毁，渲染及侦听器已停止。手动绑定到 `window`、`document` 或外部事件总线上的监听器仍要自己移除。
 
-    >`beforeDestroy`、`destroyed`是在组件卸载时触发，不会在页面关闭时触发（同理`deactivated`也不会在页面关闭时触发），需要用`vm.$destroy()`触发实例销毁来触发`beforeDestroy`、`destroyed`（已销毁的实例多次调用`vm.$destroy()`，不会多次执行销毁逻辑与生命周期）。
-    >
-    >e.g. 页面关闭：可以监听window的`beforeunload`或`unload`触发实例销毁；`<iframe>`关闭：可以监听window的`unload`触发实例销毁。
+        >`v-if` 移除组件、卸载父组件等操作会触发销毁钩子。浏览器关闭页面时无法依赖这些钩子执行。Vue 3 的对应名称是 `beforeUnmount` 和 `unmounted`。
 
-    11. `errorCaptured`
+    11. `errorCaptured`：捕获后代组件传播的错误。返回 `false` 可以阻止继续向上传播，错误回退界面应避免再次渲染出错的内容。
 
     <details>
     <summary>生命周期图示</summary>
@@ -3685,22 +3254,20 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
     允许组件模板递归地调用自身。
 
-    >1. 组件在全局用`Vue.component()`注册时，全局ID自动作为组件的name。
-    >2. 指定 name 选项的另一个好处是便于调试。有名字的组件有更友好的警告信息。另外，当在有 vue-devtools，未命名组件将显示成`<AnonymousComponent>`，这很没有语义。通过提供 name 选项，可以获得更有语义信息的组件树。
+    >1. 用 `Vue.component(id, options)` 全局注册普通选项对象时，若未显式指定 `name`，Vue 2 会用注册名 `id` 补上。
+    >2. 指定 `name` 后，警告和 vue-devtools 组件树里能看到组件名，省得猜 `<AnonymousComponent>` 是谁。
 20. `delimiters`（`Array<string>`，默认值：`["{{", "}}"]`）：改变纯文本插入分隔符
 
     >限制：只在[完整版](https://v2.cn.vuejs.org/v2/guide/installation.html#对不同构建版本的解释)时可用。
 21. `functional`（`boolean`）：函数式组件
 
-    使组件无状态 (没有 `data`) 和无实例 (没有 `this` 上下文)。他们用一个简单的 `render` 函数返回虚拟节点使它们渲染的代价更小。
+    Vue 2 的函数式组件没有实例和本地 `data`，通过 `render(createElement, context)` 接收数据并返回虚拟节点。省去创建组件实例的开销。
 22. `model`（`{ prop?: string, event?: string }`）：修改`v-model`默认使用的属性和事件
 
     默认：组件上的`v-model`会把`value`用作prop、把`input`用作event。
 23. `inheritAttrs`（`boolean`，默认：`true`）
 
-    默认情况下父作用域的`不被认作props`的attribute绑定将会"回退"且作为普通的 HTML attribute 应用在子组件的**根元素**上（若根元素也是自定义组件，则还会继续向内添加至根元素，直到最后添加到HTML标签。永远不会被子组件的props声明接受，仅能作为普通的 HTML attribute）。当撰写包裹一个目标元素或另一个组件的组件时，这可能不会总是符合预期行为。通过设置`inheritAttrs: false`，这些默认行为将会被去掉。而通过 $attrs 可以让这些 attribute 生效，且可以通过 v-bind 显性的绑定到非根元素上。
-
-    >inheritAttrs不会影响 class 和 style 绑定逻辑。
+    Vue 2 默认把 props 没接收的普通属性传到根元素。设 `inheritAttrs: false` 后，用 `v-bind="$attrs"` 转给内部控件。`class`、`style` 仍合并到根元素，监听器取 `$listeners`。Vue 3 连同未声明的监听器一起收进 `$attrs`。
 24. `comments`（`boolean`，默认：`false`）
 
     >限制：只在[完整版](https://v2.cn.vuejs.org/v2/guide/installation.html#对不同构建版本的解释)时可用。
@@ -3769,47 +3336,59 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     </details>
 
 ### 全局API
+
+以下均为 Vue 2 入口。Vue 3 将应用配置和全局注册放到 `createApp()` 返回的应用上，工具函数如 `nextTick` 使用具名导入。
+
 1. `new Vue(包含组件选项的对象)`
 
     创建一个Vue实例。
-2. `Vue.extend(包含组件选项的对象 或 Vue组件或Vue子类)`
+2. `Vue.extend(组件选项对象)`
 
     使用基础Vue构造器，创建一个`Vue子类`。
 
-    >e.g. `const MyVue = Vue.extend(参数); new MyVue(参数)`：创建一个Vue实例（MyVue实例）。
+    >e.g. `const MyVue = Vue.extend({ props: ['title'] })` 创建子类，`new MyVue({ propsData: { title: '详情' } })` 创建该子类的实例。
 3. `Vue.nextTick(回调函数)`或`Vue.nextTick().then(回调函数)`
 
-    在下次DOM更新循环结束之后执行延迟回调函数。
+    修改响应式数据后再调用。回调在这批 Vue DOM 更新完成后执行，不等待网络请求或浏览器绘制。
 4. `Vue.set(响应式对象, 键/索引, 新值)`
 
-    - <details>
+    <details>
+    <summary>用 setWithPath 按路径更新嵌套的响应式属性</summary>
 
-        <summary>实现<code>setWithPath(响应式对象, 路径, 新值)</code></summary>
+    Vue 2 组件已在 `data()` 中声明 `form: {}` 时，可以用 `$set` 逐层补齐属性。下面的简化版支持点分隔的普通字段和数组索引，数字段表示数组下标。路径由业务代码给定，已有的中间节点应为普通对象或数组。
 
-        ```js
-        function setWithPath(target, propertyPath, value, vm) {
-          if (Object.prototype.toString.call(target) !== "[object Object]" && Object.prototype.toString.call(target) !== "[object Array]") {
-            throw new Error("target仅支持Object和Array");
-          }
+    ```js
+    function setWithPath(target, path, value) {
+      const keys = path.split('.')
+      const isIndex = key => /^(0|[1-9][0-9]*)$/.test(key)
+      if (!keys.every(key => /^[A-Za-z][A-Za-z0-9_]*$/.test(key) || isIndex(key))
+          || keys.some(key => key in Object.prototype || key === 'prototype')) {
+        throw new Error('路径含有无效字段')
+      }
 
-          const pathArr = propertyPath.split("."); // propertyPath路径，以.分割（可改动实现）
-          const propertyName = pathArr.pop();
-          let finalTarget = target;
-          let preFinalTarget;
-          for (const key of pathArr) {
-            preFinalTarget = finalTarget;
-            finalTarget = finalTarget[key];
-            if (Object.prototype.toString.call(finalTarget) !== "[object Object]" && Object.prototype.toString.call(finalTarget) !== "[object Array]") {  // 仅支持Object和Array。fixme：判断不是响应式对象
-              finalTarget = vm.$set(preFinalTarget, key, {});
-            }
-          }
-          vm.$set(finalTarget, propertyName, value);
+      let node = target
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i]
+        if (node === null || typeof node !== 'object' || Array.isArray(node) !== isIndex(key)) {
+          throw new Error('字段与已有数据结构不匹配')
         }
+        if (i === keys.length - 1) {
+          Vue.set(node, key, value)
+        } else {
+          if (!Object.prototype.hasOwnProperty.call(node, key)) {
+            Vue.set(node, key, isIndex(keys[i + 1]) ? [] : {})
+          }
+          node = node[key]
+        }
+      }
+    }
 
+    setWithPath(this.form, 'address.city', '上海')
+    setWithPath(this.form, 'contacts.0.name', '小林')
+    ```
 
-        setWithPath(this.a, "b.c.d", "value1", this);
-        ```
-        </details>
+    固定路径只有一处时可直接使用两次 `this.$set`；整体替换已声明的 `form` 也能触发更新，例如 `this.form = { ...this.form, address: { ...this.form.address, city: '上海' } }`。
+    </details>
 5. `Vue.delete(响应式对象, 键/索引)`
 6. `Vue.directive('自定义指令名'[, 钩子对象 或 带参数回调函数])`
 
@@ -3823,13 +3402,13 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 9. `Vue.mixin(包含组件选项的对象)`
 
     注册 **全局**混入，影响注册之后所有创建的每个Vue实例。
-10. `Vue.use(`[插件](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Vue.js学习笔记/README.md#插件plugin)`)`
+10. `Vue.use(plugin, ...options)` 安装[插件](#插件plugin)。
 11. `Vue.compile(template字符串模板)`
 
     将一个 template字符串模板 编译成 `包含render函数的对象`。
 
     >只在[完整版](https://v2.cn.vuejs.org/v2/guide/installation.html#对不同构建版本的解释)时可用。
-12. `Vue.observable(对象)`
+12. `Vue.observable(对象)`（Vue 2.6+）
 
     让一个对象可响应。返回的对象可以直接用于渲染函数和计算属性内，并且会在发生变更时触发相应的更新；也可以作为最小化的跨组件状态存储器。
 13. `Vue.version`
@@ -3837,23 +3416,19 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     提供字符串形式的Vue安装版本号。
 14. `Vue.config`
 
-    一个对象，包含 Vue 的全局配置。可以在启动应用（`new Vue()`）之前修改配置（启动之后设置无效）。
+    Vue 2 的全局配置对象。通常在创建根实例之前设置，具体配置何时生效取决于读取它的阶段。
 
     包含配置：`silent`、`optionMergeStrategies`、`devtools`、`errorHandler`、`warnHandler`、`ignoredElements`、`keyCodes`、`performance`、`productionTip`。
 
 ### Vue实例属性
-1. 实例property
+
+以下为 Vue 2 实例 API。Vue 3 已移除 `$children`、`$listeners`、`$on/$once/$off`、`$set/$delete` 等，`$scopedSlots` 合入 `$slots`。组件仍可用 `$emit` 通知父级。
+
+1. 实例属性
 
     `$data`、`$props`、`$el`、`$options`、`$root`、`$children`、`$slots`、`$scopedSlots`、`$refs`、`$isServer`、`$attrs`、`$listeners`
 
-    >若子组件是通过`<slot>`或动态组件（`<component :is="...">`）渲染，则此组件的`$parent`可能指向的是中间层级的容器组件，而非预期的逻辑父级（可能需要`this.$parent.$parent`才是预期的父级）。
-    >
-    >```vue
-    ><template>
-    >  <div>
-    >    <组件1> <!-- 以slot形式传递 -->
-    >      <组件2> <!-- 组件2 内vm.$parent可能仅仅指向 组件1，若要指向当前整个父级组件，需要vm.$parent.$parent -->
-    >```
+    >`$parent` 看的是运行时组件树。插槽的模板作用域归内容提供者，实际父级却可能是插槽容器或包装组件。用 props、事件、依赖注入，免得写死 `$parent.$parent`。
 2. 实例方法/数据
 
     `$watch`、`$set`、`$delete`
@@ -3865,16 +3440,9 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     `$mount`、`$forceUpdate`、`$nextTick`、`$destroy`
 
 ### 响应式系统
-1. 当把对象传给Vue实例的`data`和vuex的store时，Vue将遍历此对象所有的属性，并使用`Object.defineProperty`把这些属性全部转为`getter/setter`（访问器属性） 或使用`Proxy`。
+1. Vue 2 初始化时，用 `Object.defineProperty` 给普通对象已有的可枚举自有属性加 getter/setter，数组则靠包装变异方法通知更新。Vue 3 的 `reactive()` 返回 Proxy，能跟踪代理上的属性增删、数组下标赋值。ref 靠 `.value` 的访问器收集和触发依赖。[Vue 2 响应式原理](https://v2.vuejs.org/v2/guide/reactivity.html) · [Vue 3 深入响应式系统](https://cn.vuejs.org/guide/extras/reactivity-in-depth.html)
 
-    - `Object.defineProperty`
-
-        >类似的：`Object.defineProperties`。
-
-        数据劫持，直接修改数据触发、或事件监听触发。
-
-        - 针对数组，修改了数组的某些mutator方法，调用这些方法后也触发。
-    >1. 针对不需要响应式变化的属性（但要展示到`template`），可以用`Object.freeze`处理，就不会进行`Object.defineProperty`响应式处理。
+    >1. Vue 2 可在对象交给 Vue 之前使用 `Object.freeze()` 表示这一层数据只读。冻结是浅层的，持有该对象的响应式属性本身仍可被替换。
     >
     >    <details>
     >    <summary>e.g.</summary>
@@ -3885,29 +3453,10 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     >    2. `x`指向的对象不是响应式的，无法通过`x.y = 2`去响应式修改。
     >    3. 若`x = { y: 2 }`指向新的响应式对象，之后`x.y = 3`会响应式触发视图更新。
     >    </details>
-    >2. 针对不需要展示到`template`的属性，可以不把属性初始化在`data`的返回对象中，而是直接`vm.属性 = 值`在JS中使用（这个属性变更不会导致响应式更新，意味着：若`template`展示`{{ 属性 }}`，则更新这个值之后，需要依赖其他更新视图的方式才能看到视图展示新的值）。
-    >
-    >    这种属性最好也初始化在`data`函数里（数据初始化统一位置，且又是生命周期的前期），e.g. `data() { this.不响应式属性 = 值; return { 响应式属性: 值 }; }`。
-    >3. 针对所有这个组件的实例全部共用同一个值、不响应式更新、不能放在`template`内的值，可以放在组件外部。
-    >4. 在`created`生命周期钩子之前，`vm.属性值`还未被初始化
-    >
-    >    因此不可以在`data`中（或`created`触发之前）使用`this.属性`（此时，`this`存在；但`this.属性`未初始化，为`undefined`），可以先在`data`中设置空值，再在`created`中或之后设置业务值：
-    >
-    >    ```js
-    >    data() {
-    >      return {
-    >        value1: {},
-    >        value2: null // 先设置空值。此时`this.属性`都是undefined
-    >      };
-    >    },
-    >    created() {
-    >      this.value2 = 方法1(this.value1); // 这里 this.value1 已经可用
-    >    }
-    >    ```
-2. 每个组件实例都有相应的`watcher`实例对象，它会在组件渲染的过程中把属性记录为依赖，之后当依赖项的`setter`被调用时，会通知`watcher`重新计算，从而致使它关联的组件得以更新（[虚拟DOM系统](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Vue.js学习笔记/README.md#虚拟dom系统)）。
-3. 响应式操作：Vue实例的`data`的属性值、vuex的store的属性值
-
-    >约定：原对象、原数组、原属性均为已存在的、响应式的数据。
+    >2. DOM 引用、计时器句柄等无需驱动视图的值，可保存在每个实例私有的字段中并在卸载时清理。真正供所有实例共享的不可变配置可放在模块作用域。
+    >3. 在选项式 API 的 `data()` 中可通过 `this` 读取已解析的 props，也可先用局部变量计算相互关联的初值；此时 `data()` 正在创建的字段还没有挂载到实例上。
+2. Vue 2 渲染时，watcher 记下这次读过的响应式数据。改到它们就排队更新，同一轮通常只重渲染组件一次。赋值后想读新 DOM，先 `await this.$nextTick()`。[虚拟 DOM 系统](#虚拟dom系统)
+3. 以下操作专指 **Vue 2**。假设操作的是 `data` 中已经观察的属性、对象或数组，且模板依赖相关数据。Vuex 中的写入还应遵循 store 的 mutation 约定。
 
     1. 导致视图更新：
 
@@ -3929,7 +3478,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                   <div>
                     <p>{{ a }}</p>        <!-- 能够正常渲染展示 -->
                     <p>{{ a.a1 }}</p>     <!-- 能够正常渲染展示 -->
-                    <p>{{ a.a1?.a2 }}</p> <!-- 能够正常渲染展示 -->
+                    <p>{{ a.a1 && a.a1.a2 }}</p> <!-- a1 尚不存在时也能正常渲染 -->
                     <a @click="handleClick0">handleClick0</a>
                     <a @click="handleClick1">handleClick1</a>
                     <a @click="handleClick2">handleClick2</a>
@@ -3958,34 +3507,27 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                 </script>
                 ```
                 </details>
-        3. `Vue.set(原对象/原数组, 键/索引, 新值)`：原对象/原数组添加**新**属性或修改原属性
+        3. `Vue.set(原对象/原数组, 键/索引, 新值)`：对嵌套的响应式对象新增属性，或按索引更新数组。Vue 实例和根 `$data` 上需要响应式的顶层字段须预先声明。
         4. `Vue.delete(原对象/原数组, 键/索引)`：原对象/原数组删除原属性
     2. 无法检测原对象/原数组变动：
 
-        >Vue不能检测到原对象属性的新增或删除，因此添加`Vue.set/delete`。
+        >Vue 2 不能直接检测普通对象属性的新增或删除。新增用 `Vue.set`，删除用 `Vue.delete`。若先直接赋值加了新属性，再对同名键调用 `Vue.set`，它仍不会变成响应式属性。此时可以整体替换对象。
 
         1. 原对象的**新**属性赋值（`=`）。
 
             >替代方法：`Vue.set(原对象, 键, 新值)`或`原对象 = Object.assign({}, 原对象, { 键: 新值 })`或`原对象 = { ...原对象, 键: 新值 }`
         2. 原数组
 
-            2. 原数组索引赋值（`=`），已存在索引或新增索引都不行。
+            1. 原数组按索引赋值（`=`），无论索引是否已存在。
 
                 >替代方法：`Vue.set(原数组, 索引, 新值)`或`原数组.splice(索引, 1, 新值)`
-            3. 直接修改原数组长度。
+            2. 直接修改数组的 `length`。
 
-                >替代方法：`原数组.splice(新长度)`
-            4. 原数组的最新mutator方法：`copyWithin`、`fill`
-
->- 响应式原理对比：
->
->    1. backbone.js：发布者-订阅者模式
->    2. angular.js：脏值检查
->    3. react：主动触发
->    4. vue.js：数据劫持 + 发布者-订阅者模式
+                >缩短数组可用 `原数组.splice(新长度)`。
+            3. Vue 2 未包装 `copyWithin`、`fill` 等方法。可先复制数组并修改副本，再把结果赋回响应式属性。
 
 ### 虚拟DOM系统
->Vue.js参考：[snabbdom](https://github.com/snabbdom/snabbdom)的虚拟DOM实现。
+>Vue 2 的虚拟 DOM 实现借鉴了 [Snabbdom](https://github.com/snabbdom/snabbdom)。
 
 ><details>
 ><summary>约定</summary>
@@ -4016,124 +3558,110 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     }
     ```
     </details>
-2. 结合响应式系统，Vue能够智能地计算出最少需要重新渲染多少组件，并把DOM操作次数减到最少。
+2. 组件更新时，渲染器比较新旧 VNode，并复用仍可匹配的 DOM 或组件实例。Vue 3 的模板编译器还会标记动态部分，使运行时能跳过部分比较。[Vue 3 渲染机制](https://cn.vuejs.org/guide/extras/rendering-mechanism.html)
 
 ><details>
 ><summary>虚拟DOM系统的辩证思考：<a href="https://svelte.dev/blog/virtual-dom-is-pure-overhead">Virtual DOM is pure overhead</a></summary>
 >
->根据定义，**虚拟DOM** 比 **精细地直接更新DOM（`innerHTML`）** 更慢。虚拟DOM是执行DOM更新的一种折衷方式、一种权衡，尽管没有提升性能，但带来很多好处，可以提升开发人员的开发效率（提供了开发人员：「用数据驱动视图」替代「频繁操作DOM」的能力）。
+>创建和比较 VNode 也耗时，复用节点能少改 DOM。快不快还得看改了多大范围，改一处文本和重写整块 `innerHTML` 代价就不同。
 ></details>
 
-3. （响应式系统和）虚拟DOM系统只能单向操作DOM结构。
+3. Vue 根据状态更新 DOM。
 
-    若使用非Vue控制的方法直接修改DOM结构，无法~~反向对响应式系统和虚拟DOM系统起效果~~，将导致虚拟DOM系统与DOM结构不匹配。因此若使用了虚拟DOM系统，必须严格控制仅用此系统操作DOM结构。
+    手动改 DOM 不会同步改状态，下次渲染可能被覆盖。接图表、富文本编辑器时，Vue 管容器，第三方库管里面的节点，卸载时再清理。
 
 - Vue实现原理
 
-    组件 -> `h`函数 -> VNode -> HTML
+    模板 → 渲染函数 → VNode 树 → 浏览器中的 DOM。手写渲染函数时也可直接用 `h` 创建 VNode。
 
     1. `h`函数
 
         创建VNode的方法封装。
     2. VNode
 
-        用对象来反映真实DOM的情况。
+        VNode 用 JS 对象描述要渲染的内容。组件、片段等 VNode 和真实 DOM 节点并非一一对应。
 
         1. 种类
 
             1. html/svg元素
             2. 组件
             3. 纯文本
-            4. Fragment
-            5. Portal
-    3. 渲染器（render）
+            4. 注释节点
+            5. Vue 3 还支持 Fragment（多个根节点）与 Teleport（将内容渲染到其他 DOM 容器）
+    3. 渲染器（renderer）
 
-        将VNode渲染成特定平台下真实DOM的函数。
+        根据 VNode 将目标界面挂载到对应平台，或更新已经挂载的界面。在浏览器中，最终更新的是 DOM。
 
         1. `mount`（原本没有VNode）
         2. `patch`（原本有VNode）
 
-            相同类型的VNode才需要比较，不同类型直接完全替换；相同HTML标签才需要比较，不同标签直接完全替换。
-
-            1. `Diff`
+            渲染器按节点类型和 `key` 等判断是否能够复用。一个新旧节点对无法复用时，旧节点被卸载并挂载新节点。对同级列表，稳定的 `key` 帮助算法识别移动、插入和删除。
 
 ### [SSR](https://v2.ssr.vuejs.org/zh/)
-1. 若在`mounted`之前改变DOM，会导致「客户端激活」（client-side hydration）时，客户端的虚拟DOM（从服务端渲染完毕传递来的JSON字符串，在客户端解析而成。如：nuxt的`window.__NUXT__`）和服务端传来的DOM（服务端渲染完毕传输来的HTML）不同而出问题。
+1. **客户端激活（hydration）。** 服务端输出首屏 HTML，可带上安全序列化的初始状态。浏览器解析 HTML，客户端用同一份状态跑渲染函数，生成 VNode，匹配现有 DOM 并绑事件。Nuxt 传来的数据用来恢复状态。
 
-    ><details>
-    ><summary>客户端激活时</summary>
-    >
-    >1. 在开发模式下，Vue将判断（从服务端渲染完毕传递来的JSON字符串，在客户端解析而成的）虚拟DOM（virtual DOM），是否与从服务端渲染完毕传输来的DOM结构（DOM structure）匹配。若无法匹配，则将退出混合模式，丢弃现有的DOM并从头开始渲染。
-    >2. 在生产模式下，此检测会被跳过，以避免性能损耗。
-    >3. 重新渲染可能导致页面抖动、闪屏。
-    ></details>
+    <details>
+    <summary>如何排查 hydration mismatch</summary>
 
-    建议SSR的应用，不要在`mounted`之前进行能导致模板变化的数据修改。
+    先对比服务端 HTML 和客户端**首次渲染**，哪儿不一样？
 
-    >服务端默认禁用模板数据的响应式，因此响应式操作仅会在客户端进行。但是如：`watch`的`immediate: true`的方法，在服务端也会执行，因此就需要`process.client/process.server`来判断是否允许服务端执行。
+    1. 结构变了？看浏览器有没有修正无效 HTML，第三方脚本有没有提前改节点。
+    2. 内容变了？查随机数、时区和浏览器存储。两端复用初始数据，或先渲染相同的占位，等 `mounted` 再显示浏览器专属内容。
 
-    >注意SSR与`v-html`中的有可能修改html的功能（比如：[lazysizes](https://github.com/aFarkas/lazysizes)会尽可能快地处理标记图片），会导致重新渲染。
-2. 服务端也会调用的钩子：`beforeCreate`、`created`
+    Vue 2 开发版可能重新渲染，Vue 3 会尝试修复节点，都有开销。[Vue 2 客户端激活](https://v2.ssr.vuejs.org/guide/hydration.html) · [Vue 3 SSR](https://cn.vuejs.org/guide/scaling-up/ssr.html)
+    </details>
 
-    将全局副作用代码移动到服务端不会运行的生命周期钩子中（除了 ~~`beforeCreate`~~、~~`created`~~ 之外的其他钩子）
+2. **哪些代码在服务端跑？** `beforeCreate`、`created`、`setup()` 都会跑。挂载、更新、卸载钩子只在客户端跑。访问 `window`、绑 DOM 事件、开需要手动清理的定时器放 `mounted`。服务端预取用 `serverPrefetch`（Vue 2.6+）或 Vue 3 的 `onServerPrefetch`。
 
->（nuxt）把直出内容放在`asyncData/fetch`；把客户端异步请求放在`mounted`；不使用 ~~`beforeCreate/created/beforeMount`~~。
+    >服务端通常在同一进程处理多个请求。每个请求应创建独立的应用、路由和包含用户数据的 store，避免模块级可变单例把前一个用户的数据带入下一次渲染。
 
-3. 接口依赖
+    >Nuxt 2 的页面可用 `asyncData`，也可按版本使用 `fetch` 钩子；Nuxt 3/4 可用 `useAsyncData` 或 `useFetch`，使服务端结果可供客户端激活复用。[Nuxt 数据请求](https://nuxt.com/docs/4.x/getting-started/data-fetching)
 
-    e.g.
+3. **接口依赖。** 独立请求可并行发起；依赖某个结果的请求，应取得结果后再调用对应函数。下面假设每个 `api*` 都是返回 Promise 的函数。
 
     ```js
-    function apiFetch () {      // 所有接口都返回Promise。错误处理：每个接口、每个Promise.all/race后添加`.then/catch`
-      return Promise.all([      // 互不依赖的接口：apiA、apiB、apiC
-        apiA.then(() => {
-          return Promise.all([  // 依赖apiA的互不依赖的接口apiAA、apiAB、apiAC
-            apiAA,
-            apiAB,
-            apiAC
-          ])
-        }),
-        apiB,
-        apiC
+    function apiFetch () {
+      return Promise.all([
+        apiA().then(a => Promise.all([apiAA(a), apiAB(a), apiAC(a)])),
+        apiB(),
+        apiC()
       ])
     }
     ```
 
+    调用方可在整批请求的边界处理失败。若某个失败允许局部回退，再在对应请求处处理。
+
 ### Vue性能优化
-1. 最小限度使用响应式系统。
+先区分首屏加载慢与已加载后的交互慢，用浏览器性能面板或 Vue Devtools 记录一次具体操作，再对比优化前后结果。[Vue 性能指南](https://cn.vuejs.org/guide/best-practices/performance.html)
 
-    1. `key`属性的组件/DOM复用。
-    2. `v-once`只渲染元素和组件一次。
-    3. `v-memo`
-    4. 若不需要响绑定到视图的变量
+1. 减少不必要的更新。
 
-        1. 不提前注册在`data`或`computed`中，直接this.来创建
-        2. `Object.freeze()`
-    5. prop传参优化，仅在必要时更新
-    6. 用computed归纳、替代部分data，因为computed变化才更新视图
-    7. 用`shallowRef`和`shallowReactive`绕开深度响应
-2. 注意内存泄漏（全局副作用）：
+    1. 在可重排列表中使用稳定、唯一的业务 `key`，使节点与对应的数据项匹配。每次渲染生成随机 key 会强制重建。
+    2. 确认内容在组件生命周期内固定时，可用 `v-once`。
+    3. Vue 3.2+ 的 `v-memo` 可按依赖数组跳过子树更新，适合测量后确认有开销的大列表；遗漏依赖会造成过期的视图。
+    4. 与渲染无关的实例句柄可保存在非响应式字段中。Vue 2 的只读大数据可在观察前浅冻结。
+    5. 保持 prop 稳定。例如每项只接收布尔值 `:active="item.id === activeId"`，切换选中项时多数子项的 prop 仍相同。
+    6. 用 `computed` 缓存由响应式数据推导的值。Vue 3.4+ 在计算结果保持相同时，可减少对依赖它的副作用的触发；每次创建新对象可能失去这项收益。
+    7. Vue 3 中，大量深层数据按不可变方式使用时，可用 `shallowRef` 并整体替换 `.value` 触发更新，或用 `shallowReactive` 跟踪根属性。
+2. 把引用放进 `data` 不会自动释放资源。手动加的全局监听、定时器、第三方控件和无用请求要分别移除、销毁或取消。Vue 2 用 `beforeDestroy`，Vue 3 用 `beforeUnmount/onUnmounted`。
+3. 长列表若只有少量行可见，可使用虚拟列表，只渲染可视区域及邻近的行。[vue-virtual-scroller](https://github.com/Akryum/vue-virtual-scroller)
+4. 在大量重复的行中，减少只为转发数据而存在的组件层级。
+5. 路由或较重的非首屏功能可用动态导入拆包，按需加载异步组件。
+6. SSR 或静态预渲染可改善首屏内容出现时间。评估时也应计入服务端耗时、客户端脚本和激活开销。
 
-    1. 在Vue实例内部`new`的其他实例或DOM，应放在`data`内进行掌控，当使用完毕后引导垃圾回收。
-    2. 在Vue实例内部手动绑定的事件（如：`addEventListener`）、定时器、http连接、以及任何需要手动关闭的内容，需要在`beforeDestroy`前手动清除（`destroyed`仅自动清除Vue自己定义、绑定的内容）。
-3. 长列表考虑虚拟列表（如：[vue-virtual-scroller](https://github.com/Akryum/vue-virtual-scroller)）
-4. 避免不必要的组件抽象
-
-    组件实例比普通DOM节点要昂贵得多，而且为了逻辑抽象创建太多组件实例将会导致性能损失。
-5. 异步组件
-6. SSR
-
-- [网站性能优化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/README.md#网站性能优化)-JS代码性能优化（JS通用）
+- [网站性能优化](../前端内容/README.md#网站性能优化)-JS代码性能优化（JS通用）
 
 ### 例子
 1. <details>
 
-    <summary>使用debounce或throttle</summary>
+    <summary>使用 debounce 或 throttle</summary>
+
+    这两个包装器都要计时。各实例单独建一个，免得互相覆盖输入。销毁时取消未执行的尾调用。[有状态的方法](https://vuejs.org/guide/essentials/reactivity-fundamentals.html#stateful-methods)
 
     ```vue
     <template>
       <div>
-        <input type="text" @input="handleInput" v-model="msg">
+        <input v-model="msg" type="text" @input="handleInput($event.target.value)">
         {{ msg }}
       </div>
     </template>
@@ -4147,11 +3675,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           msg: ''
         }
       },
-      methods: {
-        // 不要使用箭头函数，因为实现代码中有用`call/apply`
-        handleInput: debounce(function (params) {  // 传入handleInput的参数，会赋值给params
-          console.log(this)
-        }, 500)
+      created () {
+        this.handleInput = debounce(value => this.$emit('search', value), 500)
+      },
+      beforeDestroy () {
+        this.handleInput.cancel()
       }
     }
     </script>
@@ -4177,16 +3705,20 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         }
       },
       mounted () {
-        window.addEventListener('scroll', this.scrollHandle)
+        this.scrollHandle = throttle(this.updatePosition, 400)
+        window.addEventListener('scroll', this.scrollHandle, { passive: true })
+        this.updatePosition()
       },
       beforeDestroy () {
         window.removeEventListener('scroll', this.scrollHandle)
+        this.scrollHandle.cancel()
       },
       methods: {
-        // 不要使用箭头函数，因为实现代码中有用`call/apply`
-        scrollHandle: throttle(function (params) {    // 传入scrollHandle的参数，会赋值给params
-          this.isTooHigh = this.$refs.actDom && this.$refs.actDom.getBoundingClientRect().bottom < this.$refs.referenceDom.offsetHeight
-        }, 400),
+        updatePosition () {
+          const target = this.$refs.actDom.getBoundingClientRect()
+          const reference = this.$refs.referenceDom.getBoundingClientRect()
+          this.isTooHigh = target.bottom < reference.bottom
+        }
       }
     }
     </script>
@@ -4195,7 +3727,63 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
 ---
 ### [vue-router@4](https://github.com/vuejs/router)(Vue 3)
-[Vue Router API 从 v3（Vue2）到 v4（Vue3）的迁移](https://router.vuejs.org/zh/guide/migration/)
+这节的手写路由表适用于 Vue Router 4 和 5。Router 5 把文件路由插件并入主包。原来用 `unplugin-vue-router` 的 Vite 项目，升级后从 `vue-router/vite` 导入插件，移除 `unplugin-vue-router/client` 类型引用和旧插件依赖。直接用 IIFE 构建的项目还要核对 DevTools 依赖。[Vue Router 4 → 5](https://router.vuejs.org/guide/migration/v4-to-v5.html) · [Vue Router 3 → 4](https://router.vuejs.org/guide/migration/)
+
+`props: true` 把路径参数传给页面组件。e.g. 从 `/users/1` 切到 `/users/2` 可能复用实例。侦听 `() => props.id`，设 `immediate: true`，首次和切换都取数。清理回调里取消上次请求。
+
+```js
+// main.js（Vue 3 + Vue Router 4 / 5）。App.vue 中用 <RouterView /> 渲染页面。
+import { createApp } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import App from './App.vue'
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    { path: '/users/:id', name: 'user', component: () => import('./UserPage.vue'), props: true },
+  ],
+})
+createApp(App).use(router).mount('#app')
+```
+
+```vue
+<!-- UserPage.vue，假设接口返回 { name: '…' } -->
+<script setup>
+import { ref, watch } from 'vue'
+
+const props = defineProps({ id: { type: String, required: true } })
+const user = ref(null)
+const error = ref(null)
+
+watch(() => props.id, async (id, _, onCleanup) => {
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  user.value = error.value = null
+  try {
+    const res = await fetch(`/api/users/${encodeURIComponent(id)}`, { signal: controller.signal })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    if (!controller.signal.aborted) user.value = data
+  } catch (err) {
+    if (!controller.signal.aborted) error.value = err
+  }
+}, { immediate: true })
+</script>
+
+<template>
+  <p v-if="error">读取用户失败</p>
+  <p v-else-if="user">{{ user.name }}</p>
+  <p v-else>加载中…</p>
+</template>
+```
+
+1. `useRouter()` 取路由器，`useRoute()` 取当前路由。传动态参数可用 `router.push({ name: 'user', params: { id: '2' } })`。若指定 `path`，就把参数写进完整路径，例如 `router.push('/users/2')`，另传的 `params` 会被忽略。
+2. Router 4 / 5 的前置守卫可直接返回结果。`return false` 取消，返回路由地址重定向，返回 `true` 或 `undefined` 放行。单纯切换 `/users/:id` 的参数时不会再进该路由的 `beforeEnter`。需在切换前确认时，用 `onBeforeRouteUpdate`。确认后再取数，可像上例侦听 `props.id`。
+3. `await router.push(...)` 成功时返回假值。守卫取消、被新导航取代、重复导航等会返回导航失败对象，可用 `isNavigationFailure(result)` 判断。守卫抛出的异常则用 `try…catch` 处理。
+
+`createWebHistory()` 使用普通 URL。部署 SPA 时，服务器要让前端路由回退到应用入口，直接访问或刷新 `/users/1` 才能打开。API、静态资源按各自的规则处理，别把缺失的 JS 文件也回退成 HTML。无法配置回退时可用 `createWebHashHistory()`。[路由模式](https://router.vuejs.org/guide/essentials/history-mode.html)
+
+<a name="vue-router3vue-2"></a>
 
 <details>
 <summary><h3><a href="https://github.com/vuejs/vue-router">vue-router@3</a>(Vue 2)</h3></summary>
@@ -4203,82 +3791,27 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 1. 初始化
 
     ```js
-    new Vue({
-      router: new VueRouter({
-        mode: 'hash或history或abstract',    // 默认：hash
-        base: '/...基路径/',           // 仅在history模式下，设置应用的基路径
-        routes: [
-          // 普通路由
-          {
-            path: '路由参数',       // 除了path，其他都是可选
-            component: 组件,
-            name: '路由名',
-            redirect: 路由参数,     // 重定向（URL变化）
-            alias: 路由参数,        // 别名（URL不变化）
-            props: 布尔或对象或函数, // 传参进组件（布尔值决定vm.$route.params是否被设置为组件属性；对象或函数则传入具体属性）。针对components要再嵌套一层对象
-            beforeEnter: 方法,
-            meta: '额外信息参数',
-            caseSensitive: 布尔值,       // 匹配规则是否大小写敏感（默认：false）
-            pathToRegexpOptions: 对象,   // 编译正则的选项
-          },
+    import Vue from 'vue'
+    import VueRouter from 'vue-router'
+    import App from './App.vue'
+    import UserPage from './UserPage.vue'
+    import NotFound from './NotFound.vue'
 
-          // 动态路由
-          {
-            path: ':动态路由',
-            component: 组件
-          },
-          {
-            path: ':动态路由?', // 可选? 1个以及以上+ 0个以及以上*
-            component: 组件
-          },
-          {
-            path: ':动态路由(\\d+)', // 对动态路由进行正则限制，这里限制动态路由必须匹配 \\d+
-            component: 组件
-          },
-          {
-            path: ':动态路由(正则)+', // `正则` 结合 `+*?`
-            component: 组件
-          },
-          // 捕获所有路由的动态路由（https://router.vuejs.org/zh/guide/essentials/dynamic-matching#捕获所有路由或-404-Not-found-路由）
-          {
-            path: '其他路由/:动态路由(.*)*', // 匹配：`其他路由`+`其他路由/`+`其他路由/后面任意多路由`，`vm.$route.params.动态路由 === 其他路由/之后的所有内容`
-            component: 组件
-          },
-          {
-            path: '其他路由/:动态路由(.*)+', // 匹配：`其他路由/`+`其他路由/后面任意多路由`，`vm.$route.params.动态路由 === 其他路由/之后的所有内容`
-            component: 组件
-          },
-
-          // 命名视图
-          {
-            path: '路由参数',
-            components: {
-              'default': 组件,
-              '视图名1': 组件,
-            },
-            props: {
-              'default': 布尔或对象或函数,
-              '视图名1': 布尔或对象或函数
-            }
-          },
-
-          // 嵌套路由（可以嵌套所有类型的路由）
-          {
-            path: '路由参数',
-            component: 组件,
-            children: [
-              路由配置,
-            ]
-          },
-        ],
-        linkActiveClass: 'router-link-active',              // 激活<router-link/>的CSS类名
-        linkExactActiveClass: 'router-link-exact-active',   // 精确激活<router-link/>的CSS类名
-        scrollBehavior: 方法,
-        parseQuery/stringifyQuery: 方法,
-        fallback: 方法,
-      }),
+    Vue.use(VueRouter)
+    const router = new VueRouter({
+      mode: 'hash', // 浏览器中默认 hash，也可选 history
+      routes: [
+        { path: '/users/:id', name: 'user', component: UserPage, props: true },
+        { path: '/members/:id', redirect: to => ({ name: 'user', params: to.params }) },
+        { path: '*', component: NotFound }, // Router 3 的兜底路由放在末尾
+      ],
     })
+    new Vue({ router, render: h => h(App) }).$mount('#app')
     ```
+
+    - 动态路径可用 `/users/:id?` 匹配可选参数，或用 JS 字符串 `'/users/:id(\\d+)'` 限制为数字。`alias` 保留访问时的 URL，`redirect` 会导航到目标地址。[Router 3 动态路由](https://v3.router.vuejs.org/guide/essentials/dynamic-matching.html)
+    - 命名视图用 `components: { default: Main, sidebar: Sidebar }` 配置，各视图可分别指定 `props`。嵌套路由用 `children` 配置，在父组件的 `<router-view />` 中渲染。
+    - `base` 指定应用的基路径，`scrollBehavior` 控制滚动位置，`parseQuery` 与 `stringifyQuery` 自定义查询串的解析和生成。`fallback` 是 Router 3 的布尔选项，控制不支持 HTML5 history 的浏览器是否退回 hash 模式。[Router 3 配置](https://v3.router.vuejs.org/api/#router-construction-options)
 2. 内置组件
 
     1. `<router-link/>`：导航
@@ -4286,7 +3819,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         1. `to`：目标地址
         2. `replace`：（默认：`false`）是否使用`replace`替换`push`
         3. `tag`：（默认：`a`）生成其他标签名
-        4. `append`：（默认：`false`）是否是相对路径
+        4. `append`：（默认：`false`）相对导航时将目标追加到当前路径
         5. `exact`：（默认：`false`）：是否精确激活
         6. `event`：（默认：`'click'`）：触发导航的事件
         7. `active-class`：（默认：`'router-link-active'`）：链接激活时使用的CSS类名
@@ -4308,11 +3841,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         8. `push(路由字符串或对象[, 完成回调函数[, 失败回调函数]])`
         9. `replace(路由字符串或对象[, 完成回调函数[, 失败回调函数]])`
 
-        >若`push/replace`仅修改`search`值（或`history`模式的`hash`值），则不会改变路由也不刷新页面。如：`vm.$router.push/replace('?a=xx')`。
+        >`router.push({ query: { page: '2' } })` 会用这份 query 生成新地址。要保留其他查询参数，写 `router.push({ query: { ...this.$route.query, page: '2' } })`。页面组件通常复用，浏览器无需整页刷新。
 
         10. `getMatchedComponents(location?)`
         11. `resolve(location, current?, append?)`
-        12. `addRoutes(routes)`
+        12. `addRoute(route)`（3.5+），旧接口 `addRoutes(routes)` 已弃用。
         13. `onReady(callback, [errorCallback])`
         14. `onError(callback)`
     2. `$route`：当前激活的路由的状态信息
@@ -4324,7 +3857,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         5. `matched`：匹配到的路由数组
         6. `fullPath`：完整路径
         7. `name`：路由名称
-        8. `redirectedFrom`：若存在重定向，则为重定向来源的路由名字
+        8. `redirectedFrom`：发生重定向时记录来源的完整路径（Router 3 中为字符串）。
 
         - <details>
 
@@ -4348,22 +3881,22 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     >
     >1. `to`：即将进入的目标`$route`
     >2. `from`：正在离开的`$route`
-    >3. `next`：`resolve`方法
+    >3. `next`：Router 3 的前置守卫在每条执行分支中应调用一次。`next()` 放行，`next(false)` 取消，`next('/login')` 重定向。后置钩子 `afterEach` 没有 `next` 参数。
     ></details>
 
     1. 全局（通过router对象）
 
-        1. `router.beforeEach((to, from, next) => {})`
-        2. `router.beforeResolve((to, from, next) => {})`
+        1. `router.beforeEach((to, from, next) => next())`
+        2. `router.beforeResolve((to, from, next) => next())`
         3. `router.afterEach((to, from) => {})`
     2. 路由配置中
 
-        `beforeEnter (to, from, next) {}`
+        `beforeEnter (to, from, next) { next() }`
     3. 组件内新增钩子
 
-        1. `beforeRouteEnter (to, from, next) {}`
-        2. `beforeRouteUpdate (to, from, next) {}`
-        3. `beforeRouteLeave (to, from, next) {}`
+        1. `beforeRouteEnter(to, from, next) { next(vm => vm.load()) }`。组件实例还没创建，不能用 `this`。若组件提供 `load()` 方法，可通过 `next` 的回调在实例创建后调用。
+        2. `beforeRouteUpdate (to, from, next) { next() }`
+        3. `beforeRouteLeave (to, from, next) { next() }`
 
     - 完整的导航解析流程
 
@@ -4379,14 +3912,14 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         10. 调用全局的`afterEach`钩子；
         11. 触发DOM更新；
         12. 用创建好的实例调用`beforeRouteEnter`中的`next`回调函数。
-4. 注意
+5. 注意
 
-    1. 组件最大限度复用：路由切换时，若两个路由都渲染同个组件，则不会销毁重建，而是直接复用，因此被复用的组件的生命周期钩子不会再被调用。
-    2. 匹配优先级：有时候，同一个路径可以匹配多个路由，此时，匹配的优先级就按照路由的定义顺序：谁先定义的，谁的优先级就最高。
-    3. 若`path`设置为绝对路径，则会忽略之前嵌套路径的`path`
+    1. 同一路由记录仅参数变化时，页面实例通常复用，因而 `created`、`mounted` 不会重跑。需要响应参数变化时，可侦听具体参数或使用 `beforeRouteUpdate`。
+    2. Router 3 按路由定义顺序匹配，e.g. `/users/new` 要写在 `/users/:id` 前面，兜底路由 `*` 放最后。Router 4 / 5 会按路径的匹配规则评分，兜底路由改用 `/:pathMatch(.*)*`。
+    3. 嵌套子路由的 `path` 以 `/` 开头时按绝对路径匹配，组件仍渲染在父级的 `<router-view>` 里。
 
         ```js
-        {
+        const route = {
           path: '/layout',
           name: 'layout',
           component: Layout,
@@ -4398,7 +3931,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
              },
             {
               path: 'welcome2',            // 解析路径为：/layout/welcome2
-              name: 'Welcome',
+              name: 'WelcomeNested',
               component: () => import(/* webpackChunkName: "default/welcome" */ '@/default/views/welcome/index'),
              },
           ]
@@ -4407,46 +3940,56 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 </details>
 
 ### [pinia](https://github.com/vuejs/pinia)（替代~~vuex~~）
+
+Vue 2 项目使用支持 Vue 2 的 Pinia 2.x。Pinia 3 起仅支持 Vue 3。下文 Pinia 示例使用 Vue 3，折叠区的 `new Vuex.Store()` 示例使用 Vue 2 + Vuex 3。[Pinia 迁移说明](https://pinia.vuejs.org/cookbook/migration-v2-v3.html)
+
 1. `createPinia()`创建pinia实例
-2. `defineStore(id名, {state: 方法, getters: 对象, actions: 对象} 或 类似setup的方法[, 选项对象])`创建一个 useStore 函数，检索 store 实例（`useStore()`返回store实例）
+2. `defineStore(id, options)` 或 `defineStore(id, setup, options?)` 返回 `useStore`，调用 `useStore()` 才取得实例。同一 Pinia 中，`id` 是 store 的唯一标识。
 
     ```js
-    // 0️⃣ ./stores/XX.js，定义store
-    export const useXXStore = defineStore('唯一ID', 对象或方法[, 插件选项]) // 插件的context.options：若第二个参数是对象，则是这个对象，否则是新增的第三个参数
-    // ID仅在pinia内部使用，开发者不需要使用这个id，只需要知道不可以设置相同id以及一些命名规范
+    // stores/session.js
+    import { defineStore } from 'pinia'
 
-
-    // 1️⃣ .vue（app已经注入pinia实例之后，才可以使用。组件的`setup`就是app启动后执行）
-    <script setup>
-    import { useXXStore } from '@/stores/XX'
-    // 在组件内部的任何地方均可以访问变量`store`（不需要store.state/getters/actions，直接使用定义的属性名：store.属性1/计算属性1/方法1）
-    const store = useXXStore()
-    </script>
-
-
-    // 2️⃣ 非SSR
-    const store = useXXStore()  // ❌  失败，因为它是在创建 pinia 之前被调用的
-    const pinia = createPinia()
-    const app = createApp(根组件)
-    app.use(pinia)
-    const store = useXXStore()  // ✅ 成功，因为 pinia 实例现在激活了
-
-
-    // 3️⃣ SSR，需要把pinia实例传递给useXX()函数
-    const pinia = createPinia()
-    const app = createApp(根组件)
-    app.use(router)
-    app.use(pinia)
-    router.beforeEach((to) => {
-      // ✅这会正常工作，因为它确保了正确的 store 被用于
-      // 当前正在运行的应用
-      const store = useXXStore(pinia)
-
-      if (to.meta.requiresAuth && !store.isLoggedIn) return '/login'
+    export const useSessionStore = defineStore('session', {
+      state: () => ({ user: null }),
+      getters: { isLoggedIn: state => state.user !== null },
+      actions: { signOut() { this.user = null } },
     })
     ```
 
-    >新的属性若没有在 state/getter/action 中被定义，则不能被添加。它必须包含初始状态。e.g. 若`secondCount`没有在`state()`中定义，则执行任何设置均无效，比如 ~~store.secondCount = 2~~。
+    ```js
+    // main.js（SPA）
+    import { createApp } from 'vue'
+    import { createPinia } from 'pinia'
+    import App from './App.vue'
+
+    const app = createApp(App)
+    app.use(createPinia())
+    app.mount('#app')
+    ```
+
+    ```vue
+    <!-- 组件中直接访问 state、getter 和 action -->
+    <script setup>
+    import { useSessionStore } from './stores/session.js'
+    const session = useSessionStore()
+    </script>
+    <template>
+      <button v-if="session.isLoggedIn" @click="session.signOut">退出登录</button>
+    </template>
+    ```
+
+    SSR 中，每次请求都应创建独立的 app、router 和 Pinia 实例。组件外的代码可显式传入该请求的 Pinia，例如在应用工厂中注册守卫。[组件外使用 store](https://pinia.vuejs.org/core-concepts/outside-component-usage.html)
+
+    ```js
+    // pinia 和 router 均由当前请求的应用工厂创建
+    router.beforeEach(to => {
+      const session = useSessionStore(pinia)
+      if (to.path !== '/login' && to.meta.requiresAuth && !session.isLoggedIn) return '/login'
+    })
+    ```
+
+    >选项式 store 的字段都先在 `state()` 声明，初值可用 `null`。临时挂在 store 上的属性不参与订阅、重置和 SSR 序列化。Setup Store 要返回所有用作状态的 ref。[定义 state](https://pinia.vuejs.org/core-concepts/state.html)
 
     1. state
 
@@ -4455,20 +3998,26 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             1. 选项式API：store的`$reset()`方法将state重置为初始值
 
                 ```js
-                const store = useXXStore()
+                const store = useSessionStore()
                 store.$reset()
                 ```
             2. Setup Stores：需要创建自己的`$reset()`方法（未默认提供）
 
                 ```js
+                // stores/counter.js
+                import { defineStore } from 'pinia'
+                import { computed, ref } from 'vue'
+
                 export const useCounterStore = defineStore('counter', () => {
                   const count = ref(0)
+                  const doubleCount = computed(() => count.value * 2)
+                  function increment() { count.value++ }
                   function $reset() { count.value = 0 }
-                  return { count, $reset }
+                  return { count, doubleCount, increment, $reset }
                 })
                 ```
 
-            - 默认情况下，`$reset()`不会重置**插件**添加的 state，但可以重写它来重置插件添加的 state：
+            - 默认的 `$reset()` 不会重置**插件**添加的 state。下面的插件适用于选项式 store 或已经实现了 `$reset()` 的 Setup Store，在原有重置逻辑之后清空 `hasError`。
 
                 ```js
                 import { toRef, ref } from 'vue'
@@ -4495,10 +4044,10 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                 ```
         2. 直接改变state
 
-            `$patch(新的store对象的部分 或 方法)`
+            `store.$patch(部分状态)` 合并对象，`store.$patch(state => { … })` 把多步修改合并成一次补丁。回调须同步执行，异步请求先在 action 里完成，再把结果写入 state。
 
             ```js
-            // 没有被包含到的属性，不会变化；未初始化的属性，无法被添加
+            // 仅更新列出的字段。此例假定这些字段均已在 state() 中声明。
             store.$patch({
               count: store.count + 1,
               age: 120,
@@ -4517,37 +4066,35 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                 2. 对`storeToRefs`解构后通过`.value`修改响应式变量`count.value++`
                 3. action暴露的方法
                 4. `$patch(对象或方法)`
-                5. `store.$state = 对象`（内部调用`$patch`实现，等价于`$patch(对象)`）
+                5. `store.$state = 对象` 会通过 `$patch` 将值写入现有 state，保留原有响应式对象的身份。
                 6. 直接修改`mapWritableState`的注入属性，`computed: {...mapWritableState(useCounterStore, ['count'])}`后`this.count++`
                 - `$reset`重置为初始值
         3. 订阅state
 
-            `store.$subscribe((mutation/* type,storeId,payload */, state) => {}, {vue 3的watch选项 + detached})`
+            `const unsubscribe = store.$subscribe((mutation, state) => { … }, options)`。第二个参数可传 `flush`、`detached` 等选项。调用 `unsubscribe()` 可以主动退订。
 
-            - 默认情况下，state subscription会被绑定到添加它们的组件上（如果 store 在组件的 `setup()` 里面），当该组件被卸载时，它们将被自动删除。如果你想在组件卸载后依旧保留它们，请将 `{ detached: true }` 作为第二个参数，这将state subscription从当前组件中分离。
+            - `setup()` 里订阅的状态随组件卸载自动退订。想保留，第二个参数传 `{ detached: true }`。
 
-            - 调用`$reset`一定会触发已注册的store订阅器，**即使 store 当前的状态已经和初始值完全相同**。
-
-                >因为 $reset() 本质上会执行一次 store.$patch(initialState)，这会算作一次“状态变更”。$subscribe 的回调会收到 mutation.type = 'direct'，以及变化前后的 state。
+            - `$subscribe((mutation, state) => …)` 里的 state 是新状态。`mutation.type` 区分直接赋值、对象补丁、函数补丁。Pinia 3 选项式 store 内置的 `$reset()` 用函数补丁重置，收到 `'patch function'`。Setup Store 则看自己怎么写 `$reset()`。[订阅状态](https://pinia.vuejs.org/core-concepts/state.html#subscribing-to-the-state) · [Pinia 3 实现](https://github.com/vuejs/pinia/blob/v3/packages/pinia/src/store.ts)
     2. getter
 
-        1. 第一个参数是state
-        2. （`this`获取当前store的整个实例）`this.当前store的其他getter`（注意不要用箭头函数）
-        3. 其他store实例的值（state、getter、action）：直接执行其他store实例的useXXStore来用（跟组件中使用store一样）
+        1. 选项式 store 的 getter 第一个参数是 state。Setup Store 则直接用 `computed()` 定义 getter。
+        2. 用 `this` 读取当前 store 的其他 getter 时，用普通方法，箭头函数无法绑定到 store。
+        3. 依赖其他 store 时，在 getter 里调用它的 `useXxxStore()`，再读取它的 state 或 getter。
 
         ```js
+        import { defineStore } from 'pinia'
         import { useOtherStore } from './other-store'
 
         export const useXXStore = defineStore('XX', {
-          state: () => ({
-            // ...
-          }),
+          state: () => ({ localData: 0 }),
           getters: {
             otherGetter(state) {
               const otherStore = useOtherStore()
               return state.localData + otherStore.data
             },
-            doublePlusOne() { // 不要用箭头函数，否则this === undefined
+            doubleCount: state => state.localData * 2,
+            doublePlusOne() { // 普通方法里的 this 指向当前 store
               return this.doubleCount + 1
             },
           },
@@ -4555,8 +4102,8 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         ```
     3. action
 
-        1. `this`获取当前store的整个实例（包括state、getter、action）
-        2. 其他store实例的值（state、getter、action）：直接执行其他store实例的useXXStore来用（跟组件中使用store一样）
+        1. 选项式 store 的 action 用普通方法，`this` 指向当前 store。Setup Store 用闭包访问自己的 ref，返回的函数会成为 action。
+        2. 需要另一个 store 时，在 action 内调用 `useOtherStore()`。SSR 中放在首次 `await` 前，避免取到其他请求的实例。
         3. 可以异步（`async-await`）
         4. 订阅action
 
@@ -4572,7 +4119,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               }) => {
                 // 为这个特定的 action 调用提供一个共享变量
                 const startTime = Date.now()
-                // 这将在执行 "store "的 action 之前触发。
+                // 在本次 action 开始前记录名称和参数。
                 console.log(`Start "${name}" with params [${args.join(', ')}].`)
 
                 // 这将在 action 成功并完全运行后触发。
@@ -4595,18 +4142,16 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             )
 
             // 手动删除监听器
-            unsubscribe()
+            // 等到无需监听时再调用 unsubscribe()
             ```
 
-            - 默认情况下，action 订阅器会被绑定到添加它们的组件上（如果store在组件的`setup()`内），当该组件被卸载时，它们将被自动删除。如果你想在组件卸载后依旧保留它们，请将`true`作为第二个参数传递给 action 订阅器，以便将其从当前组件中分离。
+            - `setup()` 里订阅的 action 也随组件卸载自动退订。想保留，第二个参数传 `true`。
 3. `pinia实例.use(插件)`
 
-    >插件只会在 执行`Vue实例.use(pinia实例)`后创建的 store 中生效。
-
-    每个插件会按需执行：只有当首次使用到某个插件时才会执行该插件方法，并且只会执行一次。
+    >先注册 `pinia.use(plugin)`，再在应用安装 Pinia 后创建 store。每创建一个新的 store 实例，插件都会收到一次该实例的上下文。多次获取同一实例会复用它。[Pinia 插件](https://pinia.vuejs.org/core-concepts/plugins.html)
 
     ```js
-    // 插件：一个 接受上下文参数、返回对象 的方法
+    // 插件：一个 接受上下文参数、可返回扩展对象 的方法
     export function myPiniaPlugin({
       pinia, // 用 `createPinia()` 创建的 pinia （每个插件共用）
       app, // 用 `createApp()` 创建的当前应用(仅 Vue 3)（每个插件共用）
@@ -4617,12 +4162,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
       // 可以直接写入 store（不推荐，推荐在return的对象中添加属性） 、 app
 
       store.属性1 = '值' // 不在return的话，不会自动加入customProperties，需要以下代码手动加入 // 若是新属性，则赋值修改，无法触发订阅
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) { // Vite 项目
           store._customProperties.add('属性1')
       }
 
       // 返回对象，其属性会添加到所有store
-      return { 属性2, } // 会被加入到customProperties（若是新属性，则赋值修改，无法触发订阅）
+      return { 属性2: '值' } // 会被加入到customProperties（若是新属性，则赋值修改，无法触发订阅）
     }
     ```
 
@@ -4655,7 +4200,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           // 如果我们返回它，devtools 将显示2次。
         })
         ```
-    3. 当添加外部属性、第三方库的类实例或非响应式的简单值时，应该先用vue的`markRaw()`来包装一下它，再将它传给pinia
+    3. 添加路由器、第三方类实例等无需响应式代理的对象时，可先用 `markRaw()` 保留对象身份。字符串、数字等原始值无需包装。
 
         ```js
         import { markRaw } from 'vue'
@@ -4668,7 +4213,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         ```
     4. 可以在插件中使用 `store.$subscribe` 和 `store.$onAction`
 
-- 每个 store 都是`reactive`包装对象（因此不能直接解构，要用`storeToRefs`解构，被`storeToRefs`解构后需要`.value`解包或自动解包），所以可以自动解包任何它所包含的 Ref（`ref()`、`computed()`、等）
+- store 用 `reactive` 包装，读取时自动解包 `ref()`、`computed()` 等。解构 state 和 getter 用 `storeToRefs`，按 ref 读取。action 直接解构。
 
     ```vue
     // 组件已自动解包
@@ -4677,7 +4222,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     const xxStore = useXXStore()
 
     // 自动解包
-    console.log(xxStore.hello, xxStore.state1)
+    console.log(xxStore.hello, xxStore.localData)
     </script>
     ```
 
@@ -4696,19 +4241,22 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     })
     ```
 
-4. `storeToRefs`产生有包裹的对象
+4. 用 `storeToRefs` 解构 state 和 getter
 
-    不能直接解构store，需要用`storeToRefs`解构响应式引用，会跳过 **所有action或非响应式属性**（action和非响应式属性可以直接解构，~~不需要用`storeToRefs`~~）
+    直接解构数值会拿到当时的值。`storeToRefs(store)` 把 state、getter 和插件提供的响应式属性转为 ref，跳过 action 和非响应式属性。action 可直接从 store 解构。
 
     ```vue
     <script setup>
     import { storeToRefs } from 'pinia'
+    import { useCounterStore } from '../stores/counter'
     const store = useCounterStore()
     // 下面的代码同样会提取那些来自插件的属性的响应式引用
     // 但是会跳过所有的 action 或者非响应式（非 ref 或者 非 reactive）的属性
-    const { name, doubleCount } = storeToRefs(store)
+    const { count, doubleCount } = storeToRefs(store)
     // 名为 increment 的 action 可以被解构
     const { increment } = store
+    increment()
+    console.log(count.value, doubleCount.value) // 初值为 0 时，输出 1、2
     </script>
     ```
 5. 作用于：选项式API
@@ -4725,7 +4273,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           computed: {
             // 可以访问组件中的 this.count
             // 与从 store.count 中读取的数据相同
-            ...mapState(useCounterStore, ['count'])
+            ...mapState(useCounterStore, ['count']),
             // 与上述相同，但将其注册为 this.myOwnName
             ...mapState(useCounterStore, {
               myOwnName: 'count',
@@ -4733,7 +4281,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               double: store => store.count * 2,
               // 它可以访问 `this`，但它没有标注类型...
               magicValue(store) {
-                return store.someGetter + this.count + this.double
+                return store.doubleCount + this.count + this.double
               },
             }),
           },
@@ -4741,7 +4289,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         ```
     1. `mapWritableState`
 
-        与`mapState`类似，但可以直接修改store，但不能像`mapState()`那样传递一个函数。
+        返回能写回 store 的计算属性，适合在选项式组件里给 `v-model` 使用。映射时提供字段名，不能像 `mapState()` 那样传入自定义计算函数。
 
         ```js
         import { mapWritableState } from 'pinia'
@@ -4752,7 +4300,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             // 可以访问组件中的 this.count，并允许设置它。
             // this.count++
             // 与从 store.count 中读取的数据相同
-            ...mapWritableState(useCounterStore, ['count'])
+            ...mapWritableState(useCounterStore, ['count']),
             // 与上述相同，但将其注册为 this.myOwnName
             ...mapWritableState(useCounterStore, {
               myOwnName: 'count', // 不能传递函数
@@ -4770,7 +4318,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           methods: {
             // 访问组件内的 this.increment()
             // 与从 store.increment() 调用相同
-            ...mapActions(useCounterStore, ['increment'])
+            ...mapActions(useCounterStore, ['increment']),
             // 与上述相同，但将其注册为this.myOwnName()
             ...mapActions(useCounterStore, { myOwnName: 'increment' }),
           },
@@ -4779,24 +4327,26 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     1. `mapStores`
     1. ~~`mapGetters`~~
 
-- TypeScript支持：“上述一切功能都有类型支持，所以你永远不需要使用 ~~`any`~~ 或 ~~`@ts-ignore`~~”
+- TypeScript 可推断 state 和多数 getter、action 的类型。选项式 getter 如果通过 `this` 引用其他 getter，应显式标注返回类型。
 - 支持SSR
+
+<a name="vuex"></a>
 
 <details>
 <summary><h4><a href="https://github.com/vuejs/vuex">vuex</a></h4></summary>
 
 >store的概念：vuex提供的容器，state的集合。
 
-一个专为Vue.js应用程序开发的**状态管理模式**。采用集中式存储管理应用的所有组件的状态（仅一个实例对象就能负责保存整个应用的状态，「唯一数据源」），并以相应的规则保证状态以一种可预测的方式发生变化。vuex的状态存储是**响应式的**，若store中的状态发生变化，则有读取状态的组件（`computed`依赖状态或直接输出状态）也会相应地得到高效更新。
+Vuex 把多个组件共享的状态集中放进一个 store（唯一数据源），按约定修改。store 是**响应式的**，直接展示状态或通过 `computed` 依赖它的组件都会跟着更新。
 
 ![vuex流程图](./images/vuex-1.png)
 
 1. `state`
 
-    状态（仅能在mutation方法体内改变state）。
+    Vuex 约定通过 mutation 同步修改 state。开启严格模式后，在 mutation 外直接改动 state 会触发错误。
 
     1. 通过store的`state.state名`（或`state.module名.state名`）获取。
-    2. 响应规则（和[Vue的响应式系统](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Vue.js学习笔记/README.md#响应式系统)一致）
+    2. 响应规则（和[Vue的响应式系统](#响应式系统)一致）
 
         >约定：原对象、原数组、原属性均为已存在的、响应式的数据。
 
@@ -4846,9 +4396,9 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
     由state或其他getter派生的值。
 
-    1. 通过store的`getters['getter名']`（或`getters['module名/getter名']`）获取。
-    2. 根据方法返回值的依赖而改变（仅能在自己的getter中改变值，不能在其他getter或mutations或actions改变值），store的计算属性。
-    3. （就像Vue的`computed`一样，）getter的返回值会根据它的依赖被缓存起来，且只有当它的依赖值发生了改变才会被重新计算；若getter返回一个函数，每次都会去进行调用，而不会缓存结果。
+    1. `store.getters['getter名']` 读取全局 getter，按命名空间注册的 getter 用 `store.getters['命名空间/getter名']` 读取。
+    2. getter 读取 state 或其他 getter，返回派生值。保持 getter 无副作用，把状态修改写进 mutation。
+    3. 按属性访问 getter 时，结果像 `computed` 一样按依赖缓存。若 getter 返回一个函数，缓存的是函数本身。每次传参调用这个函数时仍要重新执行内部逻辑。
 
     - <details>
 
@@ -4879,11 +4429,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
     改变state的唯一方式。
 
-    1. 通过store调用`commit('mutation方法名'[, 参数])`或`commit({ type: 'mutation方法名'[, 参数的项: 值] })`（或`commit('module名/mutation方法名'[, 参数])`或`commit({ type: 'module名/mutation方法名'[, 参数的项: 值] })`）触发。
+    1. 用 `store.commit('mutation方法名'[, 参数])` 或 `store.commit({ type: 'mutation方法名'[, 参数的项: 值] })` 触发。带命名空间时，方法名写 `module名/mutation方法名`。
     2. 必须是同步函数。
 
         >返回的内容无效，使用时不会有返回值。
-    3. 改变state使其保持与视图的响应——和[Vue的响应式系统](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Vue.js学习笔记/README.md#响应式系统)一致。
+    3. 改变state使其保持与视图的响应——和[Vue的响应式系统](#响应式系统)一致。
 
     - <details>
 
@@ -4912,12 +4462,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         </details>
 4. `actions`
 
-    仅触发mutations，而不直接改变~~state~~。
+    action 可以发请求、分发其他 action。要修改 state 时，提交对应的 mutation。
 
-    1. 通过store调用`dispatch('action方法名'[, 参数])`或`dispatch({ type: 'action方法名'[, 参数的项: 值] })`（或`dispatch('module名/action方法名'[, 参数])`或`dispatch({ type: 'module名/action方法名'[, 参数的项: 值] })`）触发。
+    1. 用 `store.dispatch('action方法名'[, 参数])` 或 `store.dispatch({ type: 'action方法名'[, 参数的项: 值] })` 触发。带命名空间时，方法名写 `module名/action方法名`。
     2. 可以进行异步操作。
 
-        >可以返回任何内容，包括Promise。
+        >action 可以返回值或 Promise。想在调用方 `await store.dispatch(...)` 等到请求结束，action 里要 `return` 该 Promise，或在 `async` 方法内 `await` 它。
     3. 第一个参数对象包含：`state`、`getters`、`commit`、`dispatch`（，模块模式还有：`rootState`、`rootGetters`）。
 
     - <details>
@@ -4968,7 +4518,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 >    getters2: (state, getters) => {
 >      return state.state2 + getters['getters1']
 >    },
->    getters3: (state, getters) => { // 成员可以返回方法，若返回方法则不缓存，每次都需要调用执行
+>    getters3: (state, getters) => { // 缓存返回的函数，每次调用函数时重新计算
 >      return () => state.state1 * 2
 >    }
 >  },
@@ -4981,7 +4531,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 >  },
 >
 >  actions: {  // 暴露的触发mutations的方法（可异步操作，也可返回Promise实例，也可使用async-await，还可触发其他actions）
->    act1 (context, 参数) {  // 第一个参数是类似Vuex.Store实例对象（只读），第二个参数是dispatch调用方法的第二个参数
+>    act1 (context, 参数) {  // context 提供当前模块的 state、getters、commit、dispatch 等
 >      return new Promise((resolve, reject) => {
 >        setTimeout(() => {
 >          context.commit('mutate1', 参数)
@@ -5011,12 +4561,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
     1. 模块内部
 
-        >模块vuex对根vuex均是只读。
+        >模块可通过 `rootState` 和 `rootGetters` 读取全局数据，需要更新时提交对应的 mutation。
 
         1. getters的第三个参数`rootState`是根state、第四个参数`rootGetters`是根getters。
         2. actions的第一个参数`context`的：`rootState`属性是根state、`rootGetters`属性是根getters。
 
-        >使用其他模块的信息：`rootState.模块名.state属性`、`rootGetters.模块名.getters属性`。
+        >使用其他模块的信息：`rootState.模块名.state属性`、`rootGetters['命名空间/getter名']`。
 
         3. **（组件使用）** state需要增加路径：store的`state.模块路径.state名`获取。
         4. 命名空间`namespaced`（主要针对getters、mutations、actions）
@@ -5025,21 +4575,21 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
             1. `false`（默认）
 
-                **（组件使用）** getters、mutations、actions是注册在全局命名空间，与非模块方式调用相同；无法针对某个模块而使用`mapState/mapGetters/mapMutations/mapActions`的第一个参数或`createNamespacedHelpers`。
+                该层模块名不加入命名空间。若祖先也没有命名空间，组件按全局名称读取 getter、提交 mutation、分发 action。同名 mutation 或 action 可能触发多个处理器，同名 getter 会冲突。
 
-                >此时若要用`mapState`，则只能：`...mapState({ 名字: state => state.module名.state名 })`
+                >读取该模块的 state，可用 `...mapState({ 名字: state => state.module名.state名 })`。
             2. `true`
 
-                **（组件使用）** getters、mutations、actions调用要在名称中增加路径：`模块路径/名称`；可以针对某个模块而使用`mapState/mapGetters/mapMutations/mapActions`的第一个参数或`createNamespacedHelpers`。
+                该层模块名加入命名空间。e.g. 父模块 `account` 开启，子模块 `profile` 未开启，state 路径仍是 `store.state.account.profile`，子模块 action 用 `store.dispatch('account/save')`。若两层都开启，则改用 `store.dispatch('account/profile/save')`。命名空间可传给 `mapState` 等辅助函数或 `createNamespacedHelpers`。
 
                 - actions的定义内部
 
-                    1. 默认的`commit`和`dispatch`只对本模块；
+                    1. `commit` 和 `dispatch` 默认使用当前命名空间。
                     2. 添加`{ root: true }`至第三参数，表示针对根vuex：
 
                         1. `commit('mutation方法名 或 模块名/mutation方法名', 参数, { root: true })`
                         2. `dispatch('action方法名 或 模块名/action方法名', 参数, { root: true })`
-    2. 动态注册`registerModule`、动态卸载`unregisterModule`
+    2. `store.registerModule(path, module)` 动态注册模块。嵌套路径用数组，例如 `['account', 'profile']`。`store.unregisterModule(path)` 只能卸载动态注册的模块。
 
 - 若在`new`Vue实例时，把（已经`Vue.use(Vuex)`的）Vuex.Store实例通过`store`属性注入，则子组件内就能通过`vm.$store`访问此Vuex实例。
 
@@ -5047,38 +4597,44 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
 ### [create-vue](https://github.com/vuejs/create-vue)（替代~~vue-cli~~）
 
+新建 Vue 3 项目可运行 `npm create vue@latest`，按提示选择 TypeScript、Router、Pinia 等功能，再进入生成的目录运行 `npm install` 和 `npm run dev`。`npm run build` 生成生产构建。Vite 项目通过 `import.meta.env.VITE_API_URL` 读取显式对客户端公开的自定义变量，变量值会进入前端构建产物。[Vue 快速上手](https://cn.vuejs.org/guide/quick-start) · [Vite 环境变量](https://vite.dev/guide/env-and-mode)
+
+<a name="vue-cli"></a>
+
 <details>
 <summary><h4><a href="https://github.com/vuejs/vue-cli">vue-cli</a></h4></summary>
 
 快速构建Vue应用的脚手架，可以使用Vue官方或第三方模板来进行Vue应用的配置，主要包括webpack等工具的配置。Vue CLI 已进入维护模式；新项目优先使用 `create-vue` + Vite。
 
-1. 任何放置在public文件夹的静态资源都会被简单的复制，而不经过~~webpack~~。需要通过**绝对路径**来引用。
+1. `public/` 中的普通静态文件按原样复制到输出目录。以 `public/images/foo.png` 为例：
 
-    >1. 绝对路径：`/images/foo.png`、`http://xxx`
-    >2. 相对路径：以`.`、`~`、`@`开头。作为一个模块请求被webpack解析。
+    >1. 部署在站点根目录时，可用 `/images/foo.png`。部署在子目录时，`public/index.html` 中可写 `<img src="<%= BASE_URL %>images/foo.png">`，JS 中可用 `process.env.BASE_URL + 'images/foo.png'`。
+    >2. 放到 `src/assets/` 的图片可用 `import` 引入，由 webpack 解析依赖、处理文件名和路径。
 2. [环境变量](https://cli.vuejs.org/zh/guide/mode-and-env.html)
 
     1. 构建时：根据命令额外加载环境变量文件
 
-        >构建时，Node.js环境中的`process.env`都会加入（但没有`BASE_URL`）。
+        >已有进程环境变量的优先级高于 `.env` 文件。不带 `VUE_APP_` 前缀的自定义变量默认仅供构建配置读取。
 
-        1. 所有情况 加载 `.env`
-        2. `vue-cli-service serve` 加载 `.env.development`
-        3. `vue-cli-service build` 加载 `.env.production`
-    2. 客户端页面：自动添加环境变量文件中以`VUE_APP_`开头的环境变量
+        1. 各模式都加载 `.env`、`.env.local`（文件存在时）。
+        2. 再看模式对应的 `.env.[mode]`、`.env.[mode].local`，同名变量以模式专用文件为准。
+        3. `vue-cli-service serve` 默认用 `development`，`vue-cli-service build` 默认用 `production`，可用 `--mode` 指定其他模式。
+    2. 客户端代码中可读取以 `VUE_APP_` 开头的变量。值在构建时写入前端产物，不能用来保存密钥。
 
         >除了`VUE_APP_`开头的环境变量之外，还有`NODE_ENV`和`BASE_URL`会自动添加到客户端页面。
 
-        1. 在.js访问：`process.env.VUE_APP_名字/NODE_ENV/BASE_URL`
-        2. 在public的.html访问：`<%= VUE_APP_名字/NODE_ENV/BASE_URL %>`
+        1. 在.js访问：`process.env.VUE_APP_API_URL`、`process.env.NODE_ENV`、`process.env.BASE_URL`
+        2. 在 `public/index.html` 模板中访问：`<%= BASE_URL %>` 等模板变量。
 </details>
 
 ### [nuxt](https://github.com/nuxt/nuxt)
 
-<details>
-<summary>基于Vue的通用应用框架（SPA或SSR）。以下内容主要基于 Nuxt 2：把webpack、babel、vue-server-renderer、vue-router、vuex、vue-meta等工具整合在一起，并通过自带的<code>nuxt.config.js</code>统一配置。Nuxt 3 已转向 Vue 3、Nitro、Vite/Rollup、Pinia 等新体系。</summary>
+Nuxt 2 用 Vue 2，Nuxt 3 / 4 用 Vue 3。后两版在 `<script setup>` 里用 `const { data } = await useFetch('/api/items')` 取首屏数据。SSR 时结果随页面传到客户端，激活时可复用。请求地址随路由参数变化时，可写 `useFetch(() => '/api/items/' + route.params.id)`，其中 `route` 来自 `useRoute()`。点击提交表单时可用 `$fetch`。[Nuxt 数据获取](https://nuxt.com/docs/4.x/getting-started/data-fetching)
 
->框架内的Vue组件都是以**Vue单文件组件**的形式，每一个`pages`目录下的组件都是一个页面路由（约定式路由）。
+<details>
+<summary>Nuxt 2（Vue 2）项目的目录、配置、生命周期与部署</summary>
+
+>Nuxt 2 按 `pages/` 中的页面文件生成路由。下列 `asyncData`、`<nuxt/>`、`store/` 等约定适用于 Nuxt 2。
 
 1. 目录结构
 
@@ -5089,71 +4645,51 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         Vue单文件组件。目录中的`.vue`文件自动生成对应的路由配置和页面。
 
         <details>
-        <summary><code>pages</code>目录下组件新增几个属性（其他目录下无效）</summary>
+        <summary>页面组件可用的选项及其作用范围</summary>
 
         1. `asyncData`（拥有上下文）
 
-            >可在客户端**或**服务端渲染时调用（二选一）。
+            首次 SSR 在服务端执行，之后通过 `<nuxt-link>` 切换页面时在客户端执行。Nuxt 会等 `asyncData` 完成再显示目标页面。
 
-            >`async-await`会阻止继续向下执行生命周期。e.g. `await asyncData(); beforeCreate(); ...`
+            >此时还不能通过 `this` 访问页面实例。可从参数中取 `params`、`query`、`store` 等，返回的对象会与页面的 `data()` 合并。渲染后可像其他 `data` 一样修改这些数据。
+        2. `fetch`（Nuxt 2.12 起有新旧两种签名）
 
-            页面组件被初始化前调用（组件还未创建，无法使用`this`引用组件实例）。`return`的数据与`data`方法返回的数据合并后返回当前页面组件，数据可以被修改（与`data`的数据一致）。
-        2. `fetch`（拥有上下文）
-
-            >可在客户端**或**服务端渲染时调用（二选一）。
-
-            >`async-await`**不**会阻止继续向下执行生命周期。e.g. `...; fetch(); mounted(); ...`
-
-            页面组件被初始化前调用（组件还未创建，无法使用`this`引用组件实例）。在渲染页面前操作状态（store）。
+            老版页面钩子 `fetch(context)` 在创建实例前执行，通过 context 操作 store。2.12+ 页面和子组件都能写无参 `async fetch()`，用 `this` 更新已声明的 data。SSR 默认等它完成，客户端切页时用 `$fetchState.pending`、`$fetchState.error` 显示状态。[Nuxt 2 数据获取](https://nuxt.com/docs/2.x/getting-started/data-fetching)
 
             ><details>
-            ><summary>实现fetch跳转到错误页面，错误页面能正常跳回</summary>
+            ><summary>旧式页面钩子里重定向或展示错误</summary>
             >
             >```js
             >// 某页面
             >export default {
-            >  fetch ({ route, redirect, error }) {
-            >    return new Promise((resolve, reject) => {
-            >      // 某些原因触发重定向
-            >      redirect(302, '/错误页面路由', { '指定query': route.fullPath }) // 浏览器路由会变化
-            >      // 或：error({ 'statusCode': '302', message: '错误信息' })      // 浏览器路由不会变化
-            >
-            >      // resolve() // 没有重定向需要添加resolve()
-            >    })
+            >  async fetch({ params, store, error }) {
+            >    await store.dispatch('items/load', params.id)
+            >    if (!store.state.items.current) {
+            >      return error({ statusCode: 404, message: '找不到该条目' })
+            >    }
             >  }
             >}
-            >
-            >
-            >// 错误页面操作
-            >this.$router.replace(this.$route.query.指定query || '/')    // 刷新
-            >this.$router.back()                                        // 后退
-            >this.$router.replace('/')                                  // 返回首页
+            >// 若业务要求更改地址，可在上面的钩子中从 context 取 redirect，
+            >// 然后 return redirect(302, '/items')。
             >```
             ></details>
 
-        >1. `asyncData/fetch`若未返回完成状态的Promise（方法体内`return new Promise((resolve, reject) => {...})`），则不会向下执行之后的钩子（页面渲染失败、不输出页面，可以设置未完成和失败状态的组件或行为）。
-        >
-        >    若要使用`redirect`，不要再运行`reject`
-        >2. 最佳实践：
-        >
-        >    1. 把页面展示所必须的请求放在`asyncData/fetch`，并返回Promise来控制完成后才继续执行代码，这样之后代码需要的异步数据就可以放心使用（否则store的数据可能还未初始化，`undefined.属性`会报错）。
-        >    2. 把客户端的异步请求以及其他操作模板的行为都放在`mounted`及之后（否则可能导致「客户端激活」时，客户端的虚拟DOM和服务端传来的DOM不同而出问题）。
-        >3. SSR的页面组件，可以在客户端用路由切换的方式在客户端触发`asyncData/fetch`（路由切换：`vm.$router.方法()`、或`<nuxt-link/>`、或`<router-link/>`）。
+        >SSR 首次在服务端取数，`<nuxt-link/>` 切页后可在客户端再跑数据钩子。页面显示前必须拿到的数据用 `asyncData`，组件局部加载用新版 `fetch()`，操作 DOM 放 `mounted`。
 
         3. `head`（`this`指向本组件vue实例）
 
             >在非页面组件也完全有效，如：`components`（组件目录）、`layouts`（布局目录）。
 
-            添加、覆盖`nuxt.config.js`的`head`属性（按加载顺序，后引用的覆盖先前的值）。
+            设置页面标题、描述等。若 `nuxt.config.js` 已有 `meta` 描述，页面中用相同的 `hid` 覆盖它，避免生成两条描述。
         4. `layout`（拥有上下文）
 
-            引用`layout`目录的布局文件。
+            引用 `layouts/` 目录中的布局文件。
         5. `middleware`
 
             引用`middleware`目录的中间件JS文件。
         6. `scrollToTop`
 
-            控制页面渲染前是否滚动至页面顶部。默认：`false`。
+            控制导航到该页时是否滚动到顶部。Nuxt 2 默认在顶层页面间切换时回到顶部，嵌套子路由可显式设为 `true`。
         7. `transition`
 
             Vue的`<transition/>`组件配置。
@@ -5162,17 +4698,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             用于校验动态路由参数的有效性。`return false`则自动加载显示错误页面（加载layouts的error.vue，浏览器路由不会变化）。
         9. `watchQuery`
 
-            1. （默认）search值修改时执行：
-
-                `transition`、`middleware`、`layout`、`validate`
-            2. 监听对应的参数字符串更改，search值修改时执行：
-
-                `transition`、`middleware`、`layout`、`validate`、**`asyncData`**、**`fetch`**
+            默认只改查询串不会重新执行 `asyncData`。例如 `watchQuery: ['page']` 可在分页参数变化时重新取数。Nuxt 2.12+ 的无参数 `fetch()` 可在页面中使用 `watch: { '$route.query.page': '$fetch' }` 响应同一变化。[watchQuery](https://nuxt.com/docs/2.x/api/components/watchquery)
         10. `loading`
         </details>
     2. `assets`：待编译资源目录
 
-        默认使用webpack的vue-loader、file-loader、url-loader加载器进行编译的资源，如：`脚本（js、jsx、tsx、coffee）`、`样式（css、scss、sass、less）`、`模版（html、tpl）`、`JSON`、`图片`、`字体`文件。
+        在组件中引用的图片、字体、样式等由 webpack 按配置处理。使用 SCSS 等预处理器还要安装相应依赖。
 
         - 引用方式：组件中HTML、ES6引用`~/assets/`
 
@@ -5183,7 +4714,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
         - 引用方式：组件中HTML引用`/`
 
-        >生产环境不允许随便用第三方CDN，可以把不打包的资源放到`static`目录从而放到自己服务端里去引用。
+        >需随站点自行托管且不经打包的资源，可放到 `static/`。
     4. `components`：组件目录
 
         Vue单文件组件。提供给项目中所有组件使用。
@@ -5191,9 +4722,9 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         - 引用方式：组件中ES6引用`~/components/`
     5. `plugins`：Vue插件目录
 
-        JS文件（可注入`Vue`，拥有上下文）。在Vue根应用的实例化前需要运行的Vue插件（Vue添加全局功能，仅执行一次。切换路由之后不再执行）。
+        在 Vue 根实例创建前运行。SSR 时，服务端每次创建应用都会执行相应的插件函数，客户端初始化时也会执行。之后在同一应用内切换路由，不会重新运行插件。
 
-        - 除了Vue原本就有的<code>Vue.use(<a href="https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Vue.js学习笔记/README.md#插件plugin">插件</a>)</code>，还可用nuxt特有的`export default 方法`（操作context、inject）
+        - 除了Vue原本就有的<code>Vue.use(<a href="#插件plugin">插件</a>)</code>，还可用nuxt特有的`export default 方法`（操作context、inject）
 
             ><details>
             ><summary>e.g.</summary>
@@ -5201,11 +4732,8 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             >```js
             >// plugins/stat-plugin.js
             >export default (context, inject) => {
-            >  // 在Vue实例、组件、`pages`组件新增属性（`asyncData`、`fetch`、`layout`）的上下文.app、store的actions/mutations，创建`$stat`方法
+            >  // 组件中用 this.$stat()，asyncData 中用 context.$stat()
             >  inject('stat', () => {})
-            >
-            >  // 直接在context上新建属性（不推荐），之后所有用到context的地方都能使用这个属性
-            >  context.mydata = '值'
             >}
             >```
             ></details>
@@ -5216,26 +4744,23 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
             ```js
             // nuxt.config.js
-            module.exports = {
-              plugins: [  // 一般也会配置在vendor.bundle.js中
-                '~/plugins/插件文件名',
-                { src: '~/plugins/插件文件名', ssr: false }  // ssr设置是否也在服务端运行。true（默认）：在服务端和客户端都运行；false：仅在客户端运行
-
-                // 对于不支持ssr的插件，可以用ssr: false的方式引入，然后在plugins文件夹内配置安装
-              ],
-              ...
+            export default {
+              plugins: [
+                '~/plugins/stat-plugin.js',                    // 服务端和客户端都运行
+                { src: '~/plugins/map.js', mode: 'client' }   // 只在客户端运行，旧写法为 ssr: false
+              ]
             }
             ```
             </details>
     6. `store`：状态目录
 
-        >若`store`目录存在，则：引入`vuex` -> 增加`vuex`至vendor -> 设置Vue根实例的`store`属性。
+        >`store/` 中存在有效的 store 文件时，Nuxt 2 会启用 Vuex 并把 store 注入根实例。[Nuxt 2 Store](https://nuxt.com/docs/2.x/directory-structure/store)
 
         1. 创建
 
-            1. 普通方式：
+            1. 旧项目的经典模式（已弃用）：
 
-                `store/index.js`导出Vuex.Store实例对象，包含`state`、`getters`、`mutations`、`actions`属性。
+                `store/index.js` 导出工厂函数，每次调用都创建新的 `Vuex.Store` 实例。
 
                 <details>
                 <summary>e.g.</summary>
@@ -5276,7 +4801,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                 </details>
             2. 模块方式：
 
-                `store`目录下`index.js`为根vuex对象，其他每个`.js`文件被转换为以文件名命名的状态模块（开启`namespaced`）。都导出`state`、`getters`、`mutations`、`actions`变量。
+                `store/index.js` 为根模块，`store/module1.js` 等文件默认按文件名建立带命名空间的模块。按需导出 `state`、`getters`、`mutations`、`actions`。把 `state` 写成返回新对象的函数，避免不同 SSR 请求共用同一份状态。
 
                 <details>
                 <summary>e.g.</summary>
@@ -5309,6 +4834,9 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                 };
 
 
+                ```
+
+                ```js
                 // store/module1.js
                 export const state = () => ({
                   state1: 0
@@ -5332,10 +4860,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
                   }
                 };
                 ```
+                </details>
         2. 使用
 
             <details>
-            <summary>创建并自动设置Vue根实例的<code>store</code>属性后，即可在组件的实例内使用<code>vm.$store</code>。引入所有<code>store</code>文件夹内的<code>.js</code>（<code>index.js</code>是非模块方式引入，其他文件均为模块方式引入）。</summary>
+            <summary>组件里用 <code>vm.$store</code>。Nuxt 自动引入 <code>store/</code> 下的 JS，<code>index.js</code> 作根，其余文件作模块。</summary>
 
             ```vue
             <!--
@@ -5354,27 +4883,29 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               this.$store.dispatch('模块名/action名', 第二个参数)
             -->
             <template>
-              <button @click="func1">{{ $store.state.counter1 }}</button>
-              <button @click="func2">{{ $store.getters['num2'] }}</button>
+              <div>
+                <button @click="func1">{{ $store.state.num }}</button>
+                <button @click="func2">{{ $store.getters['num2'] }}</button>
 
-              <button @click="func3">{{ $store.state.module1.counter3 }}</button>
-              <button @click="func4">{{ $store.getters['module1/num4'] }}</button>
+                <button @click="func3">{{ $store.state.module1.state1 }}</button>
+                <button @click="func4">{{ $store.getters['module1/state1'] }}</button>
+              </div>
             </template>
 
             <script>
               export default {
                 methods: {
                   func1() {
-                    this.$store.commit('increment1', 1);
+                    this.$store.commit('mutateNum', 1);
                   },
                   func2() {
-                    this.$store.dispatch('increment2', 1);
+                    this.$store.dispatch('actNum', 1);
                   },
                   func3() {
-                    this.$store.commit('module1/increment3', 1);
+                    this.$store.commit('module1/mutateState1', 1);
                   },
                   func4() {
-                    this.$store.dispatch('module1/increment4', 1);
+                    this.$store.dispatch('module1/actState1', 1);
                   }
                 }
               };
@@ -5383,12 +4914,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             </details>
     7. `layouts`：布局目录
 
-        Vue单文件组件。扩展默认布局（`default.vue`、`error.vue`）或新增自定义布局，在布局文件中添加`<nuxt/>`指定页面主体内容。
+        默认布局为 `layouts/default.vue`，还可新增自定义布局。布局中的 `<nuxt/>` 指定页面显示位置。`layouts/error.vue` 是错误页面，不需要再放 `<nuxt/>`。
 
         >1. 可添加供所有页面使用的**通用组件**（另外：**静态**的自定义通用内容添加在根目录的`app.html`）。
         >
-        >    所有路径最后都会嵌套在`default.vue`内，设置了`layout`的也会再次嵌套，`error.vue`也会再次嵌套。
-        >2. layouts/error.vue被当做pages来使用（增加了/error的路由）：在layouts中创建了`error.vue`后，就不要 ~~在pages中创建`error.vue`~~。
+        >    页面默认使用 `layouts/default.vue`，指定 `layout: 'blog'` 时则使用 `layouts/blog.vue`。
+        >2. `layouts/error.vue` 接收 `error` prop，用来定制错误视图。它本身不注册 `/error` 路由。
 
         - 引用方式：`pages`组件中加入`layout`属性
 
@@ -5412,15 +4943,14 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             // pages/页面名.vue
             export default {
               layout: '布局文件名',
-              ...
             }
             ```
             </details>
     8. `middleware`：中间件目录
 
-        JS文件（拥有上下文）。路由跳转之后，在页面渲染之前运行自定义函数（在加载plugins之前引入，但仅在首次路由加载和每次路由切换时执行）。执行顺序：`nuxt.config.js` -> `layouts` -> `pages`。
+        JS文件（拥有上下文）。在导航完成前执行中间件，可读取由插件注入的依赖。执行顺序：`nuxt.config.js` -> `layouts` -> `pages`。
 
-        >可以做权限、UA等判断后执行跳转、修改store或其他行为。
+        >可根据登录状态决定是否重定向。页面跳转只控制显示，接口仍需在服务端校验权限。
 
         - 引用方式：`nuxt.config.js`文件或`layouts`组件或`pages`组件中加入`middleware`属性
 
@@ -5428,33 +4958,25 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             <summary><code>nuxt.config.js</code>文件或<code>layouts</code>或<code>pages</code>目录下组件引用<code>middleware</code>目录下中间件的方式</summary>
 
             ```js
-            // middleware/中间件文件名.js
-            export default function (context) {
-              // 路由跳转之后，且在每页渲染前运行
+            // middleware/auth.js，假设 store.state.user 保存当前用户
+            export default function ({ store, route, redirect }) {
+              if (!store.state.user && route.path !== '/login') {
+                return redirect('/login')
+              }
             }
             ```
 
             ```js
-            // nuxt.config.js
-            module.exports = {
-              router: {
-                middleware: ['中间件文件名']
-              },
-              ...
+            // 按作用范围选一种注册方式。以下为全局注册（nuxt.config.js）
+            export default {
+              router: { middleware: ['auth'] }
             }
+            ```
 
-
-            // layouts/布局文件名.vue
-            module.exports = {
-              middleware: ['中间件文件名'],
-              ...
-            }
-
-
-            // pages/页面名.vue
-            module.exports = {
-              middleware: ['中间件文件名'],
-              ...
+            ```js
+            // 只用于某个布局或某个页面，写在相应 .vue 文件的 <script> 中
+            export default {
+              middleware: ['auth']
             }
             ```
             </details>
@@ -5493,7 +5015,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         }
         ```
 
-        JS直接使用，CSS或HTML（非JS的）等，需要加`~`前缀：
+        在上述 Nuxt 2 的 webpack 配置中，JS 直接使用别名，模板中的静态资源和样式里的资源可加 `~` 前缀：
 
         ```vue
         <template>
@@ -5506,7 +5028,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         // etc.
         </script>
 
-        <style>
+        <style lang="scss">
         @import '~style/variables.scss';
         @import '~style/utils.scss';
         @import '~style/base.scss';
@@ -5524,7 +5046,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
         1. ~~`.vendor`~~（已废弃）：
 
-            >若在多个页面内都引用了某插件，默认情况下，在应用打包发布时，这个插件会被打包到每一个页面对应的JS。
+            >Nuxt 2 使用 webpack 的分包机制处理公共依赖。以下 vendor 配置是旧工程写法。
 
             添加进公用插件`vendor.bundle.js`，避免每个页面都打包一次插件，以减少项目bundle的体积。
 
@@ -5536,12 +5058,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               build: {
                 vendor: ['已安装插件名', '~/plugins/插件文件名']
               },
-              ...
             }
             ```
             </details>
 
-            >应用代码比库文件修改频繁，应尽量将（第三方）库打包至单独的文件中去（`vendor.bundle.js`）。
+            >可用构建分析工具确认公共依赖进入了哪些 chunk，再决定是否需要调整分包。
         2. `.analyze`
 
             使用[webpack-bundle-analyzer](https://github.com/webpack-contrib/webpack-bundle-analyzer)分析并可视化构建后的打包文件。
@@ -5554,12 +5075,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
             1. `false`（默认）
 
-                样式由 初始化 或 每个路由的.js 插入`<style>`。
+                不单独提取 CSS，首屏 SSR 可把样式内联在 HTML 中，客户端也可随组件加载插入 `<style>`。
             2. `true`
 
-                样式由 初始化 或 每个路由的.js 插入`<link href>`。
+                提取成独立 CSS 文件，可在 HTML 中通过 `<link>` 引用，也可在切页时按需加载。
 
-            >开发模式建议关闭，否则无法热更新样式；生产环境建议开启：`extractCSS: process.env.NODE_ENV === 'production'`。
+            >若只想在生产构建时提取样式，可写 `extractCSS: process.env.NODE_ENV === 'production'`。
     2. `buildDir`
 
         配置`.nuxt`（默认）目录。
@@ -5571,9 +5092,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         <summary>e.g.</summary>
 
         ```js
-        cli: {
-          badgeMessages: ['Hello World!'],
-          bannerColor: 'yellow'
+        export default {
+          cli: {
+            badgeMessages: ['Hello World!'],
+            bannerColor: 'yellow'
+          }
         }
         ```
         </details>
@@ -5591,7 +5114,6 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             '@/assets/css/main.css',    // 项目里要用的 CSS 文件
             '@/assets/css/main.scss'    // 项目里要使用的 SCSS 文件
           ],
-          ...
         }
         ```
         </details>
@@ -5599,7 +5121,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
         >来自：[nuxt/components](https://github.com/nuxt/components)。
 
-        自动引入components。针对`nuxt/components`文件夹。
+        Nuxt 2.13+ 设置 `components: true` 后，默认扫描 `components/`，模板中使用的组件可自动引入。
     6. `dev`
 
         配置开发/生产模式。
@@ -5611,15 +5133,17 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         <summary>e.g.</summary>
 
         ```js
-        // 默认：
-        dir: {
-          assets: 'assets',
-          app: 'app',
-          layouts: 'layouts',
-          middleware: 'middleware',
-          pages: 'pages',
-          static: 'static',
-          store: 'store'
+        export default {
+          // 默认：
+          dir: {
+            assets: 'assets',
+            app: 'app',
+            layouts: 'layouts',
+            middleware: 'middleware',
+            pages: 'pages',
+            static: 'static',
+            store: 'store'
+          }
         }
         ```
         </details>
@@ -5632,19 +5156,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             1. `process.env.定义的值`
             2. `上下文.env.定义的值`
 
-        >1. （不同于vue-cli，）`process.env`在客户端只返回空对象，需要明确环境变量名才可以在客户端展示（e.g. `process.env.某`）。
-        >2. 配置文件引入的内容不会打包进最终项目代码里。因此若需要使用一些敏感数据且不打算打包进最终项目代码，可以在`nuxt.config.js`引入敏感文件并写入`env`供给项目中使用。
-        >
-        >    ```js
-        >    // nuxt.config.js
-        >    var a = require('./a')  // 只打算用a.js文件中的一部分，不打算在项目代码中引入a.js
-        >
-        >    module.exports = {
-        >      env: {
-        >        xxx: a.xxx  // process.env.xxx 或 上下文.env.xxx
-        >      },
-        >    }
-        >    ```
+        >构建时会替换 `process.env.变量名`，`env` 的值可能打包进前端 JS。Nuxt 2.13+ 公开配置放 `publicRuntimeConfig`，仅服务端使用的凭据放 `privateRuntimeConfig`，也别通过 props、state 或接口返回给页面。[Nuxt 2 运行时配置](https://nuxt.com/docs/2.x/api/configuration/configuration-runtime-config)
     9. `extendPlugins`
 
         定制plugins。
@@ -5669,7 +5181,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         配置内置加载器样式。
     17. `mode`
 
-        配置nuxt启动的服务端（开发模式、生产模式）是否使用SSR。使用SSR（默认）：`'universal'`；关闭SSR：`'spa'`。
+        旧配置 `mode: 'universal'` 开启 SSR，`mode: 'spa'` 关闭 SSR。后来的 Nuxt 2 项目用 `ssr: true`（默认）或 `ssr: false`。
     18. `modern`
     19. `modules`
 
@@ -5699,7 +5211,6 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               router: {
                 mode: 'hash' // 默认：'history'
               },
-              ...
             };
             ```
             </details>
@@ -5715,47 +5226,45 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               router: {
                 middleware: ['中间件文件名']
               },
-              ...
             };
             ```
             </details>
         4. `extendRoutes`
 
-            添加自定义路由（pages自动生成的路由 优先于 自定义添加的路由）
+            修改按 `pages/` 生成的路由表。若已有 `/`，直接修改对应记录，再追加一条同路径的路由并不能覆盖它。
 
             <details>
             <summary>e.g.</summary>
 
             ```js
-            router: {
-              extendRoutes (routes, resolve) {
-                routes.push({
-                  name: 'custom',   // 名字跳转
-                  path: '*',        // 路径跳转
-                  component: resolve(__dirname, 'pages/404.vue')
-                })
-              }
-            }
+            export default {
+              router: {
+                extendRoutes (routes, resolve) {
+                  // 路由 / 指向 pages/a.vue
+                  const home = routes.find(route => route.path === '/')
+                  const component = resolve(__dirname, 'pages/a.vue')
+                  if (home) home.component = component
+                  else routes.unshift({ path: '/', component })
 
-            // 路由`/`指向pages/a.vue
-            router: {
-              extendRoutes (routes, resolve) {
-                routes.push({
-                  path: '/',        // 路径跳转
-                  component: resolve(__dirname, 'pages/a.vue')
-                })
+                  // 未配置兜底路由时，放在最后匹配其余地址
+                  routes.push({
+                    name: 'custom',
+                    path: '*',
+                    component: resolve(__dirname, 'pages/404.vue')
+                  })
+                }
               }
             }
             ```
             </details>
-    25. `runtimeConfig`
+    25. `publicRuntimeConfig`、`privateRuntimeConfig`（Nuxt 2.13+）
     26. `server`
     27. `serverMiddleware`
     28. `srcDir`
 
         配置源码目录。
-    29. `ssr`
-    30. `target`
+    29. `ssr`：是否在浏览器接管前渲染页面 HTML。
+    30. `target`：部署目标，`'server'` 使用 Nuxt 服务，`'static'` 生成可静态托管的文件。
     31. `telemetry`
     32. `transition`
 
@@ -5772,7 +5281,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
     >来自：[nuxt: 上下文对象](https://nuxtjs.org/docs/internals-glossary/context/)。
 
-    上下文对象存在于nuxt的生命周期中（在`plugins`、`middleware`、pages的`asyncData/fetch/validate`、store的`actions`。不在Vue的 ~~`vm`~~ 中），包含属性：
+    上下文对象存在于nuxt的生命周期中（如 `plugins`、`middleware`、页面的 `asyncData`、旧式 `fetch(context)`、`validate`，以及 `nuxtServerInit` 的第二个参数），包含属性：
 
     1. `app`
     2. `route`
@@ -5781,22 +5290,22 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     5. `query`
     6. `redirect`
 
-        浏览器路由会变化。（类似Vue的`vm.$router.push('/error')`）
+        重定向到另一个地址。服务端可返回 HTTP 重定向响应，客户端则通过路由跳转。
 
-        >若`redirect('/error')`，则先判断pages的error.vue，再判断layouts的error.vue。
+        >`redirect('/error')` 会尝试匹配 `/error` 路由。若只需在原地址显示错误视图，可调用下面的 `error`。
     7. `error`
 
-        跳转layouts的error.vue，浏览器路由不会变化。
+        在当前地址显示错误视图，如 `error({ statusCode: 404, message: '页面不存在' })`。可用 `layouts/error.vue` 自定义视图。
     8. `env`
     9. `isStatic`
     10. `isDev`
     11. `isHMR`
-    12. `req`
-    13. `res`
+    12. `req`：服务端收到的请求。
+    13. `res`：服务端响应对象。客户端没有 `req`、`res`，静态生成时也不能依赖真实访客的请求信息。
     14. `beforeNuxtRender`
     15. `from`
 
-    >可以在context出现的地方给context添加新属性（不能修改上面列出的已经存在的属性），但不推荐这么做。若要在context添加属性，则最好仅在`plugins`统一给context添加属性。
+    >要在多个钩子里共用同一个方法，可在 `plugins` 中用 `inject` 注入，避免覆盖上下文已有的属性。
     </details>
 4. 内置组件
 
@@ -5814,11 +5323,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
             1. `<nuxt-link/>`
 
-                会预加载`<nuxt-link/>`指向的所有pages脚本（如：`pages_路由1.js`），这些脚本执行也会加载相应的样式内容（如：`<style>`或`link href`）
+                默认会在链接进入视口且浏览器条件允许时预取目标页面资源，可按链接设置 `no-prefetch`。
             2. `<router-link/>`
 
                 不会预加载`<router-link/>`指向的pages脚本。
-    4. `<no-ssr/>`
+    4. `<client-only>`（旧名 `<no-ssr>`）
 
         设置组件内部内容不在服务器渲染中呈现。
 5. 流程
@@ -5829,12 +5338,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     ![nuxt流程图](./images/nuxt-1.png)
     </details>
 
-    1. 页面加载时，先进行Vue、vue router、vuex的初始化，再初始化`middleware`，最后初始化`plugins`至Vue实例；随后在首次路由加载和每次路由切换时进行`middleware`导出方法的运行；最后进行页面的`asyncData`，然后进行组件的vue原本钩子和页面的`fetch`：`beforeCreate` -> `props -> methods -> data -> computed -> watch` -> `created` -> `beforeMount`(SSR没有) -> `fetch` -> `mounted`(SSR没有)。
-    2. 服务端渲染进行步骤至`created`（包括）。
-    3. Vue组件的生命周期钩子中，仅有`beforeCreate`、`created`在客户端和服务端均被调用（服务端渲染），其他钩子仅在客户端被调用。
+    1. 首次 SSR 时，Nuxt 初始化应用并运行插件。若在 Vuex 根模块定义了 `nuxtServerInit`，会先等这个 action 完成，再运行路由中间件、校验和页面 `asyncData`。静态生成时，每个待生成的路由都会执行一次 `nuxtServerInit`。
+    2. Vue 2 SSR 执行 `beforeCreate`、`created`，也可等待 `serverPrefetch`。Nuxt 2.12+ 的组件 `fetch()` 可以在服务端参与取数。
+    3. 客户端接管服务端 HTML 时会创建自己的组件实例并执行挂载钩子，后续路由导航可复用已有组件。
 6. 路由
 
-    依据`pages`目录结构和文件自动生成`vue-router`模块的路由配置；在`nuxt.config.js`的`generate`和`router`属性中修改默认路由配置。
+    依据 `pages/` 自动生成路由表。`router.extendRoutes` 修改路由表，`generate.routes` 补充静态生成时要访问的具体地址。
 
     1. 动态路由：`.vue`文件或文件夹增加`_`前缀
 
@@ -5850,15 +5359,9 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         ```
 
         ><details>
-        ><summary>针对动态路由进行静态化（<code>nuxt generate</code>），需要在服务端设置内部重定向</summary>
+        ><summary>静态化动态路由时，区分已生成的页面和 SPA 回退</summary>
         >
-        >1. nginx：
-        >
-        >    ```text
-        >    location / {
-        >      try_files $uri $uri/ /index.html;
-        >    }
-        >    ```
+        >Nuxt 2.13+ 沿页面链接找动态地址，没链接的用 `generate.routes` 列出。静态服务器优先返回已生成的 HTML，其他地址按平台配置 SPA 回退页。[Nuxt 2 generate](https://nuxt.com/docs/2.x/api/configuration/configuration-generate)
         ></details>
 
         - <details>
@@ -5868,9 +5371,8 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             ```js
             export default {
               validate({ params }) {
-                return /^\d+$/.test(params.userid); // 校验为数字
+                return /^\d+$/.test(params.id); // 校验为数字
               },
-              ...
             }
             ```
             </details>
@@ -5886,19 +5388,15 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         --| users.vue          # 父级内容
         ```
 
-        - 父级、子级组件，根据`vm.$route.name`来判断在哪一个嵌套路由
+        - 在父、子组件中可根据 `this.$route.name` 判断当前匹配的路由。以上面的目录为例：
 
-            1. 路由`/mine`或`/mine/`（没有 ~~`/mine/index`~~）：路由名字`mine`
-            2. 路由`/mine/post`或`/mine/post/`：路由名字`mine-post`
+            1. `/users/` 对应 `users/index.vue`，路由名为 `users`。
+            2. `/users/42` 对应 `users/_id.vue`，路由名为 `users-id`，`this.$route.params.id` 为 `'42'`。
     3. 动态嵌套路由：动态的父级嵌套动态的子级
 
     - 在组件中使用`<nuxt-link/>`进行路由跳转（与vue-router的`<router-link/>`一致）
 
-    - 自定义路由配置：
-
-        1. `nuxt.config.js`的`router.extendRoutes`配置
-        2. 或middleware设置重定向redirect
-        3. 或pages下新建一个页面重定向redirect
+    - 增删路由记录用 `router.extendRoutes`。若只是把用户引导到另一个地址，可在中间件或页面的 `asyncData` 中调用 `redirect`。
 7. 视图
 
     1. `layouts`组件（可添加供所有页面使用的**通用组件**）
@@ -5926,23 +5424,11 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         </details>
 8. 样式
 
-    1. `<style src="@/assets/文件名.css"/>`多处引入会导致重复引入。
-
-        >Vue在多个组件多次引入同一个CSS文件（允许同时使用JS和CSS两种方式混合引入），最终只会引入同一个CSS文件一次。
-    2. 样式加载规则：
-
-        1. nuxt的开发模式：pages引入的样式会在vue router路由抵达时按需加载，vue router路由切换时依旧保留之前已加载过的样式。
-        2. nuxt的发布模式：提前统一加载所有全局样式，而不是路由抵达时才加载。
-
-        >Vue提前统一加载所有全局样式，而不是路由抵达时才加载：在任意地方引入样式，导致所有页面都使用样式。
-
-    - 策略：
-
-        1. （除了使用`scoped`的`<style>`之外）在单独使用样式的pages中，仅用`<script>import '@/assets/文件名.css'</script>`，不用 ~~`<style src="@/assets/文件名.css"/>`~~
-        2. 共用的样式加入`nuxt.config.js`的`css`
+    1. 共用的基础样式可在 `nuxt.config.js` 的 `css` 数组中引入；页面专属样式放入对应页面或组件的 SFC。需要限制选择器范围时使用 `<style scoped>`。[Nuxt 2 全局样式](https://nuxt.com/docs/2.x/api/configuration/configuration-css)
+    2. 页面样式加载后，没加 `scoped` 就可能影响其他页面。是否独立提取、异步加载、去重看构建配置。构建生产包后，对比直接访问和切页时 Network 里的 CSS 请求。[Nuxt 2 构建配置](https://nuxt.com/docs/2.x/api/configuration/configuration-build)
 9. 使用预处理器
 
-    （nuxt内置依赖了[vue-loader](https://github.com/vuejs/vue-loader)，因此若安装了对应的依赖包后，则能够）在组件中的`<template>`、`<script>`、`<style>`通过`lang`属性使用各种预处理器。
+    Nuxt 内置 [vue-loader](https://github.com/vuejs/vue-loader)。装好对应依赖，给 `<template>`、`<script>`、`<style>` 加 `lang` 就能用预处理器。
 
     <details>
     <summary>e.g.</summary>
@@ -5973,36 +5459,29 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     </details>
 10. 错误页面
 
-    在layouts中创建`error.vue`可作为：页面报错后自动跳转、或调用上下文对象的`error`跳转、或路由`/error`的页面。
-
-    >在layouts中创建了`error.vue`后，就不要 ~~在pages中创建`error.vue`~~。
-11. `nuxt`CI
+    `layouts/error.vue` 定制错误页面，通过 `error({ statusCode: 404, message: '找不到页面' })` 可在当前地址展示错误。如需一个能单独访问的 `/error` 路由，应另建 `pages/error.vue`。[Nuxt 2 布局与错误页面](https://nuxt.com/docs/2.x/directory-structure/layouts)
+11. `nuxt` CLI
 
     1. `nuxt`：以开发模式启动一个基于vue-server-renderer的服务端
 
-        >1. 添加`--spa`：以SPA的方式打开服务，`asyncData/fetch`在客户端执行（因此所有请求都会在客户端发起），否则`asyncData/fetch`会在服务端执行。
+        >1. `--spa` 模式下数据请求在客户端执行。SSR 模式通常在服务端处理首屏，之后的客户端导航也能触发数据请求。
         >2. 添加`--port 端口号`：指定端口号。
     2. `nuxt build`：利用webpack编译应用，压缩JS、CSS（用于发布SSR或SPA）
 
-        >`--spa`：创建所有路由的`.html`文件，且这些`.html`都完全一致，加载时根据vue-router进行路由计算（可以刷新的SPA）。
-
-        >vue相关资源不会自动tree shaking，但是会去除注释掉的内容（开发模式不会去除）；额外引用的文件会tree shaking+去除注释。
+        >`ssr: false` 使用客户端渲染，`nuxt build` 编译应用资源。生成可交给静态服务器的输出使用 `target: 'static'` 配合 `nuxt generate`。
     3. `nuxt start`：以生产模式启动一个基于vue-server-renderer的服务端（依赖`nuxt build`生成的资源）
     4. `nuxt generate`：预渲染生成静态化文件（用于发布预渲染的静态页面）
 
-        >创建所有路由的`.html`文件（去除动态路由），每个文件都是预渲染完成的不同页面。
-
-        会跑一遍nuxt的流程（Vue、vue router、vuex的初始化 -> middleware、plugins的初始化 -> middleware -> asyncData -> beforeCreate -> `props->methods->data->computed->watch` -> created -> fetch），生成静态化文件。
+        >启用 SSR 时，生成器在构建期为发现或显式列出的路由取数并输出 HTML。动态地址也可预渲染，例如在 `generate.routes` 中提供 `/users/42`。
 
         ><details>
-        ><summary>优势:</summary>
+        ><summary>预渲染的好处和限制</summary>
         >
-        >1. 无需服务器运行：静态站点不需要在~~服务器上运行Node.js或其他服务器环境~~，只需将生成的静态文件部署到任何能够提供静态文件服务的服务器上即可。
-        >2. 加载速度更快：直接下载静态资源，而不需要服务器运行后导出页面。
-        >3. 更好的可缓存性：由于静态站点是预先生成的HTML文件，可以更好地利用浏览器缓存机制，提供更好的缓存性能。
-        >4. 更好的搜索引擎优化（SEO）：搜索引擎可以直接抓取并索引静态页面，提高站点在搜索结果中的可见性。
+        >1. 生成后只需静态文件服务，线上无需为每次页面请求运行 Node.js 渲染页面。
+        >2. HTML 可由浏览器或 CDN 缓存，实际效果取决于缓存策略。
+        >3. 预渲染出来的正文可直接从 HTML 中读取，便于搜索引擎抓取。
         >
-        >- 需要注意的是，适用于那些不需要动态内容的网站或页面，或不频繁更新的内容。
+        >内容更新后要重新生成相应页面。因人而异的数据应在访问时获取，避免写入共用的静态文件。
         ></details>
     >增加`--help`参数查看nuxt命令可带参数。
 
@@ -6015,53 +5494,45 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
             `nuxt generate`
 
-            >1. 针对无动态数据的静态页面（没有服务端返回的动态数据）。
-            >2. 忽略动态路由。
-            >3. 构建时跑完一遍nuxt流程，所以客户端不会再进行~~asyncData、fetch~~的执行。
+            >生成的 HTML 和页面数据对应构建时的快照。浏览器接管页面后仍可响应交互，例如通过 `$fetch()` 刷新内容。
         3. SPA
 
-            `nuxt build --spa`
+            Nuxt 2 静态托管的 SPA 可设置 `ssr: false`、`target: 'static'` 后运行 `nuxt generate`。
 12. 输出至生产环境的方案
 
     1. SSR：服务端渲染（与开发模式的SSR相同）。
     2. 静态化页面
 
-        1. 针对`动态路由`要设置服务端重定向至`index.html`，用`history`路由模式。
-        2. 针对**无法修改服务端设置**或**本地文件打开形式的访问（`file://`）**，用`hash`路由模式。
-
-            >服务端是否设置重定向都可行。
+        1. 已预渲染的 URL 应直接提供对应 HTML，线上须验证深层链接和刷新。
+        2. 纯 SPA 若使用 history 模式，需配置服务器回退到入口。hash 模式的路由位于 `#` 后，静态服务器只处理入口地址。
 </details>
 
 ---
 
->element-ui与element-plus 交互逻辑基本一致，大部分满足其中一个的feature，也在另一个上满足（bug那就是活跃的库才会修了）。
+>下面的 Element UI 示例面向 Vue 2，Element Plus 示例面向 Vue 3。迁移时需逐项核对组件的 prop、事件名和 `v-model` 绑定。
 
 ### [element-ui](https://github.com/ElemeFE/element)例子
->注意二次开发的组件A，可能变化了被引用组件B的功能、逻辑（如：通信中丢失了信息，最终传入传出组件B的信息失真；直接copy后魔改源码导致逻辑变化）。在使用二次开发的组件库时，不能认为完全兼容被引用组件B的逻辑，虽然还是主观上认为组件A是完全依照组合式方式实现。
+>套了一层组件 A，别默认它和原组件 B 行为一致。先看 A 有没有漏传属性、事件或参数，再看有没有直接复制并改过 B 的源码。
 
 1. <details>
 
     <summary>打开一个复杂的<code>el-dialog</code>或<code>el-drawer</code></summary>
 
     ```vue
-    // 父级
-    <MyCmp v-if="showDialog" @update:is-show="(bool)=> showDialog = bool"/><!-- 省略了：`:is-show="showDialog"`，因为好像子级也用不到 -->
-    <MyCmp v-if="showDialog" :is-show.sync="showDialog"/><!-- 推荐（上面的语法糖） -->
-
-    // 主动关闭子级用`this.$refs.子级.dialogVisible = false`，而不要用`this.showDialog = false`
+    <!-- 父级。关闭动画结束后再销毁子组件 -->
+    <MyCmp v-if="showDialog" @closed="showDialog = false" />
     ```
 
     ```vue
-    // 子级MyCmp.vue（包含复杂逻辑，因此用父级v-if加载与否+复杂逻辑全部放在子级的方式）
+    <!-- 子级 MyCmp.vue -->
     <template>
-      <el-dialog :visible.sync="dialogVisible" @closed="$emit('update:is-show', false)"><!-- 或：el-drawer -->
+      <el-dialog :visible.sync="dialogVisible" @closed="$emit('closed')"><!-- 或：el-drawer -->
         <el-button @click="dialogVisible = false">关闭</el-button>
       </el-dialog>
     </template>
 
     <script>
     export default {
-      props: [/* "isShow", */], // isShow好像没有场景会用到
       mounted() {
         this.dialogVisible = true;
       },
@@ -6076,14 +5547,17 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     </details>
 2. <details>
 
-    <summary><code>el-upload</code>上传，处理limit、限制单文件大小、后缀、处理loading状态</summary>
+    <summary><code>el-upload</code> 自动上传，限制文件个数、大小和后缀，处理 loading 状态</summary>
+
+    >勾选多个文件时，若总数超过 `limit`，本次选择的整批文件都不会加入列表。后缀和大小检查便于及时提示用户，服务端还要自行校验。
 
     ```vue
     <template>
       <el-upload
         v-bind="$attrs"
 
-        action="上传地址"
+        action="/api/upload"
+        :auto-upload="true"
         :limit="limit"
         :accept="accept"
         :file-list="fileList"
@@ -6094,18 +5568,20 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         :on-remove="onRemove"
         :on-exceed="onExceed"
       >
-        {{ loading }}
+        <el-button>选择文件</el-button>
+        <span v-if="loading">上传中…</span>
 
         <div slot="tip" class="el-upload__tip">
-          <p v-if="accept">可直接将文件拖拽到此处进行上传，支持格式: {{ accept }}（不区分大小写）</p>
-          <p v-if="limitSize">单个文件大小限制: {{ limitSize }}M</p>
+          <p v-if="accept">支持的文件后缀: {{ accept }}（不区分大小写）</p>
+          <p v-if="limitSize">单个文件大小限制：{{ limitSize }} MiB</p>
           <p v-if="limit">最大允许上传个数: {{ limit }}个</p>
         </div>
       </el-upload>
     </template>
     <script>
     export default {
-      // 支持把原本`<el-upload>`支持的props都传入，因为上面有`v-bind="$attrs"`
+      // 额外属性由 v-bind="$attrs" 传给 el-upload，已显式绑定的回调由本组件处理
+      inheritAttrs: false,
       props: {
         limit: { // 最大允许上传个数（0：不限）
           type: Number,
@@ -6115,7 +5591,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           type: String,
           default: '',
         },
-        limitSize: {    // 单文件限制（M），若传0则表示不限制
+        limitSize: {    // 单文件大小上限（MiB），0 表示不限制
           type: Number,
           default: 0,
         }
@@ -6127,38 +5603,18 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         };
       },
       methods: {
-        beforeUpload(file) {        // 上传一个文件之前 钩子，若返回false或失败的Promise实例，则这一个文件停止上传且不再触发这一个文件其他钩子
-          let passed = true;
-
-          // 代码一般跑不到这里，操作系统选择文件一般会限制文件后缀（不区分大小写）
-          //// 限制后缀
-          //if (this.accept) {
-          //  const suffix = getFileExtension(file.name).toLowerCase();
-          //  if (this.accept.toLowerCase().split(',').indexOf(suffix) === -1) {
-          //    setTimeout(() => {
-          //      this.$message.error('请选择支持的文件后缀: ' + this.accept);
-          //    });
-          //    passed = false;
-          //  }
-          //}
-
-          // 限制文件大小
-          if (this.limitSize) {
-            const fileSize = file.size / 1024 / 1024;
-            if (fileSize > this.limitSize) {
-              setTimeout(() => {
-                this.$message.error('上传单个文件不支持超过' + this.limitSize + 'M');
-              });
-              passed = false;
-            }
+        beforeUpload(file) {
+          // 本组件的 accept 约定为逗号分隔的文件后缀，如 ".xls,.xlsx"。
+          const suffixes = this.accept.toLowerCase().split(',').map(s => s.trim()).filter(Boolean)
+          if (suffixes.length && !suffixes.some(suffix => file.name.toLowerCase().endsWith(suffix))) {
+            this.$message.error('请选择支持的文件后缀：' + this.accept)
+            return false
           }
-
-          !passed &&
-            this.$nextTick(() => {  // 因为若停止上传，则不会再触发这个文件的其他钩子；需要等该文件状态变化之后再调用，否则loading状态无法保证
-              this.handleFileList();
-            });
-
-          return passed;
+          if (this.limitSize && file.size > this.limitSize * 1024 * 1024) {
+            this.$message.error('单个文件不能超过 ' + this.limitSize + ' MiB')
+            return false
+          }
+          return true
         },
 
         onError(err, file, fileList) {  // 文件上传网络错误 钩子（不需要在这个事件中修改文件列表）
@@ -6175,8 +5631,8 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           this.handleFileList(fileList)
         },
         handleFileList(fileList) {
-          if (fileList) { this.fileList = fileList; }
-          this.loading = !this.fileList.every((file) => file.status === 'success');
+          this.fileList = fileList
+          this.loading = fileList.some(file => file.status === 'ready' || file.status === 'uploading')
         }
       }
     };
@@ -6189,28 +5645,15 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
 
     <summary>解决连续调用Message或Notification导致样式重叠</summary>
 
-    1. 避免样式问题，让所有信息都排列展示
+    1. 只有两条时，在第一条的 `onClose` 中安排下一条。这里等组件先从消息列表移除上一条，关闭动画可能还在进行。
 
         ```js
-        // ✅同时多次调用 this.ok() 不会出问题
-        ok() {
-          setTimeout(()=>{
-            this.$message('1') // 或 this.$notify
-          })
-        }
-
-
-        // ❌同时多次调用 this.notOk() 会出现重叠问题
-        notOk() {
-          this.$message('1')
-        }
-        notOk() {
-          this.$nextTick(()=>{
-            this.$message('1')
-          })
-        }
+        this.$message({
+          message: '已保存',
+          onClose: () => this.$nextTick(() => this.$message('已完成同步')),
+        })
         ```
-    2. 加上防抖、节流，间隔展示、会丢弃一些间隔期间的信息
+    2. 短时间内的重复提示可用节流合并。以下写法每秒只显示第一条，其余丢弃。
 
         ```js
         import { Message } from 'element-ui';
@@ -6221,13 +5664,34 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           { trailing: false }
         );
 
-
-        // 同时多次调用 this.ok() 不会出问题
-        ok() {
-          sendMessage1('1')
-        })
+        sendMessage1('请求失败')
         ```
-    3. 间隔时间消费堆积的信息（略）？
+    3. 消息条数不固定，又要逐条展示，可用队列。后来的消息先排队，轮到它时再取出。
+
+        ```js
+        import { Message } from 'element-ui'
+
+        const pending = []
+        let showing = false
+        function enqueue(message) {
+          pending.push(message)
+          showNext()
+        }
+        function showNext() {
+          if (showing || !pending.length) return
+          showing = true
+          Message({
+            message: pending.shift(),
+            onClose() {
+              // 给上一条留出退出动画的时间，间隔按项目样式调整
+              setTimeout(() => {
+                showing = false
+                showNext()
+              }, 300)
+            }
+          })
+        }
+        ```
     </details>
 4. <details>
 
@@ -6251,7 +5715,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     export default {
       props: {
         num: {
-          type: [Number, String, null],
+          type: [Number, String],
           default: "",
         },
         placement: {
@@ -6261,17 +5725,20 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
       },
       methods: {
         showToDecimalPlaces4(number) {
-          if (!number) {
-            return "";
-          }
           try {
-            return Decimal(number).toDecimalPlaces(4).toString();
+            return Decimal(number).toFixed(4);
           } catch {
             return String(number);
           }
         },
         showTooltip(number) {
-          return number && this.showToDecimalPlaces4(number) !== String(number);
+          // "1.2300" 原样显示，"1.23001" 才需要提示完整值
+          if (!number) return false;
+          try {
+            return Decimal(number).dp() > 4 || /\.\d{5,}$/.test(String(number));
+          } catch {
+            return false;
+          }
         },
       },
     };
@@ -6280,118 +5747,119 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
     </details>
 5. <details>
 
-    <summary>点击输入框，不进行输入而是打开弹窗逻辑，输入框支持清空</summary>
+    <summary>点击输入框打开弹窗，确定后回填，也可单独清空</summary>
+
+    >Element UI 的 `readonly` 会隐藏内置的清空按钮。这里用后缀插槽放清空按钮，阻止点击冒泡，避免清空时又弹出输入框。
 
     ```vue
-    <el-input
-      ref="inputRef"
-      v-model="text"
-      placeholder="请选择"
-      suffix-icon="el-icon-search"
-      @click.native.prevent="handlerClick($event)"
-      clearable
-      @clear="text = ''"
-      @focus="$refs.inputRef?.blur()"
-      @keyup.enter.native="$message('搜索:' + text)"
-    />
+    <template>
+      <el-input
+        :value="text"
+        readonly
+        placeholder="请选择"
+        @click.native="openPrompt"
+      >
+        <template #suffix>
+          <el-button v-if="text" type="text" @click.stop="text = ''">清空</el-button>
+          <el-button type="text" icon="el-icon-search" @click.stop="openPrompt">选择</el-button>
+        </template>
+      </el-input>
+    </template>
 
-    data() {
-      return {
-        text: '展示的文案',
+    <script>
+    export default {
+      data() {
+        return { text: '展示的文案' }
+      },
+      methods: {
+        async openPrompt() {
+          try {
+            const { value } = await this.$prompt('请输入', '选择内容', {
+              inputValue: this.text,
+            })
+            this.text = (value || '').trim()
+          } catch (action) {
+            if (action !== 'cancel' && action !== 'close') throw action
+          }
+        }
       }
     }
-
-    handlerClick(event) {
-      // 点击到clear按钮
-      if (event.target.nodeName === 'I' && event.target.classList.contains('el-icon-circle-close')) {
-        return;
-      }
-      // 点击到search按钮 或 没有文本时点击任意地方
-      else if (!this.text || (event.target.nodeName === 'I' && event.target.classList.contains('el-icon-search'))) {
-        this.$prompt('请输入', '模拟某个弹窗，用于确定后传递值', {
-          inputValue: this.text,
-        }).then(({ value }) => {
-          this.text = value.trim()
-        })
-        this.$refs.inputRef?.blur()
-      }
-      // 其他情况就是：text有值 && 未点击到search按钮
-      else {
-
-      }
-    }
+    </script>
     ```
     </details>
 
     >[CodePen demo](https://codepen.io/realgeoffrey/pen/xbwjamm)
 6. <details>
 
-    <summary>日期选择器，限制选择日期长度</summary>
+    <summary>日期选择器，限制选择范围（含首尾，最多 15 个自然日）</summary>
+
+    >如选 1 号，最晚可选 15 号。跨夏令时，一天未必正好 24 小时，这里用本地年月日计算相差的天数。若业务要求限制实际经过的时长，才直接比较时间戳。
 
     ```vue
-    <el-date-picker
-      type="datetimerange"
-      v-model="dateValue"
-      :picker-options="timePickerOptions"
-      @blur="handleBlurAndChange"
-      @change="handleBlurAndChange"
-    />
+    <template>
+      <el-date-picker
+        type="datetimerange"
+        v-model="dateValue"
+        :picker-options="timePickerOptions"
+        @blur="firstDay = null"
+        @change="firstDay = null"
+      />
+    </template>
 
-    data() {
-      return {
-        dateValue: "",
+    <script>
+    // 取本地日历上的年月日，统一按 UTC 零点计算天数
+    function dayIndex(date) {
+      return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
+    }
 
-        // 允许选择的时间范围
-        curSelectDate: {
-          minDate: null,
-          maxDate: null,
-        },
-        timePickerOptions: {
-          // 点击日期面板后触发
-          onPick: ({ maxDate, minDate }) => {
-            // 目的：实现「允许选择的时间范围」限制
-            this.curSelectDate.minDate = minDate?.valueOf()??minDate;
-            this.curSelectDate.maxDate = maxDate?.valueOf()??maxDate;
+    export default {
+      data() {
+        return {
+          dateValue: null,
+          firstDay: null,
+          timePickerOptions: {
+            onPick: ({ minDate, maxDate }) => {
+              // 只选了一端时才限制另一端。选完或放弃后，下次可重新选起点
+              this.firstDay = minDate && !maxDate ? dayIndex(minDate) : null
+            },
+            disabledDate: (time) => {
+              return this.firstDay !== null && Math.abs(dayIndex(time) - this.firstDay) > 14
+            },
           },
-          disabledDate: (time) => {
-            const maxTime = 15 * 24 * 60 * 60 * 1000 - 1000; // 假设半个月
-
-            if (this.curSelectDate.minDate && Math.abs(this.curSelectDate.minDate - time) > maxTime) return true;
-            if (this.curSelectDate.maxDate && Math.abs(this.curSelectDate.maxDate - time) > maxTime) return true;
-            return false;
-          },
-        },
-      };
-    },
-    methods: {
-      // 取消或修改时重置回组件值（解决：选择开始时间后放弃选择结束时间的交互问题）
-      handleBlurAndChange() {
-        this.curSelectDate.minDate = this.dateValue ? this.dateValue[0] : null;
-        this.curSelectDate.maxDate = this.dateValue ? this.dateValue[1] : null;
+        }
       },
-    },
+    }
+    </script>
     ```
+
+    >这里限制的是面板点选。提交前还要检查手动输入或程序回填的值。拿到两个有效的 `Date` 后，确认 `start <= end` 且 `dayIndex(end) - dayIndex(start) <= 14`。
     </details>
 
     >[CodePen demo](https://codepen.io/realgeoffrey/pen/NWQdavo)
 7. <details>
 
-    <summary><code>el-form</code>或<code>el-form-item</code>的<code>rules</code>属性，对应的是<code>el-form-item</code>的<code>prop</code>属性，对应表单校验方法指向的prop（validate、validateField、resetFields、clearValidate）</summary>
+    <summary>表单校验按 <code>el-form-item</code> 的 <code>prop</code> 对上 <code>el-form</code> 或 <code>el-form-item</code> 的 <code>rules</code>。validate、validateField、resetFields、clearValidate 都看这个字段。</summary>
 
-    >`<el-form>`的`rules`仅对存在对应`prop`的`<el-form-item>`的字段生效（rules可以设置很多，但是只有存在对应prop的规则起作用）。
+    >`<el-form>` 只校验已挂载且指定 `prop` 的 `<el-form-item>`。`v-show` 隐藏的字段仍会校验，`v-if` 使字段销毁后就不再校验。动态增删字段后，要等 `this.$nextTick()` 完成再校验。
+    >
+    >`clearValidate()` 只清除校验状态，`resetFields()` 还会把已注册字段恢复到各自挂载时记录的初值。若表单先挂载再异步回填，重置后得到的可能是回填前的值。
 
     ```vue
     <!-- rules在form -->
-    <el-form :model="formData" :rules="{ value1: [{具体规则}], 属性2: [{具体规则}] }">
+    <el-form :model="formData" :rules="{ value1: [{ required: true, message: '请输入内容' }] }">
       <el-form-item prop="value1">
         <el-input v-model="formData.value1"/>
+      </el-form-item>
+    </el-form>
     ```
 
     ```vue
     <!-- rules在form-item -->
     <el-form :model="formData">
-      <el-form-item prop="value1" :rules="[{具体规则}]">
+      <el-form-item prop="value1" :rules="[{ required: true, message: '请输入内容' }]">
         <el-input v-model="formData.value1"/>
+      </el-form-item>
+    </el-form>
     ```
 
     ```vue
@@ -6401,25 +5869,34 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         v-for="(item, index) in formData.arr"
         :key="item.key"
         :prop="'arr.' + index + '.value1'"
-        :rules="{具体规则}"
+        :rules="{ required: true, message: '请输入内容' }"
       >
         <el-input v-model="item.value1"/>
+      </el-form-item>
+    </el-form>
     ```
 
     ```vue
-    <!-- 在table内动态匹配prop -->
+    <!-- 表格排序后 $index 是显示位置。这里用原数组中的同一个 row 找到字段路径 -->
     <el-form :model="formData">
-      <el-table :data="formData.tableData">
+      <el-table :data="formData.tableData" row-key="id">
         <el-table-column>
-          <template #default="{ $index }">
-            <el-form-item :prop="'tableData.' + $index + '.value1'" :rules="[{具体规则}]">
-              <el-input v-model="formData.tableData[$index].value1"/>
+          <template #default="{ row }">
+            <el-form-item :prop="'tableData.' + formData.tableData.indexOf(row) + '.value1'" :rules="[{ required: true, message: '请输入内容' }]">
+              <el-input v-model="row.value1"/>
+            </el-form-item>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-form>
     ```
-    </details>
-8. 表单校验`rules: []`是数组，按顺序校验，可以用自定义`validator`方法，属性可以参考[async-validator](https://github.com/yiminghe/async-validator)
 
-    1. 若`rules`中传递了`message`，则命中校验失败只会展示`message`；若`rules`中未传递`message`，则展示`validator`中的`callback(new Error(错误信息))`
-    2. 可动态插入或删除`rules`项（单独触发一个字段校验：`validateField`；触发整个表单所有字段校验：`validate`）
+    >例中每行有唯一的 `id`，表格与表单共用行对象。若表格展示的是副本，按 `id` 找到原记录再绑定。分页时，未挂载的页不会随当前表单一起校验。
+    </details>
+8. 每个字段的规则可以是单个对象，也可以是数组。Element UI 按顺序校验该字段，遇到第一条失败的规则就停止该字段的校验，其他字段仍会校验。自定义 `validator` 可用的属性见 [async-validator](https://github.com/yiminghe/async-validator)。
+
+    1. 规则指定了 `message` 时优先展示它，否则可在自定义 `validator` 中用 `callback(new Error('错误信息'))` 指定原因。采用回调写法时，每条执行路径都要调用一次 `callback`，通过时调用 `callback()`。
+    2. 可动态增删规则。`validateField` 可指定一个或多个字段，回调按字段执行，`validate` 汇总整个表单的结果。
 
         <details>
 
@@ -6430,7 +5907,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         type ValidateError = Record<string, { message: string; field: string }[]>;
         // 传入 validate 的回调函数类型
         interface ValidateCallback {
-          (isValid: boolean, invalidFields: ValidateError): void;
+          (isValid: boolean, invalidFields?: ValidateError): void; // 没有已注册字段时可能只回调 true
         }
         // $refs.formRef.validate 方法本身的类型形状 (使用函数重载)
         export interface ElFormValidateMethod {
@@ -6451,7 +5928,9 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
         ```ts
         // e.g.
         // 成功时逻辑类似于：
-        const validate1: ElFormValidateMethod = (callback?: ValidateCallback) => {
+        function validate1(callback: ValidateCallback): void;
+        function validate1(): Promise<boolean>;
+        function validate1(callback?: ValidateCallback): void | Promise<boolean> {
           const isValid = true;
           const invalidFields: ValidateError = {};
 
@@ -6461,10 +5940,12 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           }
 
           return Promise.resolve(true);
-        };
+        }
 
         // 失败时逻辑类似于：
-        const validate2: ElFormValidateMethod = (callback?: ValidateCallback) => {
+        function validate2(callback: ValidateCallback): void;
+        function validate2(): Promise<boolean>;
+        function validate2(callback?: ValidateCallback): void | Promise<boolean> {
           const isValid = false;
           const invalidFields: ValidateError = {
             name: [{ message: 'name is required', field: 'name' }],
@@ -6476,40 +5957,46 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           }
 
           return Promise.reject(invalidFields);
-        };
+        }
+
+        const validate: ElFormValidateMethod = validate1;
+        validate(ok => console.log(ok));
+        validate().then(console.log);
         ```
         </details>
     3. <details>
 
         <summary>实现：仅提示校验问题，但不阻塞提交</summary>
 
-        1. `<el-input>`触发`@change/input`后去修改`<col-form-item>`的`error`属性，可以做到既展示校验错误信息又提交时不校验
+        1. `<el-input>` 的 `input` 或 `change` 事件触发后，可给 `<el-form-item>` 的 `error` 传入提示文案。
 
-            >修改`<col-form-item>`的`error`属性仅展示/隐藏校验失败信息、不影响校验逻辑，校验逻辑完全遵照rules。
+            >`error` 控制错误提示，提交时是否通过仍由 `rules` 决定。下一次校验可能覆盖手动设置的提示。
         2. `validator`函数内，用其他方式提示错误、总是通过校验
 
-            e.g. `{ validator(rule, value, callback) { $message('输入的有点问题，但不影响提交'); callback() }, trigger: [ 'blur' ] }`
-        3. `validate`忽略某些未通过校验的字段
+            e.g. 在组件的 `data()` 中定义规则，用箭头函数保留组件实例：`{ validator: (rule, value, done) => { if (value > 100) this.$message.warning('超过建议值'); done() }, trigger: 'blur' }`。提交时调用 `validate()` 也会执行这条规则。
+        3. 若只想在输入时提醒一次，可在 `blur` 事件里做提示，提交时只校验真正影响提交的字段。
 
         >[CodePen demo](https://codepen.io/realgeoffrey/pen/xbGaBVY)
         </details>
 9. `<el-tree>`已提供方法：①`仅选中的叶子` `getCheckedNodes(true)`、②`选中的叶子+全选的非叶子节点` `getCheckedNodes(false)`、③`选中的叶子+全选的非叶子节点+半选的非叶子节点` `getCheckedNodes(false,true)`、④`仅半选的非叶子节点` `getHalfCheckedNodes()`
 
-    >若`:check-strictly="true"`，则没有~~半选的非叶子节点~~，只有`全选的非叶子节点`。
+    >若 `:check-strictly="true"`，父子节点的勾选互不影响。选中父节点并不表示子节点已全部选中，也不会因为只选中部分子节点就自动半选父节点。
 
-    1. 可以实现`仅全选的非叶子节点`（没有业务意义）：②-①
-    2. 可以实现`没有 [上级全选节点] 的 [叶子+全选的非叶子节点]`：②去除 在其他项children中的项
+    1. 只取选中的非叶子节点：从②中排除①。
+    2. 只取没有已选祖先的选中节点：从②中排除已有祖先被选中的节点。多层树要逐级向上查找。
 
     >[CodePen demo](https://codepen.io/realgeoffrey/pen/PwPojyr)
-10. `MessageBox`可以用`Vue实例.$msgbox.close()`关闭所有MessageBox（不会触发任何配置的事件处理函数，如：~~callback~~、~~Promise结果~~）
+10. `this.$msgbox.close()` 可关闭当前 `MessageBox` 并清空等待队列。它不会替用户执行确定或取消操作，相关 Promise 可能一直处于 pending 状态，不能依赖其回调做清理。
 
     >源码：<https://github.com/ElemeFE/element/blob/master/src/index.js#L200>、<https://github.com/ElemeFE/element/blob/master/packages/message-box/src/main.js#L208-L213>
 11. <details>
 
-    <summary>表单数据的一部分放到子组件，保证相对解耦，在子组件进行展示、校验、业务逻辑，在父级保持表单数据与子组件同步，提交由父级统一进行。额外要求：原表单数据可能不全，由子组件按业务逻辑补全数据</summary>
+    <summary>子组件按固定顺序展示表单的一部分，补全缺项并校验，父组件统一提交</summary>
+
+    >此例约定父子组件共用同一个可修改的数组，每项的 `key` 唯一。子组件补项或改值会直接影响父组件。若弹窗取消时需要放弃修改，先复制列表和每个待编辑的对象，确定后再交给父组件。
 
     ```vue
-    // 父级
+    <!-- 父级 -->
     <template>
       <div>
         <p>数组顺序不固定，子组件按固定顺序展示：{{ form }}</p>
@@ -6525,7 +6012,8 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
       data() {
         return {
           form: {
-            list: [{key:'a',value:1},{key:'b',value:''},{key:'c'},{key:'e',value:1}]
+            // 子组件只编辑 a～d，提交时 e 仍是“保留”
+            list: [{key:'a',value:1},{key:'b',value:''},{key:'c'},{key:'e',value:'保留'}]
           },
         }
       },
@@ -6540,9 +6028,10 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
       },
     }
     </script>
+    ```
 
-
-    // 子级
+    ```vue
+    <!-- 子级 list.vue -->
     <template>
       <!-- fieldModel 与 list 同步，供 el-form 按 prop（即 key）校验 -->
       <el-form ref="formRef" :model="fieldModel" :rules="rules" label-width="80px">
@@ -6552,7 +6041,8 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
           :label="item.key"
           :prop="item.key"
         >
-          <el-input-number v-model="item.value" :step="0.5" :precision="1" :min="0" @blur="$nextTick(() => normalizeItemValue(item))"/>
+          <!-- 保留原输入，让校验器能看到负数、多位小数等非法值 -->
+          <el-input v-model.trim="item.value" @blur="normalizeItemValue(item)" />
         </el-form-item>
       </el-form>
     </template>
@@ -6584,7 +6074,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
               acc[item.key] = item
             }
             return acc
-          }, {})
+          }, Object.create(null))
         },
         /** 页面展示顺序固定为 FIXED_KEYS，从 props.list 中按 key 查找（缺项已由 ensureFixedKeys 补全） */
         orderedList() {
@@ -6604,7 +6094,7 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
       },
       watch: {
         /**
-         * list 引用变化或初次挂载时补全 a～d；与父组件共用同一数组引用，push 即写回父级 form.list。
+         * 初次执行、list 引用变化或 push、splice 等数组变更时补全 a～d。
          */
         list: {
           immediate: true,
@@ -6625,143 +6115,134 @@ Vue.use(MyPlugin, { /* 向MyPlugin传入的参数 */ })
             }
           })
         },
-        /** 空 -> 0；非法或非有限、负数 -> 0 */
+        // 只补空值。输入框返回字符串，合法数字转回来，非法输入留给 myValidator
         normalizeItemValue(item) {
-          if (!item) return
           const v = item.value
-          if (v === null || v === undefined || v === '') {
-            this.$set(item, 'value', 0)
-            return
-          }
-          const n = Number(v)
-          if (!Number.isFinite(n) || n < 0) {
-            this.$set(item, 'value', 0)
-          }
+          if (v == null || v === '') this.$set(item, 'value', 0)
+          else if (typeof v === 'string' && !dayError(v)) item.value = Number(v)
         },
-        /** 批量规整 list，保证进入校验前数据可控 */
         normalizeListValues(list) {
           if (!Array.isArray(list)) return
-          list.forEach((item) => {
-            if (item && item.key) this.normalizeItemValue(item)
+          list.forEach(item => {
+            if (item && FIXED_KEYS.includes(item.key)) this.normalizeItemValue(item)
           })
         },
         /** 暴露给父组件调用，由父组件决定提交后的行为 */
-        validate(callback) {
+        async validate(callback) {
           this.normalizeListValues(this.list)
-          this.$nextTick(() => this.$refs.formRef.validate(callback)) // 注意，这里是异步。按需删除 this.$nextTick
+          await this.$nextTick() // 等 el-form 收到更新后的 fieldModel
+          return this.$refs.formRef.validate(callback)
         },
       },
     }
-    // 某些业务逻辑校验：不允许负数；最多一位小数、最小单位 0.5 天。空值由 normalize 写入 0，此处若仍为空则直接通过（提交前会整体 normalize）。
-    function myValidator(rule, value, callback) {
-      if (value === null || value === undefined || value === '') {
-        callback()
-        return
-      }
-      const n = Number(value)
-      if (!Number.isFinite(n)) {
-        callback(new Error('须为有效数字'))
-        return
-      }
-      if (n < 0) {
-        callback(new Error('不能为负数'))
-        return
-      }
-      if (Math.abs(n * 10 - Math.round(n * 10)) > 1e-9) {
-        callback(new Error('最多保留一位小数'))
-        return
-      }
-      if (Math.abs(n * 2 - Math.round(n * 2)) > 1e-9) {
-        callback(new Error('最小单位为 0.5 天'))
-        return
-      }
-      callback()
+    // 先看填的是什么。若一上来就转Number，'0x10'变成了16天，'0.50'也看不出填了2位小数
+    function dayError(value) {
+      if (value == null || value === '') return // 空值提交前补0
+      const text = String(value)
+      if (!/^-?(?:\d+|\d*\.\d+)$/.test(text)) return '须为十进制数字'
+      if (text.startsWith('-')) return '不能为负数'
+      if (/\.\d{2,}$/.test(text)) return '最多保留一位小数'
+      if (text.includes('.') && !/\.[05]$/.test(text)) return '最小单位为 0.5 天'
+      if (!Number.isSafeInteger(Number(text) * 2)) return '天数超出可精确表示的范围'
     }
+    function myValidator(rule, value, callback) {
+      const message = dayError(value)
+      callback(message ? new Error(message) : undefined)
+    }
+    console.assert(!dayError('1.5') && dayError('0x10') && dayError('0.50') && dayError('0.4'))
     </script>
     ```
     </details>
 
 - 避免问题
 
-    1. `<el-option>`能够匹配 空字符串、`undefined`、`null`，并且多个相同的value值匹配后展示最后一个项的label值，注意传参为空时出现的问题。匹配是`===`，e.g. `<el-select>`的`v-model`值`6`不会匹配`<el-option>`的`value`值`'6'`。赋值`NaN`会导致JS死循环。
+    1. 标量选项应使用唯一、类型一致的值。例如，数字 `6` 与字符串 `'6'` 匹配不到同一项。绑定对象时，给 `value-key` 指定能唯一识别记录的字段。
 
         >[CodePen demo](https://codepen.io/realgeoffrey/pen/MWMpxNW)
 
-        >element-plus与element-ui区别之一：element-plus的`<el-select>`会把空值（空字符串、`undefined`、`null`）认为是空，不会匹配值等于这些空值的选项，而是展示placeholder。赋值`NaN`不会导致JS死循环。
+        >Element Plus 2.7.0 起，`<el-select>` 可配置空值语义。例如 `:empty-values="[null, undefined]"` 允许空字符串作为有效选项，`:value-on-clear="null"` 让清空操作写入 `null`。[Element Plus 空值配置](https://element-plus.org/zh-CN/component/select#空值配置-2-7-0)
 
         - 跨类型匹配（`number` / `string`，如 `1` 与 `'1'`、`0` 与 `'0'`）
 
-            **问题**：`<el-select>` / `<el-option>` 用 `===` 匹配。后端回显与选项 `value` 类型不一致时选不中——输入框只显示裸值、下拉无选中态。官方与社区共识：类型一致应由业务保证，组件不做兜底。
+            标量选项按 `===` 匹配。回显值和选项 `value` 类型不同，输入框可能只显示原始值，下拉列表里也选不中。
 
-            **推荐做法（优先从上到下）**：
+            **按这个顺序处理**
 
-            1. 源头统一：选项用 `:value="1"`（number）或 `value="1"`（string），与接口约定对齐。
-            2. 数据层 normalize（仍是前端，但改的是表单数据，不是 Select 组件）：接口回填进 `form`、以及提交前，各把值转成与枚举相同的类型。
-            3. 仅当两端都改不了时，再用下面的 UI 层兜底（只在 Select 比较时做类型桥接）。
+            1. 先和接口对齐。数字写 `:value="1"`，字符串写 `value="1"`。
+            2. 回填 `form` 和提交前，统一转成枚举的类型。
+            3. 接口返回的类型不一致时，可在回填前用 `String()` 查找对应选项，再把选项原有的 `value` 赋给 `v-model`。
 
-                枚举 `value` 与后端回显都保持原类型；只在交给 `<el-select>` / `<el-option>` 比较时用 `String()`。选中后用该字符串找回选项，把选项原有的 `value` 写回 `v-model` 并提交——提交的是枚举自身类型，不是后台回显类型。单选、多选同理。
+                ```js
+                function matchValue(options, raw) {
+                  if (raw == null || raw === '') return null
+                  const option = options.find(item => String(item.value) === String(raw))
+                  return option ? option.value : null // 不能用 option.value || null，否则会丢失 0
+                }
+                ```
 
-                **约定**：
+                等选项加载完成再匹配。多选时逐个转换，并按业务处理未匹配项。
+
+                **前提**
                 - 同一组选项中，不存在 `String()` 结果相同的两个 value。
                 - `''`、`undefined`、`null` 视为空，不参与匹配。
-    2. `<el-option>`的数组若不包含`<el-select>`的值，可以考虑`push`这个值到数组中（若要回显的不是value而是label）。
+    2. 远程搜索、分页时，若当前选项中没有回显值，可按值补取对应的 `{ value, label }` 再合并到选项中，避免只显示原始值。
 
         >[CodePen demo](https://codepen.io/realgeoffrey/pen/emNJOgp)
     3. 针对非自适应宽度的`<el-table>`，避免所有`<el-table-column>`都设置固定宽度，至少需要一个项不设置宽度或设置`min-width`。
-    4. `<el-table>`设置`row-key`后，需要保证数据项的唯一性，会影响 渲染、`selection`选择、`reserve-selection`更新数据后重新选择
+    4. `<el-table>` 的 `row-key` 要能唯一、稳定地标识一行。选择列开启 `reserve-selection` 后，更新数据时靠它找回已选的行。
     5. `<el-input-number>`设置`max`、`min`、`precision`会直接“纠正”`value/v-model`绑定值，无论是不是`disabled`。
 
         >[CodePen demo](https://codepen.io/realgeoffrey/pen/VYZmYrB)
-    6. `<el-input>`、`<el-button>`等的`disabled`属性，会导致无法触发点击等事件
+    6. 原生 `disabled` 控件通常不会响应用户点击。若要提示禁用原因，可在外层包一层元素来显示提示，避免依赖禁用控件的事件冒泡。
 
         >[CodePen demo](https://codepen.io/realgeoffrey/pen/KwpXvqZ)
     7. [element-ui的日期格式](https://element.eleme.cn/#/zh-CN/component/date-picker#ri-qi-ge-shi)与[moment的格式](https://momentjs.cn/docs/#/displaying/format/)是不同的，要注意
 
-        e.g. element-ui不支持 ~~`YYYY`、`DDDD`、等~~
+        e.g. 同样显示 `2025-03-08`，Element UI 用 `yyyy-MM-dd`，Element Plus 和 Moment 用 `YYYY-MM-DD`。`format` 控制输入框显示，`value-format` 控制绑定值的格式。
 - 注意（feature？）
 
-    1. `<el-input-number>`的`v-model`不支持添加`.trim`（填写了没有效果、不会报错）
-    2. `<el-upload>`的`http-request`默认会去使用`action`等参数，并且`action`是必传参数。因此，若要传递`http-request`重写，也必须传递`action`，建议重写的`http-request`也与源码一样去使用`action`
+    1. `<el-input-number>` 正常输入后返回数值，`.trim` 只处理字符串，不能用来限制小数位数。需要时设置 `precision`。
+    2. `<el-upload>` 的 `action` 必传。重写 `http-request` 也要传，建议和默认实现一样用它作上传地址。
 
         >源码：<https://github.com/ElemeFE/element/blob/master/packages/upload/src/upload.vue#L137-L156>
-    3. `<el-upload>`达到limit限制后，无法再导入文件，因此也无法再触发除了`on-exceed`之外的事件
+    3. `<el-upload>` 若已有文件数加上本次选择的文件数超过 `limit`，会触发 `on-exceed`，本批文件不会进入 `before-upload`。
 
-        若想实现 超过limit后再导入文件替换之前文件，则可以考虑limit设置多一个，导入成功后再事件中手动替换前面的文件。
-    4. `<el-pagination>`需要使用`.sync`才会同步修改传入`page-size`、`current-page`的值（或事件触发后手动修改），并且 **事件`size-change`、`current-change`是组件手动操作后触发相关内部值变化后才会触发**，~~任何方式修改传入值的变化都不会触发`size-change`、`current-change`事件~~
+        要用新文件替换旧文件，可先允许多选一个，上传成功后再从列表中移除旧文件。
+    4. Element UI 用 `:current-page.sync="page"`、`:page-size.sync="size"` 同步页码和每页条数。父组件只在侦听计算属性 `pagination() { return [this.page, this.size] }` 时发请求，避免多个事件重复请求。第 1 页从每页 10 条改成 20 条也会重新取数。
 
         >[CodePen demo](https://codepen.io/realgeoffrey/pen/LEpqNjy)
-    5. `<el-date-picker>`若`type="daterange或datetimerange"`，则上下月份的日期选择没有选中样式
+    5. `<el-date-picker>` 用 `daterange` 或 `datetimerange` 时，面板上属于相邻月份的日期可能没有预期的选中样式。判断是否选中以绑定值为准。
 
 ### [element-plus](https://github.com/element-plus/element-plus)例子
 1. 基本的 Form表单 - Table表格 - Pagination分页 交互
 
     >[CodeSandbox demo](https://codesandbox.io/p/github/realgeoffrey/vue3-element-plus-demo/master?file=/src/components/pagination/index.vue)
 
-    >带有展开行的数据（如`<el-table>`展示的包含children的数据），一般来说数据条数仅统计父节点数量，子节点不计入分页总数。e.g. `<el-pagination>`的`total`仅包含数组第一维数据，不包含子数组数据。
+    >`<el-pagination>` 的 `total` 由业务传入。按父节点分页时传父节点总数，按明细分页时传明细总数。Vue 3 可用 `v-model:current-page` 和 `v-model:page-size` 同步分页状态。[Element Plus 分页](https://element-plus.org/zh-CN/component/pagination)
 
->element-plus与element-ui区别之一：`<el-date-picker>`的`default-time`传参不一样
+>日期范围选择器的 `default-time` 控制起止日期的默认时刻。Element UI 可传字符串数组，如 `['00:00:00', '23:59:59']`；Element Plus 传 `Date` 对象数组，如 `[new Date(2000, 0, 1, 0, 0, 0), new Date(2000, 0, 1, 23, 59, 59)]`。[Element UI DatePicker](https://github.com/ElemeFE/element/blob/dev/examples/docs/en-US/date-picker.md) · [Element Plus DatePicker](https://element-plus.org/en-US/component/date-picker#default-time-for-start-date-and-end-date)
 
 ### jQuery与Vue.js对比
 
 <details>
-<summary></summary>
+<summary>编程模型与适用场景</summary>
 
 1. 做的事情
 
     1. jQuery
 
-        （旧时代到现在）相对于原生JS，更好的API，兼容性极好的DOM、AJAX操作。面向网页元素编程。
+        封装 DOM 查询、事件绑定、AJAX 等操作，通常先找到要修改的元素，再更新内容、属性或样式。
     2. Vue.js
 
-        实现MVVM的vm和view的「双向绑定」（语法糖`v-model`），实现自己的组件系统。面向数据编程。
+        用响应式状态和模板声明视图。状态变化驱动 DOM 更新，`v-model` 把控件或组件的值与更新事件组合起来。
 2. 优劣势对比
 
     1. jQuery
 
-        1. 兼容性好，兼容基本所有当今浏览器；出现早，学习、使用成本低。
-        2. 程序员关注DOM，频繁操作DOM；代码量较多且不好维护、扩展，当页面需求变化之后代码改动难度大。
+        1. 给已有页面局部添加交互时，可直接针对相应元素编写代码。能兼容哪些浏览器取决于 jQuery 版本。
+        2. 同一状态影响多处 DOM 时，要自己同步各处的显示和事件处理，容易漏改。
     2. Vue.js
 
-        1. 程序员关注数据，DOM的操作交给框架；代码清晰、强制规范，利于维护；有自己的组件系统。
-        2. 不兼容旧版本浏览器；需要一些学习成本。
+        1. 通过组件划分界面，在模板中声明状态与视图的关系，状态变化后由框架更新 DOM。
+        2. Vue 2 可运行在支持 ES5 的浏览器中（IE9+，具体依赖另计）。Vue 3 的响应式系统依赖 Proxy，官方不支持 IE。
 </details>

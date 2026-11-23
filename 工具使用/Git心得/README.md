@@ -60,8 +60,8 @@
 2. 撤销未推送内容
 
     ```shell
-    git restore 「文件或.」                   # 丢弃未暂存修改
-    git restore --staged 「文件或.」          # 取消暂存，保留工作区修改
+    git restore -- 「文件或.」                # 从暂存区恢复工作区，丢弃未暂存修改
+    git restore --staged -- 「文件或.」       # 从 HEAD 恢复暂存区，保留工作区修改
 
     git reset --soft HEAD~「数量」            # 撤销提交，修改保留在暂存区
     git reset HEAD~「数量」                   # 撤销提交，修改保留在工作区并取消暂存
@@ -78,7 +78,7 @@
     ```
 3. 修改已推送的提交历史
 
-    >以下操作会改变`commit hash`。公共分支应优先新增提交或使用`git revert`；确需改写历史时，请先备份分支，并使用`--force-with-lease`。
+    >以下操作会改变分支指向或创建新提交。公共分支应优先新增提交或使用`git revert`。确需改写历史时，先按下文「强推前检查差异」核对并记录远端提交，再备份本地分支。
 
     ```shell
     git branch backup/「分支名」
@@ -86,9 +86,9 @@
     git reset --hard 「目标SHA」               # 将分支回退到目标提交
     # 或
     git rebase -i --root                       # 交互式修改全部提交
-
-    git push --force-with-lease origin HEAD
     ```
+
+    推送时指定目标分支和预期提交，见下文的强推前检查。
 
     如需在保留历史的前提下撤销已推送的合并提交，应使用`revert`，而非`reset`：
 
@@ -140,7 +140,7 @@
     git cherry-pick --abort
     ```
 
-    从其他分支或提交中获取文件，但不自动提交：
+    用其他分支或提交的版本替换工作区文件，默认不动暂存区。**来源里没有的已跟踪文件，在匹配范围内会从工作区移除**，指定整个目录尤其要小心。[git restore 手册](https://git-scm.com/docs/git-restore)
 
     ```shell
     git restore --source 「分支或SHA」 -- 「文件或目录」
@@ -203,7 +203,7 @@
     git stash list
     git stash show -p stash@{「数字」}
     git stash apply stash@{「数字」}                    # 应用但保留储藏；省略名称则使用最新项
-    git stash pop stash@{「数字」}                      # 应用并删除储藏；省略名称则使用最新项
+    git stash pop stash@{「数字」}                      # 成功应用后删除储藏，发生冲突时保留；省略名称则使用最新项
     git stash drop stash@{「数字」}
     git stash clear                                    # 清空所有储藏
     ```
@@ -235,26 +235,38 @@
         ```
     4. 删除子模块
 
+        先到子模块里看下，哪些文件、提交还只在自己电脑上？
+
         ```shell
-        git submodule deinit -f 「子模块目录」
-        git rm -f 「子模块目录」
-        rm -rf .git/modules/「子模块目录」
-        git commit
+        git status --ignored   # 别漏掉 .env 等被忽略的文件
+        git log --oneline HEAD --branches --not --remotes   # 哪些提交还不在远程跟踪分支里？
         ```
+
+        备份要保留的本地文件和未推送的提交。若 HEAD 还没分支指向它，先在子模块里用 `git branch 「备份分支名」 HEAD` 保住这次提交。
+
+        回到主仓库根目录，先用 `git status` 确认暂存区没有其他改动。若子模块工作区已干净，只是 HEAD 跟主仓库记录的版本不同，可以先用 `git submodule update --checkout -- "「子模块目录」"` 切回记录的版本。
+
+        ```shell
+        git rm -- "「子模块目录」" && git diff --staged
+        ```
+
+        移除成功，核对暂存区只有预期的 `.gitmodules` 和子模块路径的变更，再执行 `git commit`。
+
+        >`deinit -f` 会丢掉子模块的本地修改。保留 `.git/modules/` 下的仓库，以后切回旧提交还可能用到它。
 13. 清空一个分支中的所有commit记录
 
     ```shell
-    git switch --orphan 「新分支名」
-
-    git add -A                       # 将所有文件变更加入暂存区
-
-    git commit -m "「commit内容」"    # 提交
-
-    git branch -D 「原本分支名」       # 删除原分支
-
-    git branch -m 「原本分支名」       # 将当前新分支重命名为原分支名
-
-    git push --force-with-lease origin 「原本分支名」
+    # 在原分支的仓库根目录执行，先确认工作区干净；新分支名和备份分支名须未被占用
+    original_tree=$(git rev-parse '「原本分支名」^{tree}') &&
+    git switch --orphan 「新分支名」 &&
+    git restore --source=「原本分支名」 --staged --worktree -- . &&
+    git commit -m "「commit内容」" &&
+    # 新提交的文件树一致后，才保留旧分支为备份，并将原名交给新分支
+    test "$(git rev-parse 'HEAD^{tree}')" = "$original_tree" &&
+    git branch -m 「原本分支名」 「备份分支名」 &&
+    git branch -m 「原本分支名」 &&
+    # 仅当远程分支仍指向备份的旧提交时才推送
+    git push -u --force-with-lease=refs/heads/「原本分支名」:「备份分支名」 origin 「原本分支名」
     ```
 14. 使用[git-lfs](https://github.com/git-lfs/git-lfs)管理大文件。
 15. 遇到`unable to update local ref`
@@ -267,15 +279,17 @@
         ```shell
         git diff                              # 工作区相对暂存区
         git diff --staged                     # 暂存区相对 HEAD（`--cached` 同义）
-        git diff HEAD                         # 工作区+暂存区相对 HEAD
+        git diff HEAD                         # 工作区最终内容相对 HEAD（不包含未跟踪文件）
         git diff 「commit」 -- 「路径」         # 某次提交 vs 工作区（可限路径）
         git show 「commit」                   # 这次提交自己引入的改动
         ```
 
+        e.g. 把 1 改成 2，暂存后又在工作区改回 1。`git diff HEAD` 可能为空，提交的仍是 2。提交前看 `git diff --staged`。[git diff 手册](https://git-scm.com/docs/git-diff)
+
     2. 两点 vs 三点（分支 / tag / commit）
 
         >- **tip**：分支/tag **现在指向**的那次提交（`main` 的 tip = `main` 当前那个 commit）
-        >- **merge-base**：两边历史往回走，最先碰到的共同祖先（`git merge-base A B`）
+        >- **merge-base**：两边的最佳共同祖先。用 `git merge-base A B` 查看一个，用 `git merge-base --all A B` 列出所有结果。[git merge-base 手册](https://git-scm.com/docs/git-merge-base)
 
         `git diff` 永远是「左树 vs 右树」。`.` 的个数只改**左边用谁**：
 
@@ -290,9 +304,9 @@
         # 后面都可加 -- 「路径」
         ```
 
-        审这条 MR 用**三点**。看「现在合进去，两边 tip 还差什么」用**两点**：目标分叉后自己前进的改动会出现在两点里（看起来像源「缺」这些）。源已经把目标合进来之后，两点和三点通常一样。
+        审 MR 看**三点**，比现在的两个分支看**两点**。目标分支自己往前走的改动也会出现在两点里，看着像源分支「缺」了这些。源分支合过最新目标后，两种通常一样。
 
-        `git log` 的 `..` / `...` **不是同一套语义**：`log A..B` = B 有而 A 没有的**提交**；`log A...B` = 两边各自独有（对称差）。三点 **diff** 只看共同祖先 → 右侧，不是对称差。
+        `git log` 数的是**提交**。`A..B` 只看 B 有而 A 没有的，`A...B` 看双方各自独有的（对称差）。`git diff A...B` 只比共同祖先和 B。
 
     3. GitLab / GitHub
 
@@ -520,26 +534,28 @@ feat(details): 添加分享功能
 
 0. 查看已配置的远程仓库
 
-    使用`git remote -v`或`git remote --verbose`查看远程仓库。其中，`fetch`表示拉取所用的 Git 远程仓库，以配置中的第一个 URL 为拉取地址；`push`/`url`表示推送目标，一次操作会推送到所有 URL。
+    `git remote -v` 或 `git remote --verbose` 看地址。`fetch` 从第一个 URL 拉取，`push` 推到所有推送目标。
 1. 新增一个远程仓库别名
 
     `git remote add 「别名」 「git远程仓库」`
 
-    - 推送时指定远程仓库别名：`git push 「别名」 「任意本地分支名，默认：当前本地分支名」:「任意远程分支名，默认：与前者同名」`
+    - 推送到指定分支：`git push 「别名」 「本地分支名」:「远程分支名」`
+
+        >e.g. `git push origin HEAD:refs/heads/feature` 把当前提交推到远端 feature。**左边留空，写成 `:feature` 就是删远端分支。** 多地址时先用 `git remote get-url --push --all origin` 核对。
 2. 在已有别名下新增一个推送目标（`push`/`url`）
 
     `git remote set-url --add 「别名」 「git远程仓库」`
 
-    - 单次推送会推送到该别名下所有由`push`/`url`配置的远程仓库。
+    - 若设置了`pushurl`，只推送到所有`pushurl`；否则推送到所有`url`。
 
->如需保持多个仓库同步，建议`在每个仓库中配置向全部远程 URL push，并将 pull 地址设为仓库自身`。任一仓库产生新 commit 后，直接 push 即可将变更同步到所有已配置的远程仓库，从而保持内容一致。
+>多仓库同步，可让每个仓库从自己拉取、向全部目标推送。一次 push 可能只成功一部分，先逐个核对状态再重试。
 
 ### 设置gitconfig
->使用`git config --global/local/system/worktree/file 「参数」`时，`--global`等作用域选项应放在第三个参数位置，否则无效。写入配置时默认使用`--local`；读取配置时没有默认作用域，必须显式指定。
+>在仓库内，`git config`默认写入本地配置，读取时会合并各作用域的配置。用`--local`、`--global`等可限定作用域。
 
 >以下是较为精简的 Git 配置实践：
 
-1. 用户名和邮箱（用于判断推送者的账号信息）
+1. 用户名和邮箱（记录提交的作者和提交者信息，推送身份由远程认证决定）
 
     >GitHub 不会校验提交中的用户名和邮箱是否与 Git 服务器账户一致，因此理论上可以将任意账户设置为提交者（即伪装成其他用户）。不过，可在账户设置中开启[警戒模式](https://docs.github.com/zh/authentication/managing-commit-signature-verification/displaying-verification-statuses-for-all-of-your-commits)，用于标识该账户的 commit 是`Verified`、`Unverified`还是`Partially verified`。
 
@@ -575,16 +591,16 @@ feat(details): 添加分享功能
         ></details>
 3. HTTP代理、HTTPS代理
 
-    >`http.proxy`和`https.proxy`仅作用于 HTTP/HTTPS 协议，SSH 连接不使用 HTTP/HTTPS 代理。
+    >Git 的`http.proxy`同时作用于 HTTP 和 HTTPS；可用`http.<url>.proxy`为特定站点设置代理。SSH 连接单独配置。
 
     ```text
-    git config --global http.proxy 'http://127.0.0.1:7890'  # 或 'socks5://127.0.0.1:7891' # 作用于 HTTP 和 HTTPS 请求（优先级低于 https.proxy）
+    git config --global http.proxy 'http://127.0.0.1:7890'  # 或 'socks5://127.0.0.1:7891'
 
-    git config --global https.proxy 'http://127.0.0.1:7890' # 或 'socks5://127.0.0.1:7891' # 作用于 HTTPS 请求（优先级高于 http.proxy）
+    git config --global http.https://github.com.proxy 'http://127.0.0.1:7890' # 仅为该 HTTPS 站点设置
 
     # 去除设置：
     # git config --global --unset http.proxy
-    # git config --global --unset https.proxy
+    # git config --global --unset http.https://github.com.proxy
     ```
 4. http/https请求的凭据（密码）
 
@@ -592,21 +608,23 @@ feat(details): 添加分享功能
 
     | 选项名称 | 存储方式 | 存储时长 | 适用场景与特点 |
     |---|---|---|---|
-    | 默认 | 不储存 | - | 每次执行`git pull`或`git push`时，终端都会提示手动输入用户名和密码 |
+    | 未配置助手 | Git 不缓存 | — | 私有仓库需要认证时，Git 向用户获取凭据；安装程序可能已配置助手 |
     | cache | 内存 | 默认 15 分钟 | 临时使用。凭据不落盘，适合公用电脑或 VPS。可通过`--timeout`修改时长 |
     | store | 磁盘明文文件 | 永久 | 安全性较低。凭据以明文形式存储在磁盘中，通常位于`~/.git-credentials` |
     | osxkeychain | 系统钥匙串 | 永久 | Mac 用户首选。使用 macOS 加密钥匙串存储，安全且使用方便 |
     | wincred | 凭据管理器 | 永久 | Windows用户首选。集成在系统自带的凭据管理器中，安全性高 |
-    | manager (GCM) | 加密存储 | 永久 | 支持跨平台、多因子验证（2FA）和 OAuth，由微软维护 |
+    | manager (GCM) | 取决于存储后端 | 取决于后端和凭据有效期 | 支持跨平台、多因子验证（2FA）和 OAuth；Linux 需选择存储后端。[GCM 存储说明](https://github.com/git-ecosystem/git-credential-manager/blob/main/docs/credstores.md) |
 
     `git config --global credential.helper 「值」 # 设置`
-5. 开启对文件名大小写敏感
 
-    >每个 Git 项目默认都会显式配置为不区分文件名大小写，因此需要在各项目中单独开启大小写敏感（项目配置优先于全局配置）。
+    >多个凭据助手可以同时生效。用 `git config --show-origin --get-all credential.helper` 按顺序看。例如先有 `store`，后有 `cache`，只查最后一项会漏掉前面的明文存储。遇到空字符串时，Git 才会清空此前累积的助手列表，再读后面的配置。改配置不会删除已保存的密码。
+5. 文件名大小写
+
+    >Git 在 init/clone 时探测文件系统，并在需要时设置`core.ignoreCase=true`。修改该值无法改变文件系统的大小写规则。
 
     ```shell
-    git config --global core.ignorecase false   # 全局
-    git config core.ignorecase false            # 当前目录
+    git config --show-origin --get core.ignoreCase  # 未配置时默认 false
+    git mv old.txt temp-name && git mv temp-name OLD.txt  # 仅改大小写时可经未占用的临时名中转
     ```
 6. 其他建议设置在全局的配置
 
@@ -629,7 +647,7 @@ feat(details): 添加分享功能
         # 可能增加操作复杂度的配置
         git config --global pull.ff only
         # 只允许 fast-forward 合并，否则报错退出。该设置会使 pull.rebase true 失效，因为无法 fast-forward 时会直接退出，不会改用 rebase
-        # pull.ff=only：本地没有新增提交（仅落后）-> pull 成功；本地有新增提交（需要 merge/rebase）-> pull 直接失败
+        # pull.ff=only：本地没有新增提交（仅落后）-> pull 成功；仅领先 -> 无需更新；双方各有新提交（已分叉）-> pull 失败
         ```
 
 - 查看所有`configs`、`alias`（不是最终值，而是某一层级中的全部值）
@@ -643,16 +661,16 @@ feat(details): 添加分享功能
     ```shell
     git config --unset 「配置名」
     ```
-- 查看某个 key 的最终值
+- 查看某个 key 的配置
 
     >配置优先级：`.git/config` > `~/.gitconfig` > `/etc/gitconfig`
 
     ```shell
-    git config 「配置名」   # 最终值
+    git config 「配置名」   # 最后一项（按单值读取的配置取此值）
 
-    git config --show-origin 「配置名」   # 最终值 + 来源
+    git config --show-origin 「配置名」   # 最后一项 + 来源
 
-    git config --show-origin --get-all 「配置名」   # 所有值 + 来源，根据优先级自行判断
+    git config --show-origin --get-all 「配置名」   # 所有值 + 来源，多值配置按各自的规则处理
 
     git config --list --show-origin # 列出所有配置、值及其来源，根据优先级自行判断
     ```
@@ -711,7 +729,7 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
     - 删除分支通常只是删除引用，不会立即删除 commit 对象。
     - 只要相关 commit 尚未被`git gc`清理，就仍有机会找回。
     - reflog 是保存在本地且有时效的操作记录，会详细记录 checkout、reset、rebase 等操作；分支删除后可查看 HEAD reflog。
-    - 默认情况下，reflog 和不可达对象（悬空commit）都会随时间过期；拖得越久，找回概率越低。
+    - 默认情况下，reflog 和不可达对象都有保留期限；拖得越久，找回概率越低。
 
 1. 先找 `commit hash`
 
@@ -735,17 +753,18 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
         # - checkout: moving from master to feature-xx
         # - commit: xxxxx
         # - branch: Created from ...
-        # - branch: deleted refs/heads/feature-xx
 
-        # 3. 找到疑似 commit 后，先确认是否为目标提交（若能正常输出，则说明尚未被 GC）
-        git show --stat --summary <commit-hash>
-
-        # 4. 看它是否已被你本地当前可见的分支包含
-        git branch --contains <commit-hash> -a
-
-        # 5. 若 reflog 中未找到，再检查未被引用但尚未回收的 commit（悬空 commit）
+        # 3. 若 reflog 中也没找到，再检查不可达且尚未回收的 commit
         git fsck --full --unreachable --no-reflogs
         git fsck --full --unreachable --no-reflogs | rg 'unreachable commit|不可达 commit'
+        ```
+
+        找到疑似提交后，先确认是不是要找的那一次，再给它建个分支，避免只靠 reflog 保留：
+
+        ```shell
+        git show --stat --summary 「commit hash」
+        git branch -a --contains 「commit hash」
+        git branch 「恢复分支名」 「commit hash」   # 不切换工作区
         ```
 
         ><details>
@@ -755,7 +774,7 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
         >
         >    只要能通过现有分支（Branch）、标签（Tag）、HEAD 指针或引用日志（reflog）追溯到的 Git 对象，包括提交、文件树和文件内容。
         >
-        >    它们是当前仓库正在使用的有效数据，绝对安全，永远不会被 Git 的垃圾回收机制（GC）清理。
+        >    只要仍然可达，Git 的垃圾回收（GC）就会保留它们。若只靠 reflog 才能找到，相关记录过期后，提交就可能被回收。
         >2. 不可达对象 (Unreachable Object)：“清理候选人”
         >
         >    与可达对象相反。由于引用被删除或重置，已没有任何引用能够关联到这些对象，它们仅存于 Git 对象库中。
@@ -763,7 +782,7 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
         >    这些对象可能被清理。能否找回取决于 reflog 过期策略、`gc.pruneExpire`配置，以及对象是否仍被其他引用持有等因素；因此，间隔时间越长，找回概率越低。
         >3. 悬空 Commit (Dangling Commit)：“不可达对象的具体形态”
         >
-        >    它是不可达对象中最常见的一类，特指那些没有任何分支或引用指向它的提交记录（Commit）。
+        >    没有引用或其他对象直接指向的不可达提交。一条不可达提交链的末端可以是悬空提交，其祖先仍被后代引用。
         >
         >    产生原因：通常是执行`git reset --hard`回退历史，或删除尚未合并的分支。
         ></details>
@@ -771,17 +790,25 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
 
     1. 本地恢复
 
-        1. 恢复分支：`git switch -c 「新分支名」 <commit-hash>`
-        1. 恢复提交：`git cherry-pick <commit-hash>`
+        1. 继续在恢复的分支上开发：`git switch 「恢复分支名」`（上一步已创建）。
+        1. 或只把其中一次提交应用到当前分支：`git cherry-pick 「commit hash」`。
     1. 尝试远程直接访问：`「网站前置路径」/commit/「commit-hash」`
 
         这种方式也不一定可行：只有远程服务器上仍存在该 commit 对象，且当前用户拥有访问权限时，页面才能打开。
 
 ### 修改`commit`与强推策略（`--amend` / `rebase -i` / `reset` / `--force-with-lease`）
 
->以下操作都会重写提交历史，被重写的`commit hash`会改变；若相关提交已`push`，按“推荐策略”处理。操作前可先建临时备份：`git branch backup/「分支名」`。
+>`--amend`、变基都可能产生新提交，哈希也会变。可先用 `git branch backup/「分支名」` 备份提交历史。**未提交的修改要另存**，已推送的先看下面的推荐策略。
 
-1. 修正最近一次`commit`：使用`git commit --amend`。适合补交遗漏文件、追加少量修改、修改`commit message`，或在 PR 前将小幅修改并入同一个`commit`。
+对提交做 `git reset`，三个选项逐层多动一处。
+
+| 选项 | 会动什么 |
+| --- | --- |
+| `--soft` | 移动 HEAD，在分支上也会移动分支指针 |
+| `--mixed`（默认） | 还重置暂存区 |
+| `--hard` | 还会覆盖工作区已跟踪文件的修改 |
+
+1. **只改最后一次提交**　PR 前想补漏掉的文件、并入小改动或改提交说明，用 `git commit --amend`。
 
     ```shell
     git add 「遗漏或修改的文件」
@@ -792,7 +819,7 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
     ```
 1. 修改多个`commit`
 
-    1. 精细修改多个`commit`：优先使用交互式`rebase -i`整理历史。它可以逐个修改提交说明、合并或删除提交，也可以停在某次提交上修改内容；需要保留多个提交的独立边界时，应优先使用。
+    1. **要逐个改**　`rebase -i` 能改说明、合并、删除，也能停在某次提交上改内容。要保留各次提交的边界就用它。
 
         ```shell
         git rebase -i HEAD~「数量」      # 修改最近N个commit
@@ -805,7 +832,7 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
         git rebase --abort             # 放弃本次rebase
         git rebase --continue          # 解决冲突或完成edit后继续
         ```
-    1. 快速撤销多个`commit`并重新提交：可使用`reset`（配合`--soft`或默认的`--mixed`）。它会撤销最近 N 个提交并保留修改，适合将多个提交重新压缩为一个新提交；这种方式不会保留原有的提交边界。
+    1. **只想合成一次**　`reset --soft` 或默认的 `--mixed` 可撤回最近 N 次提交、保留修改，重新提交后原来的边界就没了。
 
         ```shell
         git reset HEAD~「数量」 # 默认--mixed：撤销最近 N 个 commit，修改保留在工作区，并取消暂存
@@ -814,32 +841,26 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
 
 - 推荐策略：
 
-    1. 尚未`push`：可用`--amend`（仅最近一次）、`rebase -i`（精细整理多次）或`reset`（撤销多次后重新提交）整理历史；完成后普通`git push`即可，不需要`-f`（无条件覆盖远程分支）或`--force-with-lease`（仅在远程分支未被他人推进时允许覆盖）。
-    2. 已`push`但确认无人基于这些提交继续开发：可整理历史后（上面的方式）用`git push --force-with-lease`更新远程。
-    3. 已`push`且属于公共分支，或不确定是否有人依赖：不要重写历史后强推；优先新增`commit`解决问题，必要时用`git revert`回退错误提交。
+    1. **还没推送**　用上面的方法整理，仍能快进就普通 `git push`。
+    2. **已推送，确认无人基于这些提交开发**　整理后用带预期提交的 `--force-with-lease` 更新指定远端分支。
+    3. **公共分支，或不确定有没有人依赖**　别重写历史后强推。新增提交修正，必要时用 `git revert` 回退错误提交。
 
     ><details>
     ><summary>强推前检查差异（辅助判断是否应该强推）</summary>
     >
     >```shell
-    >git fetch origin
-    >git log --oneline --left-right --graph HEAD...@{u}
-    ># 输出：
-    >  # 只有 < ：本地领先，上游没有新提交
-    >  # 只有 > ：本地落后
-    >  # 同时有 < 和 > ：本地和上游已经分叉
-    >  # 没有输出：本地和上游一致
+    ># 示例目标是 origin 上的 feature 分支。整理历史前记录远端提交并检查差异
+    >reviewed_tip=$(git fetch origin >&2 && git rev-parse --verify refs/remotes/origin/feature) &&
+    >  git log --oneline --left-right --graph "HEAD...$reviewed_tip"
+    ># < 是本地独有，> 是远端独有。看到 > 时先确认这些提交是否可以被替换
     >
-    ># 看到 > 时，先判断它是准备被替换的旧提交，还是他人新增的提交；若包含他人新增提交，不要直接强推。
-    ># 该命令只能辅助查看差异；最终能否推送，还取决于远程是否再次更新、分支是否受保护、当前账号是否有权限。
-    >
-    ># 更严格：改写历史前先记录上游当前hash，推送时显式指定lease。
-    >git rev-parse @{u}     # 假设输出 abc123
-    >git push --force-with-lease=refs/heads/「分支名」:abc123
+    ># 整理提交后，在同一 Shell 用刚才核对过的哈希推送
+    >test -n "$reviewed_tip" &&
+    >  git push --force-with-lease="refs/heads/feature:$reviewed_tip" origin HEAD:refs/heads/feature
     >```
     ></details>
 
->`--force-with-lease`仍然是强推，但会先检查远程分支是否还停在指定位置或本地记录的位置；若远程已变更，它会拒绝覆盖。`-f` / `--force`没有这层保护，可能把他人的提交从远程分支历史中移走，导致对方本地分支与远程分叉，需要重新`fetch`、`rebase`、`cherry-pick`，或从`reflog`找回。
+>带预期提交时，远端分支仍指向它，`--force-with-lease` 才允许强推。分支保护和权限仍生效。省略预期提交就靠本地远程跟踪分支检查。IDE 后台 `fetch` 可能把它更新到你没看过的提交，强推就可能覆盖别人的改动。[git push 手册](https://git-scm.com/docs/git-push)
 
 ### `husky`+`lint-staged`+`commitlint`+`commitizen`
 1. 使用[husky](https://github.com/typicode/husky)配置[Git hooks](https://git-scm.com/book/zh/v2/自定义-Git-Git-钩子)。
@@ -853,18 +874,26 @@ Git不跟踪空目录。需要保留目录时，在其中添加并提交`.gitkee
 3. `commitlint`（校验提交信息）与`commitizen`（辅助填写提交信息）共用同一份规则配置：
 
     ```shell
-    # 安装并配置 commitlint
-    npm i -g @commitlint/cli @commitlint/config-conventional
-
-    echo "module.exports = {extends: ['@commitlint/config-conventional']};" > ~/.commitlintrc.js
-
-
-    # 安装并配置 commitizen
-    npm i -g commitizen @commitlint/cz-commitlint
-
-    echo '{ "path": "@commitlint/cz-commitlint" }' > ~/.czrc
+    npm i -D @commitlint/cli @commitlint/config-conventional commitizen @commitlint/cz-commitlint inquirer@9
     ```
 
-组合使用后，可在 Git hooks 执行期间对暂存区文件运行 lint 任务（如 ESLint、Prettier 等），校验 Git commit，并通过命令辅助生成提交信息。
+    在项目的 `package.json` 中合并以下字段。已有 commitlint 配置文件时，在原文件中调整规则即可。若用了上文的 `cz-conventional-changelog`，这里换的是 `config.commitizen.path`，其他配置保留。
+
+    ```json
+    {
+      "commitlint": {
+        "extends": ["@commitlint/config-conventional"]
+      },
+      "config": {
+        "commitizen": {
+          "path": "@commitlint/cz-commitlint"
+        }
+      }
+    }
+    ```
+
+    >`npx cz` 交互填写提交信息。可先用 `echo 'fix: 修正列表页码' | npx commitlint` 校验一条消息。不用覆盖用户目录里的 `~/.commitlintrc.js` 和 `~/.czrc`。
+
+合起来，`npx cz` 帮写提交信息，Git hooks 负责触发暂存文件检查和提交信息校验。
 
 >如需跳过 Git hooks，可在大多数相关 Git 命令后添加`--no-verify`。

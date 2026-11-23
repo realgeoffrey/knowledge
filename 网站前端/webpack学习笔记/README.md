@@ -25,6 +25,8 @@
         1. 构建：
 
             [thread-loader](https://github.com/webpack-contrib/thread-loader)、~~[happypack](https://github.com/amireh/happypack)~~
+
+            >先看哪些 loader 耗时。任务太轻，启动进程、传递模块内容的开销可能比省下的时间还多。
         2. 压缩：
 
             1. ~~[webpack-parallel-uglify-plugin](https://github.com/gdborton/webpack-parallel-uglify-plugin)~~（旧方案）
@@ -39,15 +41,14 @@
             优化产物缓存、优化构建缓存。预编译资源模块
     3. 构建缓存
 
-        >提升非首次构建速度。缓存位于：`/node_modules/.cache/`。
+        >webpack 5 的 `cache: { type: 'filesystem' }` 可跨进程复用构建结果，默认写入项目的 `node_modules/.cache/webpack`。
 
         1. loader缓存
 
             1. [babel-loader](https://github.com/babel/babel-loader)开启`cacheDirectory`缓存参数
-            2. webpack的`oneof`配置
         2. 压缩缓存
 
-            ~~[uglifyjs-webpack-plugin](https://github.com/webpack-contrib/uglifyjs-webpack-plugin)~~、[terser-webpack-plugin](https://github.com/webpack-contrib/terser-webpack-plugin)开启`cache`缓存参数（terser-webpack-plugin@5默认强制开启缓存）
+            旧版压缩插件有自己的 `cache` 选项。[terser-webpack-plugin v5](https://github.com/webpack-contrib/terser-webpack-plugin/releases/tag/v5.0.0) 起改为遵循 webpack 的 `cache` 配置。
         3. plugin缓存
 
             ~~[hard-source-webpack-plugin](https://github.com/mzgoddard/hard-source-webpack-plugin)~~（webpack5 已内置 filesystem cache，优先使用 webpack 自带缓存）
@@ -55,7 +56,7 @@
 
         1. 优化`rule.include/exclude`配置（限制loader作用文件夹范围）
 
-            >e.g. 不解析`node_modules`
+            >e.g. 用 `exclude: /node_modules/` 减少 `babel-loader` 处理的文件。webpack 仍然会解析依赖，未转译且目标浏览器不支持的包要单独纳入转换范围。
         2. 优化`resolve.modules`配置（减少模块搜索层级，避免上溯父目录）
         3. 优化`resolve.mainFields`配置（减少依赖库入口文件搜索逻辑）
         4. 优化`resolve.extensions`配置（减少文件后缀搜索范围）
@@ -67,30 +68,30 @@
         2. 优化`watchOptions.aggregateTimeout/poll`配置（减少重新构建的频率）
         3. （webpack5/webpack-dev-server 新版本删除）`devServer.inline`已不再使用，默认基于 websocket 等机制更新
     6. 开启热更新
-    7. 开启[Scope Hoisting](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/webpack学习笔记/README.md#scope-hoisting作用域提升)
+    7. 开启[Scope Hoisting](#scope-hoisting作用域提升)
 
         webpack.optimize.ModuleConcatenationPlugin
 2. 产物优化（自动）
 
     1. 分包（vendor或dll）
 
-        >HTTP/1考虑分包总量尽量少，有利于减少HTTP排队耗时；HTTP/2+考虑分包尽量细粒度，不太关注数量，有利于更新频率降低和缓存命中。
+        >HTTP/1.1 下，大量小文件容易排队。HTTP/2 可以在一个连接上并发请求多个资源，拆包时仍要看请求数和依赖链。e.g. 详情页的代码可以推迟加载，首屏必需的代码拆成好几轮串行请求，反而可能更慢。
     2. 压缩JS、CSS
     3. 图片压缩
 
         [imagemin](https://github.com/imagemin) + [image-webpack-loader](https://github.com/tcoopman/image-webpack-loader)
-    4. [tree shaking](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/webpack学习笔记/README.md#tree-shaking)
+    4. [tree shaking](#tree-shaking)
 
         1. 无用JS删除（主要依赖可静态分析的 ES Module；CommonJS 因动态特性支持有限，不能按 ESM 的效果预期）
         2. 无用CSS删除：
 
             1. [purgecss](https://github.com/FullHuman/purgecss) + [mini-css-extract-plugin](https://github.com/webpack-contrib/mini-css-extract-plugin)
 
-                >实现原理：通过[jsdom](https://github.com/jsdom/jsdom)加载、[postcss](https://github.com/postcss/postcss)解析所有样式表，通过`document.querySelector`筛选出HTML文件中未找到的选择器。
+                >实现原理：PurgeCSS 从配置的内容文件中提取候选名称，与 CSS 选择器匹配。运行时拼接的类名可能需要加入 `safelist`。
             2. [uncss](https://github.com/uncss/uncss)
 
-                >实现原理：遍历代码（对所有文件进行匹配），识别已用到的CSS class。
-    5. [动态加载](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/webpack学习笔记/README.md#动态加载按需加载代码分割异步组件路由组件-懒加载)
+                >实现原理：UnCSS 用 jsdom 加载页面、PostCSS 解析样式表，再通过 `document.querySelector` 检查选择器是否匹配页面。
+    5. [动态加载](#动态加载按需加载代码分割异步组件路由组件-懒加载)
     6. 动态polyfill
 
         [polyfill-server](https://github.com/Financial-Times/polyfill-service)：根据请求ua返回需要的polyfill
@@ -98,7 +99,7 @@
         >其他polyfill的缺点：
         >
         >1. ~~babel-polyfill~~：已废弃；Babel 7.4+ 推荐直接引入 `core-js/stable` 等所需 polyfill
-        >2. `@babel/plugin-transform-runtime`：主要复用 helper、避免污染全局；若要补齐目标环境缺失的内置对象/原型方法，需要结合 `core-js`、`@babel/preset-env` 的 `useBuiltIns` 等策略
+        >2. `@babel/plugin-transform-runtime` 默认复用 helper。应用要补全局 API，再按 [Babel 版本配置 polyfill](../Babel学习笔记/README.md#babel与polyfill的区别)。
         >3. 自己写：重复造轮子，维护问题
 
 - 分析
@@ -109,98 +110,92 @@
         2. 细粒度：[speed-measure-webpack-plugin](https://github.com/stephencookdev/speed-measure-webpack-plugin)
     2. 打包产物体积分析：[webpack-bundle-analyzer](https://github.com/webpack-contrib/webpack-bundle-analyzer)
 
-        >分析：包依赖关系、大小占比、gzip开启前后区别。发现解决问题：①依赖同一个库多个版本（考虑依赖升级到相同版本）；②第三方包太大（引入时选型：替换更小的类似库，如：dayjs替换moment；替换成支持tree shaking的库，选择的库需要支持导出es6模块且其依赖库也能导出es6模块，且有sideEffects配置）；③替换没有按需加载的库（引用仅使用到的部分，如：lodash-debounce替换lodash；）；④针对不是每次都要使用的库，考虑动态加载引入（如：`import(xx).then((xx)=>{使用逻辑})`）
+        >先看谁引进来的、占了多少、gzip后还剩多少。再看能省哪一块。
+        >
+        >1. 同一个库打进来好几个版本？先看能不能统一版本。
+        >2. 只用一个方法？按需引入，或选提供ESM、正确标记 `sideEffects` 的库，方便tree shaking。
+        >3. 库本身就大？看能否换小一点的，e.g. moment换dayjs。
+        >4. 偶尔才用？用到时再 `import()`。
 
 ---
 ### 原理
->webpack: module building system.一种基于事件流的编程范例，一系列的插件运行。
+>webpack 是模块打包工具。从入口找依赖，组织模块，生成文件。插件通过钩子参与这个过程。
 
-1. 所有文件都当作是**模块（module）**：`脚本（js、jsx、tsx、coffee）`、`样式（css、scss、sass、less）`、`模版（html、tpl）`、`JSON`、`图片`、`字体`。
+1. 这些文件都可以作为 **模块（module）** 处理。常见的有 `脚本（js、jsx、tsx、coffee）`、`样式（css、scss、sass、less）`、`模板（html、tpl）`、`JSON`、`图片`、`字体`。
 
-    webpack自身只理解JS和JSON文件，使用`loader（加载器）`，从`entry`出发，递归查找所有类型的文件转换为module。
+    webpack 能直接解析 JS、JSON，webpack 5 还内置了资源模块（Asset Modules）。e.g. 把图片的规则设成 `type: "asset/resource"`，就能输出图片文件，导出它在页面上使用的 URL。
 
-    - 能使用各种方式表达依赖关系
+    - 哪些写法能把文件带进依赖图？
 
-        CommonJS、ES6 Module、AMD、CSS的`@import`、样式的`url()`、HTML的`<img src="">`。都会被解析进 webpack 依赖图，再由运行时代码按目标环境输出；不是简单全部转成 CommonJS。
+        JS 里可以用 CommonJS、ES Module、AMD。样式里的 `@import`、`url()` 可以交给 `css-loader`，HTML 里的 `<img src="">` 可以交给 `html-loader`。模板里写了一个路径，还得看有没有对应的处理规则。
 
-        >```js
-        >import list from './list';
-        >// 等价于：
-        >var list = require('./list');
-        >```
-2. 从`入口起点（entry）`开始进入文件进行解析，（动态打包所有依赖、）递归地构建一个依赖图（dependency graph），这个依赖图包含着应用程序所需的每个module，module通过`loader（加载器）`解析完毕，同时`插件（plugin）`在webpack各生命周期进行额外处理，最终将所有这些module打包为一或多个bundle由浏览器加载。
+        >`import list from "./list.js"` 取的是默认导出。`require("./list.js")` 取到什么，得看模块格式和互操作方式。e.g. 拿到的是 ES 模块的命名空间对象时，默认导出在 `.default` 上。
+2. 从 `entry` 出发，顺着每个模块的依赖往下找，得到依赖图（dependency graph），最后打成一个或多个bundle。中间有两处常要自己处理。
 
     1. loader
 
-        模块转换器，一个`输入-输出`函数，用于把module原内容按照需求转换成新内容。递归获得路径所有依赖module，输入给第一个loader，处理完毕输出给下一个loader，直到所有loader链式顺序执行完毕，由最后一个loader输出给Webpack。
+        负责转换模块内容。多个loader串起来，上一个的输出就是下一个的输入，最后交回webpack。
 
-        1. 四个阶段：`pre` -> `normal` -> `inline` -> `post`
-        2. inline loader跳过其他阶段loader：`!`（跳过`normal`）、`!!`（跳过`pre`、`normal`、`post`）、`-!`（跳过`pre`、`normal`）
-        3. 同步loader、异步loader
-        4. Webpack会从左到右执行每个loader上的`pitch`方法（如果有）
+        1. loader 可以分为 `pre`、`normal`、`inline`、`post` 四类。先跑 `pitch`，顺序是 `post` → `inline` → `normal` → `pre`。再反过来执行实际转换。
+        2. inline loader 跳过配置里的其他 loader：`!`（跳过 `normal`）、`!!`（跳过 `pre`、`normal`、`post`）、`-!`（跳过 `pre`、`normal`）。
+        3. loader 可以同步返回结果，也可以异步回调。
+        4. e.g. 同一条规则写 `use: ["a-loader", "b-loader", "c-loader"]`，三个 loader 都定义了 `pitch`。
 
-            `pitch loader`的熔断效果：pitch loader中如果存在非`undefeind`返回值的话，那么上述图中的整个loader chain会发生熔断效果。
+            - 正常情况，依次执行 `a.pitch`、`b.pitch`、`c.pitch`，读取源文件，再依次执行 `c`、`b`、`a`。
+            - 若 `b.pitch` 返回了一段代码，就直接把它交给 `a` 转换。`c.pitch`、读取源文件、`c` 和 `b` 的正常转换都跳过了。
 
-        >官网可查看官方各loader的功能和实现原理：[webpack: loaders](https://webpack.docschina.org/loaders/)。
+        >[webpack: loaders](https://webpack.docschina.org/loaders/)。
     2. Plugin
 
-        扩展插件，[一个包含`apply`方法的Class（构造函数）](https://github.com/webpack/webpack/blob/main/lib/webpack.js#L71C1-L79)，在Webpack构建流程中的特定时机广播出对应的事件（钩子数：200+），plugin监听事件进行逻辑，在事件处理函数内部进行 `修改上下文属性`或`调用上下文api` 等方式对webpack产生side effect。
+        插件可以写成[一个包含`apply`方法的Class（构造函数）](https://github.com/webpack/webpack/blob/main/lib/webpack.js#L71C1-L79)，在构建的某个阶段挂钩子。e.g. 输出文件前，拿到这次生成的资源，再添加一份清单。
 
         ```js
-        class BasicPlugin{
-          // 在构造函数中获取用户给该插件传入的配置
-          constructor(options){}
-
-          // Webpack 会调用 plugin实例 的 apply 方法传入 compiler 对象
-          apply(compiler){
-            // 监听 compilation、等各种事件
-            compiler.plugin('compilation',function(compilation) {
-              // webpack 会将上下文信息以参数或this (compiler 对象) 形式传递给钩子回调，
-              // 在回调中可以调用 上下文对象的方法 或 直接修改上下文对象属性，对原定的流程产生 side effect
-              // 如：
-              //   compilation.addModule：添加模块，可以在原有的 module 构建规则之外，添加自定义模块
-              //   compilation.emitAsset：直译是“提交资产”，功能可以理解将内容写入到特定路径
-              //   compilation.addEntry：添加入口，功能上与直接定义 entry 配置相同
-              //   module.addError：添加编译错误信息
-            })
+        // webpack 5，保存为 BasicPlugin.cjs
+        class BasicPlugin {
+          apply(compiler) {
+            const { Compilation, sources } = compiler.webpack;
+            compiler.hooks.thisCompilation.tap("BasicPlugin", compilation => {
+              compilation.hooks.processAssets.tap({
+                name: "BasicPlugin",
+                stage: Compilation.PROCESS_ASSETS_STAGE_SUMMARIZE
+              }, assets => {
+                const files = Object.keys(assets).sort();
+                compilation.emitAsset("files.json", new sources.RawSource(JSON.stringify(files)));
+              });
+            });
           }
         }
 
-        // 导出 Plugin
         module.exports = BasicPlugin;
         ```
 
-        - Webpack中的plugin机制——compiler，基于[Tapable](https://github.com/webpack/tapable)实现，与打包流程解耦。
+        在 CommonJS 配置文件里 `const BasicPlugin = require("./BasicPlugin.cjs")`，再把 `new BasicPlugin()` 加到 `plugins` 数组。每次构建输出的 `files.json` 列出执行这个钩子时已有的资源，不含清单自己。
 
-            Tapable本质上是提供更方面创建自定义事件和触发自定义事件的库（类似于：[Nodejs的EventEmitter](https://nodejs.org/api/events.html#class-eventemitter)）。
+        - webpack 用 [Tapable](https://github.com/webpack/tapable) 定义和触发钩子。和[Node.js 的 EventEmitter](https://nodejs.org/api/events.html#class-eventemitter)一样，都是先注册回调，再在相应的时机调用。不同的钩子还规定了同步或异步、串行或并行等执行方式。
 3. 打包后产物
-
-    打包过程：chunk -> bundle。vendor、dll是有特殊缓存逻辑的bundle。
 
     1. chunk
 
-        是输出的基本单位，默认情况下这些chunks与最终输出的资源一一对应，一个entry会对应打包出一个资源，而通过动态引入语句引入的模块，也对应会打包出相应的资源。块的名字在`entry`设置，数字是id。
+        webpack把要一起打包的模块组织成chunk。入口、动态 `import()` 都可能产生chunk。一个chunk可以输出多个文件，e.g. JS和抽出来的CSS。
 
-        1. entry及entry触达到的模块，组合成一个chunk
-        2. 使用动态引入语句引入的模块，各自组合成一个chunk
-
-        >每次修改一个module时，webpack会生成两部分：`manifest.json`（新的编译hash和所有的待更新chunks目录）、更新后的chunks（.js）。
+        1. 入口和同步依赖通常放在初始 chunk 中。提取公共依赖后，启动一个入口可能要加载多个 chunk。
+        2. 动态 `import()` 默认形成异步加载点。两个页面都动态引入同一个模块时，可能共用一个 chunk。模块已随入口加载时，也可能不用额外下载。
     2. vendor
 
         >使用`SplitChunksPlugin`进行自动化选择某些资源避免重复依赖。
 
-        独立于经常改动的业务代码，额外提取出chunk成为单独的bundle用于用户缓存（分包）。第三方库。每次构建时都需要进行构建。
+        把不常变的第三方库从业务代码里拆出来。搭配按内容生成的文件名和 HTTP 缓存策略，改业务代码时，浏览器就有机会复用已下载的 vendor 文件。
     3. dll
 
-        >`DLLPlugin`和`DLLReferencePlugin`配合设置动态链接库（还需要在html中插入），指定资源避免重复依赖。
+        >`DllPlugin`和`DllReferencePlugin`配合设置动态链接库（还需要在html中插入），指定资源避免重复依赖。
 
-        独立于经常改动的业务代码，额外提取出chunk成为单独的bundle用于用户缓存（分包）。只有修改了dll引用的内容才需再次构建dll（DllPlugin生成了manifest.json文件，指定需要的依赖，DllReferencePlugin再去引用），缓存了dll分包，提升了构建的速度。
+        把不常变的依赖单独打包。DllPlugin生成 `manifest.json`，业务构建用DllReferencePlugin引用。依赖没变，就能省掉重复构建，也方便浏览器缓存。
 
-    >vendor和dll二选一即可。
+    >vendor 常用来改善浏览器缓存。DLL 还多了一次独立构建，依赖或构建配置变了要记得重新生成 DLL 和清单。
 
     4. bundle
 
-        多个chunk的最终合并产出物。
+        通常把打包输出的 JS 文件叫 bundle。e.g. 入口打出 `main.js`，按需加载的详情页另打出 `detail.js`，不用再把它们合成一个文件。
 
         ><details>
         ><summary>引用仓库</summary>
@@ -209,15 +204,15 @@
         >2. 若引用仓库中某文件，则会按照该文件的引用链路去引用仓库文件。
         >3. 仓库中没有被引用到的文件不会打包进最终bundle。
         >
-        >    e.g. 可以用`import debounce from 'lodash/debounce'`替代`import { debounce } from 'lodash'`，这样最终打包的结果不会引用整个lodash，而只会引用debounce的引用链路文件（可以用[webpack-bundle-analyzer](https://github.com/webpack-contrib/webpack-bundle-analyzer)分析并可视化构建后的打包文件进行对比；也可以直接用[lodash.debounce](https://www.npmjs.com/package/lodash.debounce)单独库替代）。
+        >    e.g. 只用防抖，试试 `import debounce from 'lodash/debounce'`，跟 `import { debounce } from 'lodash'` 用[webpack-bundle-analyzer](https://github.com/webpack-contrib/webpack-bundle-analyzer)对比体积。也可以直接用[lodash.debounce](https://www.npmjs.com/package/lodash.debounce)。
         ></details>
 
         <details>
         <summary>bundle中的<code>__webpack_require__</code></summary>
 
-        1. bundle能直接运行在浏览器中的原因在于输出的文件中通过`__webpack_require__`函数定义了一个可以在浏览器中执行的加载函数来模拟Node.js中的`require`语句。
-        2. 原来一个个独立的module文件被合并到了一个单独的bundle的原因在于浏览器不能像Node.js那样快速地去本地加载一个个module文件，而必须通过网络请求去加载还未得到的文件。 如果module数量很多，加载时间会很长，因此把所有module都存放在了数组中，执行一次网络加载。
-        3. 做了缓存优化：执行加载过的module不会再执行第二次，执行结果会缓存在内存中，当某个module第二次被访问时会直接去内存中读取被缓存的返回值。
+        1. 下面这种浏览器产物里，`__webpack_require__` 根据模块 ID 执行模块并返回导出值。开启作用域提升等优化后，有的模块可以直接内联。
+        2. 浏览器加载新模块得走网络。把小模块合在一个bundle里，一次请求就能拿到多个模块。
+        3. 同一份 webpack 运行时里，再次加载相同 ID 的模块可以直接取缓存的 `exports`。不同运行时各有自己的缓存。
 
         ```js
         // e.g.
@@ -254,61 +249,51 @@
     >1. compiler对象代表了完整的webpack环境配置，启动时一次性建立，配置好所有可操作的设置
     >2. compilation对象代表了一次资源版本构建，当检测到文件变化就触发一个新的compilation
 
-    3. Compilation：单次编辑过程的管理器
+    3. Compilation管理一次编译
 
-        >e.g. `watch: true`时，运行过程中只有一个compiler，但每次文件变更触发重新编译时，都会创建一个新的compilation对象
+        >e.g. 开了 `watch: true`，先后触发两轮重新编译。Compiler还是同一个，每轮各建一个Compilation。
 
-        Compilation模块会被Compiler用来创建新的编译，Compilation实例负责**处理一次完整的构建过程**，从启动构建到生成输出文件。当Webpack开始一次新的构建时，它会使用已有的Compiler实例创建一个新的Compilation实例。Compilation实例将负责管理和执行构建过程中的所有步骤。每次构建过程生成的所有中间结果，包括依赖关系图、转换过的资源和生成的代码块，都将存储在Compilation对象中，直至最终生成输出文件。
+        这次的依赖图、转换后的模块、chunk和待输出的资源，都放在这次的Compilation里。
 
-        - 在编译阶段，模块会被：
-
-            1. 加载（loaded）
-            2. 封存（sealed）
-            3. 优化（optimized）
-            4. 分块（chunked）
-            5. 哈希（hashed）
-            6. 重新创建（restored）
-    4. Dependence：依赖对象，webpack基于该类型记录模块间依赖关系
-    5. Module：webpack内部所有资源都会以“module”对象形式存在，所有关于资源的操作、转译、合并都是以“module”为基本单位进行的
-    6. Chunk：编译完成准备输出时，webpack会将module按特定的规则组织成一个一个的chunk，这些chunk某种程度上跟最终输出一一对应
+    4. Dependency：依赖对象。e.g. 一条 `import` 语句会产生相应的依赖记录。
+    5. Module：模块。webpack 以它为单位构建依赖图。
+    6. Chunk：打算一起加载的一组模块。它和最终的输出文件没有一一对应的要求。
     7. Loader：资源内容转换器，其实就是实现从内容A转换B的转换器
     8. Plugin：webpack构建过程中，会在特定的时机广播对应的事件，插件监听这些事件，在特定时间点介入编译过程
 
 #### 流程概括
-Webpack的运行流程是一个串行的过程，从启动到结束会依次执行以下流程：
+从启动到输出，大致经历下面几个阶段。构建不同模块、执行异步插件时，部分工作可以并行。
 
 1. 初始化参数：
 
     从配置文件和Shell语句中读取与合并参数，得出最终的参数；
 2. 开始编译：
 
-    （用上一步得到的参数初始化Compiler对象，）加载所有配置的`plugin`，执行对象的run方法（开启监听事件），开始执行编译；
+    根据配置创建 Compiler，让插件注册钩子。单次构建用 `compiler.run()`，持续监听用 `compiler.watch()`。
 3. 确定入口：
 
     根据配置中的`entry`找出所有的入口文件；
 4. 编译模块：
 
-    从入口文件出发，调用所有配置的Loader对module进行翻译，找出该入口module依赖的module，递归直到所有入口依赖的文件都经过Loader处理；最终得到每个module被翻译后的最终内容以及它们之间的依赖关系；
+    从入口开始，用匹配的loader转换模块，找出它依赖谁。对依赖重复这一步，得到模块内容和依赖图。
 
     >遍历AST集合过程中，识别`require/import`之类的导入语句，确定模块对其他资源的依赖关系。
 5. 输出资源：
 
-    根据入口和module之间的依赖关系，组装成一个个包含多个module的`Chunk`，再把每个Chunk转换成一个单独的文件加入到输出列表；
-
-    >这步是可以修改输出内容的最后机会。
+    根据入口和模块的依赖关系组织 chunk，做分包、压缩等优化，生成待输出的资源。webpack 5 的插件可以在 `processAssets` 钩子里处理这些资源。
 6. 输出完成：
 
-    根据配置确定输出的路径和文件名，把文件内容写入到文件系统。
+    根据配置确定输出路径和文件名，写入输出文件系统。开发服务器可以把产物放在内存中。
 
-- 在以上过程中，Webpack会在特定的生命周期广播出特定的事件，`plugin`在监听到代码编写的事件后会执行特定的逻辑，并且可以调用Webpack提供的API改变Webpack的运行结果。
+- plugin通过钩子在对应阶段介入，调用webpack的API修改构建结果。
 
 #### 动态加载（按需加载，代码分割，异步组件，路由/组件 懒加载）
-1. 代码使用 ES6 Module的`import()` 或 特别约定的`require` 来告诉webpack支持动态加载
+1. 要按需加载，通常用 `import()`。下面也保留一个旧版 AMD 的写法。
 
-    1. [React通过`<React.Suspense>`、`React.lazy`配合`import()`进行代码分离（动态加载）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/React学习笔记/README.md#代码分割动态加载)
+    1. [React通过`<React.Suspense>`、`React.lazy`配合`import()`进行代码分离（动态加载）](../React学习笔记/README.md#代码分割动态加载)
     2. <details>
 
-        <summary>Vue的异步组件</summary>
+        <summary>Vue 2 的异步组件（两种写法任选一种）</summary>
 
         ```js
         Vue.component(
@@ -320,7 +305,7 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
 
         Vue.component('async-webpack-example', function (resolve) {
           // 这个特殊的 `require` 语法将会告诉 webpack：
-          //   自动将你的构建代码切割成多个包，这些包会通过 Ajax 请求加载
+          //   把依赖放到异步加载的 chunk 里，加载完成后调用 resolve
           require(['./my-async-component'], resolve)
         })
         ```
@@ -330,41 +315,37 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
 
     1. 构建阶段的**代码分离（Code Splitting）**：
 
-        当Webpack构建项目时，它会根据代码分离**配置**将module分组为不同的块（①构建安装使用`@babel/plugin-syntax-dynamic-import`babel配置，②代码遇到`import()`或其他）。每个块都是一个独立的文件，可以被异步加载。
+        webpack 看到 `import("./detail.js")`，默认把这处当作异步加载点。用 Babel 转换源码时，要让 webpack 还能看到 `import()`。`@babel/core` 从 7.8.0 起就能解析这个语法，不用单独装 `@babel/plugin-syntax-dynamic-import`。
     2. 页面运行至**动态加载**部分时：
 
-        先尝试读取module缓存，若没有，则创建`<scrip>`加载chunk包（JSONP），chunk写入`window.webpackJsonp`并被webpack的module加载体系（`__webpack_require__`）引入执行。返回Promise实例。
+        `import()` 返回 Promise。以 webpack 4 默认的浏览器输出为例，运行时先检查 chunk 是否已加载。没加载就创建 `<script>` 请求文件。文件执行时把 chunk ID 和模块工厂函数交给 `window.webpackJsonp.push(...)`，运行时注册模块，再执行要导入的模块。加载失败时 Promise 会被拒绝。
 
-        - 动态module的代码存放在`window.webpackJsonp`：
+        - e.g. webpack 4 产物里的注册过程可以简化成这样。
 
             ```js
-            // window.webpackJsonp
-            [
-              0: [
-                ["模块1"],
-                {./src/templates/basic/模块1.js: ƒ}
-              ],
-              1: [
-                ["模块2"],
-                {./src/templates/basic/模块2.js: ƒ}
-              ],
-              push: f webpackJsonpCallback(data)
-            ]
+            (window.webpackJsonp = window.webpackJsonp || []).push([
+              ["detail"],
+              {
+                "./src/detail.js": function (module) {
+                  module.exports = "详情页";
+                }
+              }
+            ]);
             ```
 
         - <details>
 
-            <summary>输出文件中的 实现动态加载方法（JSONP原理）</summary>
+            <summary>webpack 5 输出文件中加载 script 的部分（以 JSONP 方式为例）</summary>
 
             ```js
             var inProgress = {};
-            var dataWebpackPrefix = "wepack5-demo:";
+            var dataWebpackPrefix = "webpack5-demo:";
 
             // loadScript function to load a script via script tag
             // url: __webpack_require__.p + __webpack_require__.u(chunkId)
             // done: loading结束方法
             // key: "chunk-" + chunkId
-            // chunkId: 路径名、文件名、后缀 组成的字符串
+            // chunkId: chunk 的标识，可能是数字，也可能是字符串
             __webpack_require__.l = (url, done, key, chunkId) => {
               // 使用缓存
               if (inProgress[url]) {
@@ -423,79 +404,53 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
 1. 配置
 
     ```js
-    devServer: {
-      hot: true,
-    },
-    plugins: [
-      new webpack.HotModuleReplacementPlugin(), // 负责加载热更新清单和chunk，并更新替换模块缓存
-    ],
+    module.exports = {
+      devServer: { hot: true },
+    };
     ```
+
+    >webpack-dev-server v4 起默认开启 HMR，并自动应用 `HotModuleReplacementPlugin`。[webpack HMR 配置](https://webpack.js.org/configuration/dev-server/#devserverhot)
 2. 流程
 
-    1. 服务启动（webpack-dev-server）：
+    1. 启动 webpack-dev-server，浏览器加载页面，开发服务器的客户端通过 WebSocket 接收通知。
+    2. 修改本地文件，webpack 重新构建。以 webpack 5 默认的 Web 输出为例，除了新的编译 hash，还会生成两类更新文件。
 
-        1. Bundle server（文件服务器，express）
-        2. HMR Server（服务端服务，包含websocket）
-        3. HMR Runtime（客户端服务，包含websocket）
-    2. 浏览器加载页面之后，浏览器端的HMR Runtime 与 服务端的HMR Server 建立websocket连接。
-    3. 本地文件变化 -> 通知webpack增量构建，产生：
-
-        1. hash值
-        2. manifest.json（包含所有发生变更的module列表）
-        3. chunk（.js，增量修改内容）
-    4. 产生的hash值通过websocket通知浏览器端的HMR Runtime
-    5. 浏览器端的HMR Runtime对比新旧的hash值，若不一致，则ajax获取manifest确定需要改动的module和chunk，再通过JSONP去Bundle server获取最新资源
+        1. `*.hot-update.json` 更新清单，记录哪些 chunk 要更新、哪些 chunk 和模块已被移除。
+        2. `*.hot-update.js` 更新内容，包含变更模块的新代码。
+    3. 客户端收到新的 hash，通知 HMR 运行时检查更新。运行时根据**当前正在运行的版本**找到更新清单，再按需下载对应的更新文件。
+    4. 从变更模块往引用它的模块找，看谁能接受这次更新，e.g. `module.hot.accept()`。一路找到入口也没人接受时，默认可能退回到刷新整个页面。`hot: "only"` 可以关闭这种回退。
 
 #### [tree shaking](https://webpack.docschina.org/guides/tree-shaking)
-移除JS上下文中的未引用代码（dead-code）行为的术语，最早由rollup实现，后来webpack等广泛跟进实现。
+打包时去掉没用到的代码。e.g. a.js导出了`fn1`、`fn2`，整个项目只用到`fn1`，那么能不能把`fn2`去掉？
 
-①基于静态分析的原理，通过识别未使用的module、函数、变量等并②打上标记，③然后在压缩阶段利用uglify-js/terser等压缩工具删除这些没有用到的代码（AST裁剪）。
+1. webpack怎么知道`fn2`没被用到？知道了就一定会删掉？
 
-1. 在webpack中开启，必须同时满足：
+    1. 静态分析。优先用ES6 Module，`import { fn1 } from './a.js'`一看就知道用了谁。
 
-    1. 针对使用ES6 Module规范编写代码
-
-        ><details>
-        ><summary>原因</summary>
+        >webpack 5也能分析部分CommonJS写法。e.g. 用`exports.fn1`、`exports.fn2`分别导出2个函数，函数里都没用到`this`。用webpack 5.106.2生产模式打包试了下
         >
-        >1. 在CommonJS、AMD、CMD等旧版本的JS模块化方案中，导入导出行为是高度动态，难以预测。
-        >2. ES6 Module方案则从规范层面规避这一行为，它要求所有的导入导出语句只能出现在模块顶层，且导入导出的模块名必须为字符串常量（不能修改），所以，ES6 Module下模块之间的依赖关系是高度确定的，与运行状态无关，编译工具只需要对代码做静态分析，就可以从代码字面量中推断出哪些模块值未曾被其它模块使用，这是实现Tree Shaking技术的必要条件。
-        ></details>
-    2. 配置`optimization.usedExports: true`启动标记功能（**标记哪些`导出`没有被使用**，导出层面，不是模块文件层面）
+        >1. `const fn1 = require('./a.js').fn1`，再调用`fn1()`，`fn2`被删了。
+        >2. 直接调用`require('./a.js').fn1()`，`fn2`还在。想下若`fn1`里用了`this.fn2()`，这2种调用方式的`this`还一样吗？
+    2. `optimization.usedExports: true`标记用到了哪些**导出**。所以可能在打包产物中看到`/* unused harmony export fn2 */`，下面还跟着`fn2`的代码。
+    3. `optimization.minimize: true`开启压缩，压缩工具（如terser）再删掉没用到、去掉后也不影响执行结果的代码。
 
-        >webpack在代码中标记：`/* unused harmony export xxx */`。
-    3. 启动代码优化功能（最终由压缩工具删除，如：terser）：
+        >`mode: 'production'`默认开启以上2项。`optimization.minimizer`数组配置**用哪些压缩工具**，开发模式下只配这个数组，依然没开压缩。
+2. 写代码时注意
 
-        `mode: 'production'`或`optimization.minimize: true`或`optimization.minimizer: 「数组」`
-2. 目标代码
+    0. 尽量保留ES6 Module（注意babel、TypeScript在交给webpack之前有没有转成CommonJS）。
+    1. 若连`fn1`也没用到，能不能把**整个a.js**都去掉？
 
-    >虽然 Webpack 自 2.x 开始就原生支持 Tree Shaking 功能，但受限于 JS 的动态特性与模块副作用，webpack 5 仍需要使用者有意识地优化代码结构、标记 `sideEffects`，或配合压缩工具更精确地删除无效代码。
+        >假设a.js还执行了`window.addEventListener(...)`，把文件去掉，事件也没人监听了（副作用）。
 
-    0. 使用ES6 Module规范编写代码
-
-        - 确保代码不会在某些阶段被转换为CommonJS等（babel、TypeScript需要配置产出ES6 Module）。
-    1. 通过package.json的`"sideEffects"`标记（`: false`：当前包的所有模块都被标记没有副作用；`[有副作用的文件或文件夹]`：标记有副作用的部分）（**标记若一个导入模块的内容没有被使用，则允许完全跳过这个模块**，整个模块文件层面）
-
-        默认情况下，库的每个模块都是有副作用（默认"sideEffects: true"）。
-
-        >副作用标识（`sideEffects`）比起检测无用的导出（`usedExports`）来说是更有效的优化手段，因为它允许跳过整个子树或者子模块的扫描。
+        在package.json中配置`"sideEffects": false`，表示包内所有文件都可以在没用到导出时跳过。若只有部分文件有副作用，就把它们列出来（如`"sideEffects": ["./a.js", "*.css"]`，漏掉CSS可能导致样式也被删了）。
     2. `调用函数`标记无副作用（允许删除这条`调用函数`逻辑）
 
         1. `/*#__PURE__*/`被放到函数调用之前，用来标记是无副作用的（传到函数中的入参是无法被刚才的注释所标记，需要单独每一个标记才可以）。
         2. webpack开启`optimization.innerGraph: true`
-    3. 使用明确表示支持tree shaking的库：
-
-        1. 库提供ES6 Module代码，且其依赖的库也是ES6 Module代码。
-        2. 库包含package.json的`"sideEffects"`标记
-    4. 构建前不能丢失模块结构
-
-        1. 我们应该保留库产物的模块结构，以便其充分受益于 sideEffects 的优化。
-        2. 库产物应该被分割成多个独立的小模块，每个模块只负责一段逻辑。
-        3. 在使用代码分割的应用程序中，树摇优化的模块只能在 sideEffects 优化下工作。
-        4. 转译库（如：babel、TypeScript）不能丢失模块结构和ES6 Module特性
+    3. 自己写库时，尽量按功能拆分模块。若只有a.js要监听事件，就不用为了这一个监听把其他文件都标记成有副作用。
 
 #### scope hoisting（作用域提升）
-分析出模块之间的依赖关系，尽可能的把打散的模块合并到一个函数中去，但前提是不能造成代码冗余。因此只有那些被引用了一次的模块才能被合并。
+分析依赖图，把条件允许的模块合到同一个作用域，省掉一层层函数包装和部分模块加载调用。多个入口复用同一份代码，还要看分包配置。
 
 ><details>
 ><summary>e.g.</summary>
@@ -527,19 +482,19 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
 
 1. 使用
 
-    1. ES6 Module的静态语法
-    2. plugin增加`new require('webpack/lib/optimize/ModuleConcatenationPlugin')()`
+    1. 优先保留 ES Module 的静态语法。webpack 5.109.0 起也能合并部分导出可静态分析的 CommonJS 模块。
+    2. 生产模式默认开启。其他模式可配置 `optimization.concatenateModules: true`。
 
 #### 文件监听工作原理
-1. 定时的去获取**文件的最后编辑时间**，每次都存下最新的最后编辑时间，如果发现当前获取的和最后一次保存的最后编辑时间不一致，就认为该文件发生了变化。配置项中的`watchOptions.poll: 毫秒`用于控制定时检查的周期。
+1. 默认使用文件系统的变更通知。共享目录等环境收不到通知时，可设置 `watchOptions.poll: 毫秒` 按指定间隔轮询。
 
-    对于多个文件来说，会对列表中的每一个文件都定时的执行检查（默认情况下Webpack会从配置的Entry文件出发，递归解析出Entry文件所依赖的文件，把这些依赖的文件都加入到监听列表中去）。
-2. 当发现某个文件发生了变化时，并不会立刻告诉监听者，而是先缓存起来，收集一段时间的变化后，再一次性告诉监听者。配置项中的`watchOptions.aggregateTimeout: 毫秒` 用于配置这个等待时间。因为我们在编辑代码的过程中可能会高频的输入文字导致文件变化的事件高频的发生，如果每次都重新执行构建就会让构建卡死。
+    webpack 从入口解析依赖，并监听构建所依赖的文件。
+2. 连续保存几次，没必要每次都重新构建。`watchOptions.aggregateTimeout` 控制等多久（毫秒），把这段时间的变更合起来处理。
 
 #### webpack-dev-server自动刷新原理
-1. （默认）往要开发的网页中注入代理客户端代码（websocket），通过代理客户端去刷新整个页面。
+1. webpack-dev-server 默认把客户端作为额外的入口依赖加进构建。浏览器里的客户端通过 WebSocket 收到变更通知。
 
-    会为每个chunk中都注入代理客户端的代码（因为不确定页面会加载哪些chunk，索性粗暴解决）。
+    HMR 可以只替换模块，`liveReload` 则刷新整个页面。要让 `devServer.liveReload` 生效，需要关闭 `hot`，或用 `devServer.watchFiles` 额外指定要监听的文件。
 2. （webpack5/webpack-dev-server 新版本已删除）旧版可把要开发的网页装进一个`<iframe>`中，通过刷新`<iframe>`去看到最新效果。
 
 >其他方法：借助浏览器扩展去通过浏览器提供的接口刷新。
@@ -616,6 +571,8 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
     </details>
 
 2. 输出文件
+
+    >先顺着入口走一遍。`index → a → b → c`，最先打印的是 `c` 的日志。`b` 没给 `exports` 赋值，所以 `a` 里打印 `b` 得到 `{}`。回到 `index` 又加载了一次 `c`，这次直接取缓存，不会再打印一遍。
 
     ```js
     (() => {
@@ -708,7 +665,7 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
 >- 想自定义输出文件的位置和名称，配置`output`。
 >- 想自定义寻找依赖模块时的策略，配置`resolve`。
 >- 想自定义解析和转换文件的策略，配置`module`，通常是配置`module.rules`里的Loader。
->- 其它的大部分需求可能要通过Plugin去实现，配置`plugin`。
+>- 其它的大部分需求可能要通过Plugin去实现，配置`plugins`。
 
 <details>
 <summary><del>简单实践的配置</del></summary>
@@ -721,17 +678,16 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
 
     1. 占位符（[webpack: Template strings](https://webpack.docschina.org/configuration/output/#template-strings)）
 
-        >所有输出名字的地方都可以用。
+        >不同的输出选项支持的占位符不同。e.g. webpack 5 的 `output.filename` 可以写成 `"[name].[contenthash].js"`。
 
-        1. `[name]`：entry名
-        2. `[hash]`：hash值
-        3. `[ext]`：资源后缀名
-        4. `[path]`：路径
+        1. `[name]` 取 chunk 名，入口 chunk 通常用入口名。
+        2. `[fullhash]` 对应这次编译，`[chunkhash]` 对应 chunk，`[contenthash]` 对应文件内容。旧配置的 `output.filename` 里还会见到 `[hash]`。
+        3. 资源模块的 `output.assetModuleFilename` 还可以用 `[ext]` 取原文件扩展名、`[path]` 取原文件所在的相对路径。
 3. `module`：定义模块（文件）的处理方式
 
     1. `.rules`（数组，每一项是一个对象）
 
-        >rules数组执行有顺序之分，数组逆序链式执行。执行完毕一个loader之后，返回的内容再传入下一个loader进行执行。
+        >`rules` 可以命中多条规则；要让一组子规则只采用第一个匹配项，可使用 `oneOf`。同一条规则中 `use` 的执行顺序见下文。
 
         loader，接受源文件，返回转化后的module。处理webpack无法解析的文件。
 
@@ -741,15 +697,15 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
         2. `.use`：指定使用的loader、参数（字符串或数组）。
 
             >`use`执行有顺序之分，数组逆序链式执行。执行完毕一个loader之后，返回的内容再传入下一个loader进行执行。
-4. `plugin`：对编译完成后的module（loader处理之后）进行二度加工，增强webpack功能
+4. `plugins`：注册插件，在构建过程的各个阶段扩展 webpack 的行为
 
-    >每个plugin都会绑定各种webpack生命周期钩子进行执行plugin内某些具体内容，用户一般不用关注各plugins之间执行顺序。
+    >插件可以注册在不同的钩子上。e.g. 生成清单的插件要看到其他插件生成的文件，就要看它们分别在哪个钩子、哪个 `stage` 执行。
 
     用于bundle文件的优化、资源管理、环境变量注入。作用于整个构建过程。进行任何loader无法处理的事情。
 
-    1. 在构建结束后向项目代码中注入变量：`new webpack.DefinePlugin({键-值})`
+    1. 在编译时替换代码中的标识符，例如 `new webpack.DefinePlugin({ APP_NAME: JSON.stringify('demo') })`。
 
-        若项目代码中要使用的Node.js的环境变量，建议都用此方式注入后再使用，而不要直接使用由webpack额外处理的Node.js环境变量。
+        `DefinePlugin` 在构建时直接替换代码。浏览器拿到的已经是替换后的值，改服务器的环境变量不会改掉已发布的 JS。只注入可公开的值，别把整个 `process.env` 打进去。
 5. `mode`：使用相应环境的内置优化
 
     `none`、`development`、`production`（默认）
@@ -759,12 +715,12 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
     2. `watchOptions`：监听参数
 7. `devServer`
 
-    [webpack-dev-server](https://github.com/webpack/webpack-dev-server)、webpack-hot-middleware、webpack-dev-middleware，可以写入内存中（而不是写入磁盘、看不见文件）编译并serve资源来提高性能。
+    [webpack-dev-server](https://github.com/webpack/webpack-dev-server) 用 `webpack-dev-middleware` 提供编译后的资源，默认放在内存里。确实需要同时写入磁盘，可以设置 `devServer.devMiddleware.writeToDisk: true`。
 
     1. `static`（替代 ~~`contentBase`~~）
-    2. `hot`（添加`new webpack.HotModuleReplacementPlugin()`配合）：[热更新](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/webpack学习笔记/README.md#热更新hot-module-replacementhmr模块热替换)
+    2. `hot`（webpack-dev-server v4 起自动应用 HMR 插件）：[热更新](#热更新hot-module-replacementhmr模块热替换)
 
-        >利用websocket实现，websocket-server识别到html、css和js的改变，就向websocket-client发送一个消息，websocket-client判断若是html和css则操作dom，实现局部刷新，若是js则重载页面。
+        >客户端通过 WebSocket 收到更新通知。能否局部更新取决于模块或其父模块是否接受该更新；例如 JS 模块也可以通过 `module.hot.accept()` 接受更新。
 8. `resolve`
 
     1. `.alias`：定义路径的别名
@@ -772,95 +728,124 @@ Webpack的运行流程是一个串行的过程，从启动到结束会依次执�
         1. 普通别名
 
             ```js
-            // webpack
-            alias: {
-              xyz: path.resolve(__dirname, 'path/to/file.js')
-            }
+            // webpack.config.cjs
+            const path = require("node:path");
+            module.exports = {
+              resolve: { alias: { xyz: path.resolve(__dirname, "path/to") } }
+            };
+            ```
 
-
-            // 使用
-            import Test1 from 'xyz/file.js'; // 匹配
+            ```js
+            // 业务代码
+            import Test1 from 'xyz/file.js'; // 解析到 path/to/file.js
             import Test2 from '../xyz/file.js'; // 不匹配
             ```
         2. 精准匹配别名（`「名字」$`）
 
             ```js
-            // webpack
-            alias: {
-              xyz$: path.resolve(__dirname, 'path/to/file.js')
-            }
+            // webpack.config.cjs
+            const path = require("node:path");
+            module.exports = {
+              resolve: { alias: { xyz$: path.resolve(__dirname, "path/to/file.js") } }
+            };
+            ```
 
-
-            // 使用
+            ```js
+            // 业务代码
             import Test2 from 'xyz'; // 精确匹配，所以 path/to/file.js 被解析和导入
             import Test3 from 'xyz/file.js'; // 非精确匹配，触发普通解析
             ```
-    2. `.extensions`（数组）：能够使用户在引入module时不带扩展，自动查找数组中的后缀（若赋值则覆盖默认数组）
+    2. `.extensions`（数组）在允许省略扩展名时，按顺序尝试补后缀。直接赋值会覆盖默认数组。webpack 5 写 `extensions: [".ts", "..."]` 可以先试 `.ts`，再试默认后缀。
 
-- 可以导出数组，分别进行配置，串行执行多个webpack任务（如：前后端同构任务）
+- 可以导出配置数组，一次运行多个 webpack 任务（如前后端构建）。独立配置可并行编译，需要指定顺序时可用配置项 `dependencies`。
 
     ```js
     module.exports = [配置1, 配置2]
     ```
 
->还未找到满足 css和img放置指定地点 且 html和css都能正确引入图片路径 的配置方案。
-
 </details>
 
+>CSS 和图片想放在不同目录，HTML 和 CSS 又都要引用同一张图，路径怎么写？先分清输出目录和浏览器访问路径。
+
+以 webpack 5 为例，假设 `src/` 下有 `index.js`、`index.html`、`main.css`、`logo.png`。JS 里 `import "./main.css"`，HTML 里写 `<img src="./logo.png">`，CSS 里写 `background: url("./logo.png")`。源文件里都按图片相对于当前文件的位置写。
+
+安装 `webpack`、`webpack-cli`、`html-webpack-plugin`、`html-loader`、`mini-css-extract-plugin` 和 `css-loader` 作为开发依赖。下面用 CommonJS 的 `webpack.config.cjs`。
+
+```js
+const path = require("node:path");
+const HtmlWebpackPlugin = require("html-webpack-plugin");
+const MiniCssExtractPlugin = require("mini-css-extract-plugin");
+
+module.exports = {
+  mode: "production",
+  entry: "./src/index.js",
+  output: {
+    path: path.resolve(__dirname, "dist"),
+    publicPath: "/demo/",
+    assetModuleFilename: "img/[contenthash][ext]",
+  },
+  module: {
+    rules: [
+      { test: /\.png$/i, type: "asset/resource" },
+      { test: /\.html$/i, loader: "html-loader" },
+      { test: /\.css$/i, use: [MiniCssExtractPlugin.loader, "css-loader"] },
+    ],
+  },
+  plugins: [
+    new HtmlWebpackPlugin({ template: "./src/index.html" }),
+    new MiniCssExtractPlugin({ filename: "css/[name].[contenthash].css" }),
+  ],
+};
+```
+
+`npx webpack --config webpack.config.cjs` 构建后，HTML 在 `dist/`，CSS 在 `dist/css/`，图片在 `dist/img/`。这里假设服务器把 `dist/` 挂在 `/demo/` 下，HTML 和 CSS 最终都请求 `/demo/img/文件名.png`。部署到站点根目录时，把 `publicPath` 改成 `"/"` 再构建。
+
 ### [Rollup](https://github.com/rollup/rollup)、[vite](https://github.com/vitejs/vite)与webpack对比
-App级别的复杂应用（开发、打包）——webpack/Rspack 等。JS库级别的应用（打包）——Rollup。现代浏览器快速开发体验（开发）——Vite。
+选工具时先看项目要交付什么。e.g. 发布库要看输出格式和依赖怎么处理，开发页面还要看启动速度、热更新和已有插件能否复用。
 
 1. Rollup：
 
-    1. 打包结果文件很小，几乎没多余代码（Tree Shaking）；执行很快；可方便输出CommonJS、ES6 Module、IIFE（用于`<script>`引用）等格式；支持基于多入口和动态 `import()` 的代码分离。
-    2. 功能不如webpack完善，配置、使用更加简单。
-    3. 原生只支持ES6 Module格式的代码才可以打包（可以用插件[@rollup/plugin-commonjs](https://github.com/rollup/plugins/tree/master/packages/commonjs)导入CommonJS代码）。
-    4. 适合纯JS的库或组件。
-
-    - 优点：产物格式极为干净，产物结果对 tree shaking 非常友好。
-    - 缺点：面向完整 Web App 的工程能力弱于 webpack/Vite 这类上层工具；CommonJS支持依赖插件且无法做到完全等价；开发服务器、HMR、资源处理等通常交给 Vite 等工具封装。
+    1. 以 ES Module 为基础，方便做 tree shaking。可用 [@rollup/plugin-commonjs](https://github.com/rollup/plugins/tree/master/packages/commonjs) 处理 CommonJS 依赖。
+    2. 同一份库可以分别输出 CommonJS、ES Module 或供 `<script>` 使用的 IIFE。多个入口或动态 `import()` 要拆成多个 chunk 时，不能直接用 IIFE、UMD 输出。
+    3. 适合做库。要开发整个 Web 应用，还得考虑开发服务器、HMR 和资源处理等配套能力。
 2. webpack
 
-    1. 拥有强大、全面的功能、高度可配置，更好的社区。
-    2. 针对各种类型的文件（loader支持）。可以处理多个入口文件和复杂的依赖关系。可以高度定制和扩展Webpack的功能。
-    3. 在进行资源打包时会产生很多冗余的代码（webpack内部结构、模块化方案、`__webpack_require__`）。
-    4. 适合复杂项目。
-
-    - 最大优点：扩展能力极强，能够支持几乎所有的构建场景。
-    - 缺点：黑盒化严重，调试能力差，业务碰到构建相关的问题，几乎都很难自行排查；性能问题。
+    1. 通过 loader 和 plugin 处理各种资源，适合多入口、有定制构建需求的项目。
+    2. 产物可能带上模块加载、缓存、异步加载等运行时代码。要看这些代码实际占了多少，可以对照上面的[输出文件](#分析输出文件)。
+    3. 配置多了，排查问题也得看某个文件命中了哪些规则，依次经过哪些 loader，有没有插件改过输出。
 3. vite（`/vit/`）
 
     1. 存在开发和构建之间的不一致性
 
-        1. 开发环境中，利用现代浏览器已支持 ES Module 的 import 能力，遇到 import 就会发送 HTTP 请求去加载 ES Module 文件，整个过程中没有对文件进行打包编译。在开发环境使用 esbuild（Go）进行预构建（提高页面加载速度、将 CommonJS/UMD 转换为 ESM 格式）
+        1. 开发时，浏览器用原生ESM加载源码。Vite按需转换源码，提前处理依赖。依赖预构建默认用的工具，Vite 7是esbuild，Vite 8是Rolldown。
 
             ><details>
             ><summary>Vite通过在一开始将应用中的模块区分为<strong>依赖</strong>和<strong>源码</strong>两类，改进了开发服务器启动时间。</summary>
             >
             >1. 依赖
             >
-            >    大多为在开发时不会变动的纯 JavaScript。一些较大的依赖（例如有上百个模块的组件库）处理的代价也很高。依赖也通常会存在多种模块化格式（例如 ESM 或者 CommonJS）。
+            >    依赖平时很少改。像组件库，可能拆成上百个模块，还混有CommonJS、UMD。
             >
-            >    Vite将会使用`esbuild`预构建依赖。esbuild 使用 Go 编写，并且比以 JavaScript 编写的打包器预构建依赖快 10-100 倍。
+            >    预构建时转成ESM，合并小模块，减少首次加载的请求数。
             >
             >    利用HTTP头的`Cache-Control: max-age=31536000,immutable`进行强缓存。
             >2. 源码
             >
-            >    通常包含一些并非直接是 JavaScript 的文件，需要转换（例如 JSX，CSS 或者 Vue/Svelte 组件），时常会被编辑。同时，并不是所有的源码都需要同时被加载（例如基于路由拆分的代码模块）。
+            >    JSX、CSS、Vue/Svelte组件要转换，改得又频繁。
             >
-            >    Vite 以 `原生 ESM` 方式提供源码。这实际上是让浏览器接管了打包程序的部分工作：Vite 只需要在浏览器请求源码时进行转换并按需提供源码。根据情景动态导入代码，即只在当前屏幕上实际使用时才会被处理。
+            >    e.g. 首页和详情页按路由懒加载。只打开首页，Vite先转换浏览器请求的模块，等进详情页再处理对应的源码。
             >
             >    利用HTTP的`304 Not Modified`进行协商缓存。
             ></details>
 
-            快速的冷启动能力，提供了快速的开发体验。在开发阶段使用原生ES6 Module直接引入模块，而不需要像Webpack和Rollup一样进行打包，从而提供了更快的热重载和构建速度。
-        2. 生产环境中，使用 Rollup/Rolldown 体系打包（具体取决于 Vite 版本）
+            所以冷启动时，不用等所有页面打完包才能看首页。
+        2. 生产环境中，Vite 7 默认使用 Rollup，Vite 8 改用 Rolldown 打包。[Vite 8 发布说明](https://vite.dev/blog/announcing-vite8)
 
             >1. 因为每个模块引用都需要 ES Module 网络请求，网络请求开销大，所以生产环境仍使用打包方式。
             >2. Vite 需要兼顾插件生态、产物优化和浏览器兼容性，不能只用 esbuild 的速度作为唯一目标。
-    2. 适用于中小型项目，特别是基于现代浏览器的单页应用（SPA）或中小型网站开发。
+    2. 常用于现代浏览器上的单页应用（SPA）等。项目大了，先测启动、页面首次加载和热更新各要多久。
 
-    - 缺点：开发模式依赖原生 ESM 请求，依赖数量很大或网络条件差时仍可能有请求开销；开发和构建之间存在一定差异，需要关注只在生产构建暴露的问题。
+    - 模块一多、网络一慢，开发时的请求开销就明显了。开发和生产走的流程有差异，上线前还得验一次生产包。
 
 >4. [esbuild](https://github.com/evanw/esbuild)
 >
@@ -870,16 +855,16 @@ App级别的复杂应用（开发、打包）——webpack/Rspack 等。JS库级
 >    **零配置**的打包工具，适用于小型项目、静态网页或需要快速上手的场景。
 >6. [Bun](https://github.com/oven-sh/bun)
 >
->    是像 Node.js、Deno 一样的现代 **JS 运行时**，也内置打包器、转译器、任务运行器和 npm 客户端，可作为部分 Node.js 场景的替代选项。兼容性、生态和线上基线仍需按项目验证。Zig 编写。
+>    用Zig写的**JS运行时**，和Node.js、Deno同类。内置打包、转译、任务执行和npm客户端。替换Node.js前，先验证项目依赖和线上环境。
 >7. [Turbopack](https://turbo.build/pack/docs)
 >
->    针对JS和TS优化的增量打包器，**Rust**编写。高度优化的机器代码和低级增量计算引擎，可以**缓存**到单个函数的级别。一旦Turbopack执行了一项任务，它就再也不会这样做了。特点是快。
+>    用**Rust**写的JS、TS增量打包器。计算结果能缓存到函数级别。改一个文件，只重新算受影响的部分。
 >8. Rspack
 >
 >    **Rust**编写的Web构建工具，意在用更快、更直接的方式取代Webpack。
 >9. ~~Grunt~~
 >
->    是一个任务执行者（和npm中`package.json`的`scripts`类似，相当于其进化版，弥补其不足），大量现成的插件封装了常见的任务，也能管理任务之间的依赖关系，自动化执行依赖的任务，每个任务的具体执行代码和依赖关系写在配置文件`Gruntfile.js`。
+>    用 `Gruntfile.js` 把任务和依赖关系写好，执行任务时自动先跑它依赖的任务。常用任务有现成插件。
 >
 >    >缺点是集成度不高，要写很多配置后才可以用，无法做到开箱即用。
 >9. ~~gulp~~

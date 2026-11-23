@@ -1,31 +1,36 @@
 ### 虚拟列表模拟长列表方案
->1. 长列表问题：页面等待时间长，白屏时间久，用户体验差；CPU计算能力不够，滑动会卡顿；GPU渲染能力不够，页面会跳屏；RAM内存容量不够，浏览器会崩溃。
->2. 长列表解决：
->
->    1. 滚动加载：一屏触底再请求下一屏数据。
->    2. 虚拟列表：处理用户滚动时，只改变列表在可视区域的渲染部分，使用padding、translate来让渲染的列表偏移到可视区域中，不可见区域的节点被删除释放内存。每行高度一致简化计算，或每行高度增删时计算。
 
-1. H5
+接口分了页，怎么越滚节点还越多？**滚动加载**只管何时取下一页，**虚拟列表**才管哪些行留在 DOM 里。两者能一起用。节点少了，取回的数据仍可能占内存。[Vue 的长列表性能说明](https://vuejs.org/guide/best-practices/performance.html#virtualize-large-lists)
 
-    0. 可视区、缓冲区、空节点（也可以用父节点padding等替代）；若滚动到一个元素离开可视区范围内时，则 删除上缓冲区顶上的一个元素 并 增加下缓冲区底下的一个元素；滚动时、节点增删时，顶部和底部空节点或父节点padding变化；
+#### H5 等高行怎么算
 
-        >注意：滚动事件节流、浏览器渲染前事件`requestAnimationFrame`。
-    1. 方案一：
+竖向列表从第 0 行算起，每行等高（含间距）。行高和可视区高度都大于 0，行数和上下缓冲的行数都是非负整数。拖滚动条可能一下跨几百行，所以每次按当前位置重算整个区间，只增删一行会错。
 
-        元素不脱离文档流。
-    2. 方案二：
+```js
+// 返回 [start, end)，可直接用于 rows.slice(start, end)
+function visibleRange(count, rowHeight, scrollTop, viewportHeight, buffer = 2) {
+  const maxTop = Math.max(0, count * rowHeight - viewportHeight);
+  const top = Math.min(Math.max(0, scrollTop), maxTop);
+  const start = Math.max(0, Math.floor(top / rowHeight) - buffer);
+  const end = Math.min(count, Math.ceil((top + viewportHeight) / rowHeight) + buffer);
+  return [start, end];
+}
 
-        元素脱离文档流；撑开容器后（容器也需要随着滚动变化，让用户能根据滚动条感知滚动距离），用滚动事件触发节点的`transform: translate`（或`absolute`对应的`top/down/left/right`）。
-2. 类RN（前端维护逻辑，客户端上屏）
+visibleRange(0, 40, 0, 80);       // [0, 0)，空列表
+visibleRange(100, 40, 80, 80, 0); // [2, 4)，底边刚好贴着行 4，行 4 不可见
+visibleRange(100, 40, 85, 80, 0); // [2, 5)，行 2 和行 4 都只露出一部分
+visibleRange(100, 40, 3920, 80);  // [96, 100)，底部保留上方两行缓冲
+```
 
-    1. 方案一：
+怎么让滚动条保持正确的总高度？
 
-        仅按照前端方案处理（虚拟DOM 翻译成 调用Native组件渲染上屏），不关注客户端优化。
-    2. （方案一的优化）方案二：
+- **留在文档流。** 顶部空出 `start * rowHeight`，底部空出 `(count - end) * rowHeight`，中间正常排版。
+- **脱离文档流。** 容器撑到 `count * rowHeight`，渲染区绝对定位到顶部，再下移 `start * rowHeight`。
 
-        利用Native支持的长列表组件优化（如：`<ListView>`已在Native层面处理客户端视图复用等长列表相关逻辑）。
-    3. （方案二的优化）方案三：
+行高不固定怎么办？先估算没渲染过的行高，渲染后用实测值替换，累加后定位首尾行。e.g. 上方有张图片加载后把那一行撑高了 30px，要保持眼前这行的位置，就得让滚动位置也补上这 30px。浏览器已经自动补过的别重复加。尺寸变了重算偏移，滚动时区间边界变了才更新节点。`requestAnimationFrame` 把 DOM 更新放到绘制前，仅包一层通常不会降低滚动回调频率。[MDN 滚动事件说明](https://developer.mozilla.org/en-US/docs/Web/API/Document/scroll_event#scroll_event_throttling)
 
-        >`<ListView>`的视图复用只体现在终端视图优化上，前端的视图描述（虚拟Dom、渲染树等）没有实现复用，大量的列表依然会在前端维持着大量的数据，导致内存占用、阻塞与终端交互。
+#### 类 RN（前端维护逻辑，客户端上屏）
 
-        （参考vue的`v-for`的方式，）通过前端分离数据源和视图模板（前端不进行渲染，改成只传递 数据和模板 给Native），省去前端渲染列表的虚拟dom开销、减少与终端交互的数据量。
+1. 前端按上面的方法算区间，只把区间内的视图描述交给客户端。
+2. 排查内存时两边分开看。Native 可能已经复用原生视图，JS 却还一次建了整张表的视图描述。
+3. 如果慢在 JS 建节点或跨端传输，且 Native 组件支持，可以只传数据和行模板，让客户端按需生成行。

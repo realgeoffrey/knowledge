@@ -14,12 +14,14 @@
 1. [校验文件哈希](#校验文件哈希)
 1. [查看本机 IP](#查看本机-ip)
 1. [执行或加载脚本](#执行或加载脚本)
+1. [`make` 和 `Makefile`](#make-和-makefile)
 1. [Shell 类型与登录 Shell](#shell-类型与登录-shell)
 1. [Shell 启动配置文件](#shell-启动配置文件)
 1. [查看端口、网络连接和进程](#查看端口网络连接和进程)
 1. [查看磁盘空间占用](#查看磁盘空间占用)
 1. [创建文件](#创建文件)
 1. [查看文件](#查看文件)
+1. [识别文件类型（`file`）](#识别文件类型)
 1. [清空文件内容](#清空文件内容)
 1. [查看 group、user](#查看-groupuser)
 1. [指令的别名](#指令的别名)
@@ -27,7 +29,6 @@
 1. [`sleep`](#sleep)
 1. [`xargs`](#xargs)
 1. [批量删除文件](#批量删除文件)
-
 1. [`read`](#read)
 1. [`sed`](#sed)
 1. [`ln`](#ln)
@@ -65,7 +66,7 @@ time 「命令」
 ```shell
 command -v 「命令」  # 输出将被执行的路径或定义（POSIX 推荐）
 type -a 「命令」     # 列出同名别名、函数、内建与可执行文件
-which 「命令」       # 仅查 PATH 中的可执行文件，看不到别名/函数
+which 「命令」       # 行为因 Shell 而异，Zsh 内建 which 也能显示别名和函数
 ```
 
 #### 网络连接测试
@@ -85,8 +86,7 @@ which 「命令」       # 仅查 PATH 中的可执行文件，看不到别名/�
     发 ICMP 回显请求，看可达性、延迟、丢包；不代表带宽。ICMP 无端口概念，不能测端口；目标禁 ICMP 时也会“不通”。
 
     ```shell
-    ping -c 4 「域名或IP」   # Linux / 多数环境：发 4 次后退出
-    ping -c 4 「域名或IP」   # macOS 同样支持 -c；不写 -c 会一直 ping 直到 Ctrl+C
+    ping -c 4 「域名或IP」   # macOS、Linux 发 4 次后退出，不写 -c 通常会持续到 Ctrl+C
     ```
 2. `curl`
 
@@ -95,14 +95,16 @@ which 「命令」       # 仅查 PATH 中的可执行文件，看不到别名/�
     ```shell
     curl "「URL」"                                      # 响应体
     curl -i "「URL」"                                   # 响应头 + 响应体
-    curl -I "「URL」"                                   # 仅响应头（HEAD）
+    curl -I "「URL」"                                   # 发 HEAD 请求，服务端可能不支持
+    curl -sS -D - -o /dev/null "「URL」"                 # 发 GET 请求，打印响应头，丢弃响应体
     curl -L "「URL」"                                   # 跟随重定向
     curl -o "「文件」" "「URL」"                        # 下载到文件
     curl -H '「请求头: 值」' "「URL」"                  # 设置请求头
-    curl -X 「方法，如 POST」 -d '「body」' "「URL」"   # 方法与请求体
+    curl -H 'Content-Type: application/json' -d '{"id":42}' "「URL」"  # POST JSON
     curl -g "「URL」"                                   # 不解析 URL 中的 `{}`、`[]`
     curl -x http://127.0.0.1:8899 "「URL」"              # 经 HTTP 代理
     ```
+    >脚本里只看 `curl` 的退出码，可能把 HTTP 404 也当成成功。`curl --fail-with-body -sS "「URL」"`（7.76.0+）遇到 404 会保留响应体并返回退出码 `22`。还要看状态码时，加 `-w '\n%{http_code}\n'`。
 3. `nc` / `telnet`
 
     测 TCP 端口是否可连。`telnet` 明文，勿用于真实登录；端口检测优先 `nc`。
@@ -135,7 +137,7 @@ nslookup -type=AAAA 「域名」
 
 dig 「域名」 AAAA
 
-ping6 「域名」    # macOS（也可用 ping -6）
+ping6 「域名」    # macOS
 ping -6 「域名」  # Linux
 curl -6 "「URL」"
 ```
@@ -176,11 +178,11 @@ scp -r -P 「端口号」 「来源目录」 「目标路径」
 
 #### 同步文件（夹）
 ```shell
-rsync -av --progress 「来源路径」 「目标路径」
-rsync -avn 「来源路径」 「目标路径」   # dry-run：只预览，不真正写
+rsync -avn "「来源路径」" "「目标路径」"   # dry-run：先预览
+rsync -av --progress "「来源路径」" "「目标路径」"
 ```
 
-后续同步只传差异。源路径末尾有 `/` 表示“同步目录**内容**”，无 `/` 表示“同步目录**本身**”（目标下多一层同名目录）。
+看源路径最后的 `/`。目标目录已存在时，`src/` 把内容放进去，`src` 多套一层同名目录。默认按大小和修改时间跳过未变文件。远程可只传变化的数据块，本地默认整文件复制。
 
 #### 图形界面文件上传/下载（[lrzsz](https://www.ohse.de/uwe/software/lrzsz.html)）
 ```shell
@@ -214,11 +216,11 @@ passwd                 # 改当前用户密码
     ```shell
     # macOS
     md5 「文件」
-    md5 -s 「字符串」    # 或 echo -n 「字符串」 | md5
+    md5 -s 「字符串」    # 或 printf '%s' '「字符串」' | md5
 
     # Linux
     md5sum 「文件」
-    echo -n 「字符串」 | md5sum
+    printf '%s' '「字符串」' | md5sum
 
     # Windows PowerShell / cmd.exe
     certutil -hashfile 「文件」 MD5
@@ -235,7 +237,7 @@ passwd                 # 改当前用户密码
     ```shell
     # macOS、Linux（默认算法多为 SHA-1，校验请显式指定）
     shasum -a 256 「文件」
-    echo -n 「字符串」 | shasum -a 256
+    printf '%s' '「字符串」' | shasum -a 256
     # -a：1（默认）、224、256、384、512、512224、512256
     # Linux 也可：sha256sum / sha512sum 等
 
@@ -247,8 +249,8 @@ passwd                 # 改当前用户密码
     ```shell
     # 字符串
     printf '%s' '字符串' | base64
-    printf '%s' '5a2X56ym5LiyCg==' | base64 -d  # Linux
-    printf '%s' '5a2X56ym5LiyCg==' | base64 -D  # macOS
+    printf '%s' '5a2X56ym5Liy' | base64 -d  # Linux
+    printf '%s' '5a2X56ym5Liy' | base64 -D  # macOS
 
     # 文件
     base64 「文件」                 # Linux 编码
@@ -295,6 +297,83 @@ bash "「路径/脚本.sh」"  # 显式用 Bash，无需执行权限
 # Bash/Zsh 等价：source "「路径/脚本.sh」"
 ```
 
+#### `make` 和 `Makefile`
+
+`make` 读取当前目录的 `Makefile`，按依赖关系执行命令。`make build` 中的 `build` 是项目自定义的目标名。
+
+规则写成 `目标: 依赖项1 依赖项2`。先检查依赖，再决定是否执行目标下的命令。依赖项可省略，命令另起一行，默认以一个 **制表符（Tab）** 开头。
+
+**编译并运行 C 程序**
+
+安装 GNU Make 和 C 编译器 `cc` 后，在空目录下新建以下两个文件。
+
+`hello.c`
+
+```c
+#include <stdio.h>
+int main(void) { puts("Hello"); }
+```
+
+`Makefile`
+
+```makefile
+.DEFAULT_GOAL := build
+.PHONY: build run
+
+build: hello
+
+hello: hello.c
+	cc -o $@ $<
+
+run: build
+	./hello
+```
+
+**为什么运行两次，只编译一次？**
+
+`make run` 沿着 `run → build → hello → hello.c` 查找依赖，再从源文件开始逐层处理。
+
+1. **编译**　`hello` 不存在，或 `hello.c` 比它新时，才执行 `cc -o hello hello.c`。`$@` 表示当前目标，`$<` 表示第一个依赖项。
+2. **构建**　`build` 没有自己的命令。`hello` 准备好，构建就完成了。
+3. **运行**　`run` 是伪目标。每次构建成功后，`make run` 都会执行 `./hello`。
+
+```shell
+make run          # 首次编译并运行
+make run          # 源文件未变，只运行
+touch -m hello.c  # 只更新修改时间，内容不变
+make -n run       # 预览将执行的编译和运行命令
+make              # 本例等同于 make build，按需编译，不运行
+```
+
+**哪些变化会触发重建？**
+
+- **文件目标**按修改时间判断。目标不存在，或任一普通依赖文件比目标新，就会重建。若项目还有 `hello.h`，可写成 `hello: hello.c hello.h Makefile`，让头文件或 `Makefile` 的改动也触发重建。
+- **伪目标**每次都视为需要更新。`build: hello` 中，伪目标 `build` 不会强制重编 `hello`。
+- **依赖方向也很重要**。若 `hello` 依赖伪目标 `prepare`，写成 `hello: hello.c prepare` 就会每次重编。若只需先完成准备工作，写成 `hello: hello.c | prepare`。
+
+**顶部常见声明**
+
+下表前两项是特殊变量，`:=` 表示立即赋值。其余是特殊目标。
+
+| 写法 | 作用 |
+|---|---|
+| `.DEFAULT_GOAL := build` | 指定直接运行 `make` 时的默认目标 |
+| `SHELL := /bin/bash` | 指定执行命令的 Shell |
+| `.PHONY: build run` | 声明伪目标，避免同名文件或目录导致命令被跳过 |
+| `.NOTPARALLEL:` | 禁止本次构建并行执行，即使指定了 `-j` |
+| `.NOTPARALLEL: build` | GNU Make 4.4 起只让 `build` 的直接依赖串行执行，旧版会全局禁用并行 |
+| `.ONESHELL:` | 同一目标的多行命令共用一个 Shell，`cd` 对后续行生效（GNU Make 3.82 起） |
+| `.SILENT:` | 隐藏命令，保留输出 |
+| `.IGNORE:` | 忽略命令错误，可能掩盖构建失败 |
+| `.DELETE_ON_ERROR:` | 命令失败时删除本次改动的目标文件 |
+| `.PRECIOUS: app.o` | 构建中断时保留 `app.o` |
+| `.DEFAULT:` | 找不到构建规则时使用的后备命令 |
+| `.SUFFIXES:` | 清空隐式规则的后缀列表 |
+
+**常见用途**
+
+C/C++ 项目、Linux 内核和嵌入式固件用它做增量构建。多语言项目用它统一命令，例如用 `make build` 依次执行 `pnpm build` 和 `mvn package`。
+
 #### Shell 类型与登录 Shell
 1. 查看系统允许使用的登录 Shell
 
@@ -327,7 +406,7 @@ vi ~/.zprofile    # 登录
 
 # Bash
 vi ~/.bashrc        # 交互式非登录
-vi ~/.bash_profile  # 登录（若无此文件，部分系统会读 ~/.profile）
+vi ~/.bash_profile  # 登录（依次查找 ~/.bash_profile、~/.bash_login、~/.profile，读取第一个可读文件）
 
 # 改完立即生效，或重开终端
 source "「刚修改的配置文件」"
@@ -397,7 +476,7 @@ source "「刚修改的配置文件」"
     >已存在则只更新时间戳。
 2. `vi 「文件名」`
 
-    >不存在则创建后编辑。
+    >文件不存在时，先在编辑器里打开空缓冲区，执行 `:w` 保存时才创建文件。
 3. `printf '%s\n' '「内容」' > "「文件名」"`
 
     >已存在则覆盖内容；追加用 `>>`。
@@ -418,6 +497,26 @@ source "「刚修改的配置文件」"
 - 查看文件属性
 
     `ls -lh 「文件名」`
+
+#### 识别文件类型
+
+`file` 根据文件内容等特征识别格式，可用来核对文件扩展名或查看可执行文件的架构。
+
+```shell
+file "「文件路径」"              # 显示文件类型
+file -L "「符号链接路径」"        # 跟随符号链接，检查它指向的文件
+file -b "「文件路径」"           # 只输出识别结果，省略文件名
+file --mime-type "「文件路径」"  # 输出 MIME 类型，例如 image/png
+```
+
+- e.g.
+
+    ```shell
+    # 检查 SDKMAN 默认目录中的 Corretto 21，版本标识按实际安装的版本替换
+    file -L "$HOME/.sdkman/candidates/java/21.0.13.1.2-amzn/bin/java"
+    ```
+
+    在 macOS 上，输出 `arm64` 表示 Apple Silicon 版，`x86_64` 表示 Intel 版。`universal binary` 表示同一个文件包含输出中列出的多个架构。
 
 #### 清空文件内容
 >会覆盖原内容且通常不可恢复。先确认路径，必要时 `cp "「文件名」" "「文件名」.bak"`。
@@ -456,7 +555,7 @@ alias cproj='cd "「很长的路径」"'
 
 alias 「自定义命令名」      # 打印该别名定义
 
-# 别名后的参数追加到替换后的命令；别名体内不能用 $1 等位置参数
+# 别名后的参数追加到替换后的命令。别名没有自己的 $1、$2
 
 unalias 「自定义命令名」
 ```
@@ -537,13 +636,15 @@ sleep 「秒数」           # 延迟后再继续；多数实现支持小数，�
 ```
 
 #### `xargs`
-将标准输入转为命令行参数。
+将标准输入转为命令行参数，参数过多时分批执行。传文件名时用 `-0` 读取 NUL 分隔的输入，可保留文件名里的空格和换行。
 
 ```shell
-printf '%s\0' '1.txt' '2.txt' '3.txt' | xargs -0 touch  # -0 正确处理空格/特殊字符
-# 每批一个参数示例：
-# find . -name '*.log' -print0 | xargs -0 -n1 rm
+printf '%s\0' 'first file.txt' '-draft.txt' | xargs -0 touch --
+find . -type f -name '*.log' -print0 | xargs -0 -n 1 ls -ld  # 每次传一个文件
+find . -type f -name '*.log' -exec ls -ld {} +              # 批量传参，无匹配则跳过
 ```
+
+GNU `xargs` 在空输入时默认仍执行一次，需加 `-r` 才跳过。macOS 的系统 `xargs` 默认跳过。处理 `find` 的结果时，两边都可以用 `-exec ... {} +`。[GNU Findutils 手册](https://www.gnu.org/software/findutils/manual/html_node/find_html/xargs-options.html)
 
 #### 批量删除文件
 ```shell
@@ -557,15 +658,15 @@ find . -type f -name "「文件名或通配模式」" -delete
 >以下为 Bash 语法；Zsh 等部分选项含义不同。通常加 `-r`，避免把 `\` 当转义。
 
 ```shell
-# 按 IFS 拆分赋给变量；无变量名时用 REPLY
-read -r 「变量名，默认 REPLY」
+# 指定变量名时按 IFS 拆分；省略变量名时整行存到 REPLY
+read -r 「变量名」
 read -r -t 「秒数」 「变量名」          # 超时
-read -r -p '「提示信息」' 「变量名」  # 提示
+read -r -p '「提示信息」' 「变量名」  # 输入来自终端时才显示提示
 read -r -a 「数组名」                   # 从下标 0 起
-read -r -n 「字符数」 「变量名」       # 读满指定字符数
+read -r -n 「字符数」 「变量名」       # 最多读指定字符数，遇到行结束符可提前返回
 read -r -e 「变量名」                  # 启用 Readline
-read -r -d '「结束符」' 「变量名」      # 读到指定结束符
-read -r -s 「变量名」                  # 不回显（密码）
+read -r -d '「结束符」' 「变量名」      # 取参数的首字符作结束符，-d '' 表示 NUL
+read -r -s 「变量名」                  # 终端输入不回显（密码）
 read -r -u 「文件描述符」 「变量名」   # 从指定 fd 读
 ```
 
@@ -576,13 +677,13 @@ read -r -u 「文件描述符」 「变量名」   # 从指定 fd 读
 
     filename='「文件绝对路径」'
 
-    while IFS= read -r myline; do
+    while IFS= read -r myline || [[ -n $myline ]]; do
       printf '%s\n' "$myline"
     done < "$filename"
     ```
 
 #### `sed`
-`sed` 默认逐行处理并打印到标准输出，不改原文件；加 `-i` 才就地改。macOS 为 BSD `sed`，`-i` 后必须跟备份后缀参数（可为空字符串）；Linux GNU `sed` 的 `-i` 语法不同。
+`sed` 默认逐行处理，结果写到标准输出。加 `-i` 才改原文件。macOS 的 BSD `sed` 要在 `-i` 后传备份后缀（可传空串），Linux 的 GNU `sed` 写法不同。
 
 ```shell
 # 先预览，不改原文件
@@ -596,17 +697,23 @@ sed -i '' 's/「匹配内容」/「修改内容」/g' "「原文件」"  # 不�
 sed -i.bak 's/「匹配内容」/「修改内容」/g' "「原文件」"
 sed -i 's/「匹配内容」/「修改内容」/g' "「原文件」"  # 不备份
 
-# 匹配内容含 / 时换分隔符
-sed "s#abc/def#${变量名}#g" "文件1" > "文件2"
+# 匹配内容含 / 时换分隔符；替换值里的 &、反斜杠和分隔符仍需转义
+replacement=xyz
+sed "s#abc/def#${replacement}#g" "文件1" > "文件2"
 ```
 
 #### `ln`
 ```shell
 ln "「源文件」" "「目标文件」"             # 硬链接：同 inode，不复制内容
 ln -s "「源文件/目录」" "「目标链接」"  # 符号链接：存路径，源移动/删除后可能失效
+
+# 当前目录下有 notes.txt 和 links/，从 links/ 往上找 notes.txt
+ln -s ../notes.txt links/notes.txt
 ```
 
 >硬链接不能跨文件系统，通常也不能指向目录；符号链接可以。
+
+符号链接中的相对路径从链接所在的目录起算。`ln -s` 即使成功，目标路径也可能不存在，用 `readlink 「目标链接」` 查看记录的路径。[GNU Coreutils 手册](https://www.gnu.org/software/coreutils/manual/html_node/ln-invocation.html)
 
 #### `vi`
 1. `:set nu` 显示行号；`:set nonu` 关闭
@@ -617,7 +724,7 @@ ln -s "「源文件/目录」" "「目标链接」"  # 符号链接：存路径�
     `:%s/内容1/内容2/g` 全文全部替换
 
 #### Shell环境的运行参数
-- `set` 改当前 Shell 选项；子 Shell 会继承，新开的独立 Shell 不一定继承。
+- 以下按 Bash 说明。`set` 改当前 Shell 的选项。`( 命令 )` 通常继承这些设置，另起 `bash` 则按启动参数和环境配置。命令替换 `$(...)` 默认还会清除 `-e`（POSIX 模式或开启 `inherit_errexit` 时除外）。
 
     1. [`set`](https://ss64.com/bash/set.html) + 配置项
 
@@ -637,7 +744,7 @@ ln -s "「源文件/目录」" "「目标链接」"  # 符号链接：存路径�
 -u          # 展开未设置变量时报错；非交互式常退出。或 -o nounset
 +u          # 默认；取消 -u。或 +o nounset
 
--x          # 执行前打印命令行（前缀由 PS4 决定，常见为 +）。或 -o xtrace
+-x          # 打印展开后的命令，可能把密钥等写进日志。或 -o xtrace
 +x          # 默认；取消 -x。或 +o xtrace
 
 -e          # 未在条件等上下文中处理的命令非 0 则退出（例外较多）。或 -o errexit

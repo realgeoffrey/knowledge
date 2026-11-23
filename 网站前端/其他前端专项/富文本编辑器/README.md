@@ -3,7 +3,7 @@
 
 ## 目录
 1. [富文本编辑器实现方式](#富文本编辑器实现方式)
-1. [我的富文本编辑器实现（`contenteditable` + `document.execCommand`）](#我的富文本编辑器实现contenteditable--documentexecCommand)
+1. [我的富文本编辑器实现（`contenteditable` + `document.execCommand`）](#我的富文本编辑器实现contenteditable--documentexeccommand)
 
 ---
 >富文本、纯文本、markdown。
@@ -13,79 +13,68 @@
 
 1. `contenteditable` + `document.execCommand`
 
-    如：[wangEditor](https://github.com/wangeditor-team/wangEditor)
+    早期实现可看 [wangEditor](https://github.com/wangeditor-team/wangEditor) 的旧版本。
 
->注意`document.execCommand`浏览器兼容性，目前已废弃
-
-2. `contenteditable` + `getSelection` + `Range`
-3. DOM实现
+    >`document.execCommand` 已废弃。有些老项目保留它，是因为浏览器能把这些编辑操作记进撤销历史。直接改 DOM 时，要自己验证撤销、重做能否按预期工作。
+2. `contenteditable` + `getSelection()` + `Range`，自己处理选区和插入位置。
+3. 自己维护文档模型，把内容和选区的变化映射到 DOM。
 4. Canvas
 
     如：[腾讯文档](https://docs.qq.com/)
 
-难度升序，自由度降序：`contenteditable`+`document.execCommand` < `contenteditable`+`getSelection`+`Range` < DOM实现 ≪ Canvas
+从内置命令到自己用 Canvas 排版，能定制的越多，要自己管的也越多，e.g. 选区、输入法、无障碍。
 
 ### 我的富文本编辑器实现（`contenteditable` + `document.execCommand`）
->富文本编辑器（rich text editor）：一种可内嵌于浏览器，所见即所得（what you see is what you get，WYSIWYG）的文本编辑器。
+>富文本编辑器（rich text editor）在浏览器里就能做到所见即所得（what you see is what you get，WYSIWYG）。
 
-1. 标签、样式注意：
+1. 标签和样式
 
-    1. 除了要检测用户输入标签的闭合性之外，还要注意富文本编辑器的祖先元素不要用`<li>`嵌套。
+    1. 粘贴列表时，检查 `<li>` 有没有包在 `<ol>` 或 `<ul>` 里。编辑器本身嵌在 `<li>` 里，还要试试插入、回车、退格，看看列表层级会不会跑到编辑区外面。
+    2. CSS reset 可能清掉 `<em>` 的斜体、`<ol>` 的编号、`<ul>` 的项目符号。要在 [富文本内重载开启它们的默认效果](../../初始化模板/cssReset.scss#L63-L79) 或自定义样式。
+    3. 富文本表格常用 `cellspacing`、`border`、`bordercolor`。全局写 `border: 0;` 会盖掉表格边框，所以 [不要重置`table,tbody,tfoot,thead,tr,th,td`的`border`属性](../../初始化模板/cssReset.scss#L26-L27)。
+2. 编辑 `contenteditable="true"` 里的内容
 
-        因为代码中若有单独的`<li>`（没有嵌套`<ol>`或`<ul>`），则会「越级」到跟祖先级`<li>`同级的内容。
-    2. 大部分富文本会用`<em>`、`<ol>`、`<ul>`等标签来表示**斜体**、**有序序列**、**无序序列**，因此若用CSS重置了以上标签的样式后，则要在[富文本内重载开启它们的默认效果](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/初始化模板/cssReset.scss#L63-L79)（或定制效果）。
-    3. 大部分富文本会在`<table>`上使用`cellspacing`、`border`、`bordercolor`属性设置表格，又因为设置了`border: 0;`的表格无法重载开启以上属性作用，所以CSS重置时[不要重置`table,tbody,tfoot,thead,tr,th,td`的`border`属性](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/初始化模板/cssReset.scss#L26-L27)。
-2. 针对`contenteditable="true"`的DOM内容：
+    1. 老项目要把当前段落改成二级标题，可试 `document.execCommand('formatBlock', false, 'h2')`。
 
-    1. 整个块级元素修改，可用：`document.execCommand('formatBlock', false, '<块级标签名>')`，再设置元素的样式。
-
-        >如：「小字体」的块级内容，就可以用`document.execCommand('formatBlock', false, '<h6>')`，然后设置`h6`的小字体样式。
-    2. 内部可以嵌入`contenteditable="false"`的DOM：
-
-        1. 不可编辑此嵌入DOM的文本。
-        2. 编辑器的删除功能不方便删除此嵌入DOM，需要额外实现删除此嵌入DOM功能（如：点击删除整个DOM）。
-        3. 此嵌入DOM恢复原本逻辑交互（如：若是`<a>`，则可以跳转、hover变成鼠标手型）。
-    3. 插入一个不可编辑卡片的方式：
-
-        1. 插入一个`contenteditable="false"`的DOM。
-        2. 插入一个动态生成的卡片样子的`<img>`。
-3. 实现方式：
+        >只想让字小一点，给段落加样式。用了 `<h6>`，读屏时这段就成了六级标题。
+    2. 嵌入 `contenteditable="false"` 的节点，文字不能改，原有交互还能用，e.g. `<a>` 能跳转，悬停出现手型。整块不好删，可以另加点击删除。
+    3. 不可编辑的卡片可以用上面的节点，也可以动态生成一张卡片图插入 `<img>`。
+3. 怎么插入内容
 
     1. 使用原生[`document.execCommand`](https://developer.mozilla.org/zh-CN/docs/Web/API/Document/execCommand)操作`contenteditable="true"`的DOM内容（或`document.designMode === 'on'`的整个文档、`某iframe.contentDocument.designMode === 'on'`的整个`<iframe>`）。
 
         >如：[pell](https://github.com/jaredreich/pell)。
 
-        大部分是添加`指定的几种标签`和`style`的方式进行展示，因此只需定制富文本内指定的几种标签的样式。
+        同一个命令在不同浏览器里生成的标签和 `style` 可能不同。把内容存下来，重新打开，再检查显示结果。
 
         - <details>
 
-            <summary><code>document.execCommand</code>原生支持添加的标签</summary>
+            <summary>老项目里常见的编辑结果</summary>
 
             1. `<b>`或`<strong>`
             2. `<i>`或`<em>`
             3. `<u>`
             4. `<strike>`或`<s>`
-            5. `<pre>`、`<blockquote>`、`<h1>`~`<h6>`、`<p>`、等块级标签
+            5. `<pre>`、`<blockquote>`、`<h1>`~`<h6>`、`<p>` 等块级标签
             6. `<ul>`、`<ol>`、`<li>`
             7. `<img>`
             8. `<a>`
             9. `<hr>`
             10. `<sub>`、`<sup>`
-            11. `<table>`
-            12. `<font>`
-            13. `<small>`、`<big>`
+            11. `<font>`
+
             </details>
 
-            >若要插入其他标签、或修改HTML属性（`style`、`class`等）、或插入整个DOM，则可以用`document.execCommand('insertHTML', false, 'HTML内容')`。
-    2. 修改、插入DOM的方式模拟实现DOM的编辑。
+            >e.g. 插入整张表格，可把清洗后的 HTML 交给 `document.execCommand('insertHTML', false, html)`。别假定每种标签都有对应的编辑命令。
+    2. 自己修改、插入 DOM 实现编辑。
 
         >如：[quill](https://github.com/quilljs/quill)。
 
         除了添加标签和`style`之外，还会额外添加`class`和DOM（需自定义样式）。
 
-- 总结：
+- 做完怎么验？
 
-    1. 支持插入定制的HTML标签；控制标签和属性的白名单，避免xss。
-    2. 复制-粘贴监控。
-    3. 聚焦点的储存。
-    4. 浏览器兼容性。
+    1. **复制、粘贴。** 从网页和办公软件粘贴带链接、图片和嵌套列表的内容。插入和回显前用可靠的 HTML 清洗工具限制标签、属性和 URL 协议。服务端也要校验。
+    2. **选区。** 选中半句话，点工具栏加粗。焦点移到按钮上，原来的选区还在吗？编辑区没重建时可保存、恢复 `Range`。重建过就按文档里的位置重新定位。
+    3. **输入法。** 用拼音选词，按回车确认时别误提交。在 `compositionstart` 到 `compositionend` 之间避免重写整个编辑区。
+    4. **撤销、重做。** 输入、粘贴、改格式，再逐步撤销和重做。除了内容，也看光标位置。换目标浏览器再走一遍。

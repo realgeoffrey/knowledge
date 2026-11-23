@@ -1,9 +1,12 @@
 # 低代码
 
 ## 目录
-1. [](#)
+1. [低代码引擎](#低代码引擎)
 
 ---
-<https://github.com/alibaba/lowcode-engine>
+### 低代码引擎
+以 [LowCodeEngine](https://github.com/alibaba/lowcode-engine) 为例，搭建者在设计器中选择组件、配置属性和事件，保存的是页面描述（schema）。渲染器读取这份描述，找到对应组件，生成实际页面。
 
-todo
+e.g. 按钮把 `text` 改名为 `label`。设计器里新拖的按钮有字，去年发布的页面却只剩一个空框。旧 schema 里存的还是 `text`。
+
+自定义组件和业务逻辑仍由开发者维护。升级时要么兼容旧字段，要么按版本迁移 schema。拿一份旧页面走一遍加载、编辑、保存、再打开，连同事件绑定一起验。

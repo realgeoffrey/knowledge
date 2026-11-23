@@ -5,26 +5,24 @@
 
 ---
 ### [Docker](https://www.docker.com/)使用
->1. 虚拟机：虚拟出一套硬件，运行一个完整的操作系统，然后在这个系统上安装和运行软件。
->2. 容器：没有自己的内核、没有虚拟出硬件，容器内应用直接运行在宿主机（host machine）的内核（容器化技术并不是模拟的一个完整操作系统）。
+>虚拟机有一套虚拟硬件，跑完整操作系统。Linux 容器共享 Docker Engine 所在的 Linux 内核。macOS 上这层内核由 Docker Desktop 的 Linux 虚拟机提供。
 
-1. 核心概念
-
-    1. 镜像（Image）
-    2. 容器（Container）
-    3. 仓库（Repository）
+1. 仓库（Repository）存镜像（Image），用镜像启动容器（Container）。同一镜像能启动多个容器。
 2. [Docker命令](https://docs.docker.com/reference)
 
-    >支持传参模式：`--key=value`或`--key value`。
+    >支持 `--key=value` 或 `--key value`。下文单列的 `-a`、`-q` 等是上一条命令的可选参数，e.g. `docker ps -a`。清理资源前先用 `docker context ls` 核对目标，还要留意 `DOCKER_HOST`、`DOCKER_CONTEXT` 或命令行参数有没有切换到远程主机。
 
     1. 安装、启动
 
         ```shell
-        # 安装。或官网安装（https://www.docker.com/products/docker-desktop）
-        curl -fsSL https://get.docker.com/ | sh
+        # 受支持的 Linux 发行版，限开发、测试环境。macOS 可安装并启动 Docker Desktop
+        # 在空目录下载，先核对脚本内容和来源，再预览安装步骤
+        curl -fsSL https://get.docker.com/ -o get-docker.sh
+        sh ./get-docker.sh --dry-run
+        # 确认步骤适合当前环境，再去掉 --dry-run 安装（需要管理员权限）
 
-        # 启动
-        service docker start
+        # 使用 systemd 的 Linux 上启动 Docker Engine（需要管理员权限）
+        sudo systemctl start docker
 
         # 安装信息
         docker info
@@ -36,7 +34,7 @@
 
             1. Linux：`/etc/docker/daemon.json`
             2. Windows：`%programdata%\docker\config\daemon.json`
-            3. macOS：Docker Desktop -> Preferences -> Docker Engine
+            3. macOS：Docker Desktop -> Settings -> Docker Engine
         2. 配置项
 
             1. 镜像源：`"registry-mirrors" : ["镜像源地址"]`
@@ -54,13 +52,13 @@
         -q      # 仅显示镜像ID
 
 
-        # 删除镜像（需要此镜像没有在容器中使用）
+        # 删除本地镜像或标签。同一镜像有多个标签时，按标签删除只移除该标签
         docker rmi 「镜像ID或镜像名」
         -f      # 强制删除
-        # 删除所有：`docker rmi $(docker images -a -q)`
+        # 不影响远程仓库。停止的容器也可能仍引用这个镜像
 
         # 删除悬空镜像（没有仓库名或标签的镜像，`<none>`）
-        docker images prune
+        docker image prune
         -f      # 不提示确认
         -a      # 删除所有未使用的镜像，而不仅仅是悬空的镜像
         --filter    # 过滤器
@@ -88,38 +86,38 @@
         docker load --input=「地址/文件.tar」
 
 
-        # 导出 容器的文件系统 到本地文件
+        # 导出容器的文件系统，不含挂载卷里的数据。挂载点下导出的是被遮住的原目录内容
         docker export --output=「地址/文件.tar」 「容器ID或容器名」
 
         # 导入本地文件到镜像
         docker import 「地址/文件.tar 或 URL 或 -」 [「Docker源地址/用户名/镜像名:tag名」]
         ```
 
-        >镜像是 根文件系统更改 和 在容器运行时中使用的相应执行参数 的有序集合。镜像通常包含堆叠在彼此之上的分层文件系统的联合。镜像没有状态，它永远不会改变。
+        >要搬运镜像，用 `save` 和 `load`，能保留镜像层和启动配置。`export` 和 `import` 搬的是容器文件系统，重新导入时不会自动恢复原来的镜像层、`CMD` 或 `ENTRYPOINT`。两种方式都不能代替卷备份。
     3. 用镜像启动一个容器
 
-        >用镜像启动一个容器时，会新增一个**可写**层到镜像层的顶部，称之为容器层，容器的所有操作都基于容器层。
+        >用镜像启动一个容器时，会在镜像层顶部新增一个**可写**的容器层。写入挂载路径的数据则保存到对应的挂载中。
 
         `docker run [「参数」] 「镜像名或ID」 [「命令」 [「命令参数」]]`
 
         >容器参数必须加在`run`和`镜像名或ID`之间。
 
-        1. `-p=「（宿主机IP + ）宿主机端口」:「容器端口」`
+        1. `-p=「[宿主机IP:]宿主机端口」:「容器端口」`
 
-            容器暴露端口（把宿主机的端口与容器的端口关联起来）。可以设置多个，e.g. `-p 1234:8080 -p 3333:3000`。
+            省略宿主机 IP 默认绑定所有接口。仅供本机使用时写 `-p 127.0.0.1:1234:8080`。Docker Engine 28.0.0 之前，同一二层网段的其他主机仍可能访问。映射多个本机端口可写 `-p 127.0.0.1:1234:8080 -p 127.0.0.1:3333:3000`。[Docker 端口发布说明](https://docs.docker.com/engine/network/port-publishing/)
 
             ><details>
             ><summary>e.g.</summary>
             >
-            >1. 宿主机监听80端口、配置转发xxx.com到1234端口，hosts配置：`127.0.0.1 xxx.com`，容器docker监听宿主机1234端口映射到容器内部4321端口（`-p=1234:4321`）。
-            >2. 宿主机请求xxx.com：hosts到127.0.0.1:80->端口转发到127.0.0.1:1234->1234端口被docker镜像监听，转发到镜像内的4321端口，镜像内处理返回。
+            >1. 容器里的 Web 服务监听 `0.0.0.0:4321`，启动容器时加 `-p 127.0.0.1:1234:4321`。宿主机的 hosts 写 `127.0.0.1 app.test`。
+            >2. 在本机访问 `app.test:1234`，请求就到了容器的 4321 端口。hosts 只负责域名解析。想省掉 HTTP 端口号，还得在宿主机 80 端口配置反向代理转到 `127.0.0.1:1234`，或直接把容器端口发布到本机 80 端口。
             ></details>
 
             1. `-P`
 
-                随机宿主机端口:Dockerfile的EXPOSE。
+                将 `EXPOSE` 等声明的端口发布到宿主机随机端口，用 `docker port 容器名` 查看映射。
 
-            >相同的宿主机端口，不能被同时启动。
+            >同一个宿主机 IP 和 TCP 端口不能同时发布给两个容器。
         2. `-d`
 
             后台方式运行。
@@ -128,17 +126,17 @@
             设置容器内环境变量。若没有 ~~`=`~~，则使用宿主环境的环境变量值；若没有 ~~`=`~~ 且宿主环境没有这个环境变量值，则不设置。
         4. `-it`
 
-            使用交互方式运行，进入容器主shell进程（exit会使容器停止）。
+            保持标准输入打开（`-i`）并分配伪终端（`-t`）。以 shell 作为主进程时，退出它会使容器停止。
 
             >e.g. `docker run -it 「镜像名或ID」 /bin/bash或/bin/sh`
         5. `--rm`
 
-            若容器退出，则自动删除容器。
+            容器退出时自动删除容器及其关联的匿名卷。命名卷和绑定挂载的宿主机文件会保留。
         6. `-v=[「宿主机目录或文件 或 数据卷名字」:]「容器内目录或文件」`
 
-            宿主机与容器创建数据卷。
-
-            >若`数据卷名字`不存在，则会自动创建一个命名数据卷。
+            - `-v /data`：匿名卷。配合 `--rm` 使用时，退出容器就可能丢数据。
+            - `-v my-data:/data`：命名卷。若 `my-data` 不存在则自动创建，下次启动容器挂载同名卷可继续用。
+            - `-v /srv/data:/data`：绑定挂载宿主机的 `/srv/data`。
         7. `--volumes-from=「容器ID或容器名」`
 
             容器间共用数据卷。从另一个容器中挂载已创建好的数据卷。
@@ -157,7 +155,7 @@
 
             1. `--link=「容器ID或容器名」`
 
-                在容器的hosts中，增加一个映射：`「容器桥接ip到容器ID或容器名」 「容器ID或容器名」`（如：`172.1.2.3 tomcat002`这样就可以在当前容器中`ping tomcat002`成功，可以单向连接到tomcat002）。
+                默认 bridge 上的旧式链接会在接收方容器中加入对端的 hosts 映射。使用自定义 bridge 网络时，同一网络内的容器可直接通过容器名或网络别名互访。[Docker 旧式链接说明](https://docs.docker.com/engine/network/links/)
             2. `--dns=`
             3. `--network=「none|bridge（默认）」|host|container:「容器ID或容器名」|「用户自定义」`
 
@@ -180,29 +178,20 @@
 
             增加Linux能力、去除Linux能力。
 
-    - 持久化存储：宿主机中的一个目录或文件。用于容器数据持久化 或 （外部服务与容器内部、容器间）数据同步。
+    - **持久化存储**　挂载能让宿主机和容器共享数据。多个容器可挂同一个卷，一个容器也能挂多个卷。
 
-        1. Docker容器中产生的数据 与 宿主机 互相同步。
-        2. 一个数据卷可以同时被多个容器同时挂载（容器间数据同步）。
-        3. 一个容器也可以被挂载多个数据卷。
-
-        >容器不运行也可以正常同步。
+        >没带 `--rm` 启动时，`docker stop` 会保留容器和卷。`docker export` 的 tar **不含卷数据**。卷要单独备份，试着恢复到新卷再核对。
 
         1. 命名数据卷（Named Volumes）
 
             `docker volume create/ls/inspect/rm/prune`
+
+            >默认把空卷挂到已有文件的容器目录时，Docker 会先把这些文件复制到卷里。以后复用这个非空卷，即使换了镜像，挂载处看到的还是卷里的内容。
         2. 绑定挂载（Bind Mounts）
 
-            - 挂载时文件或文件夹覆盖问题：
-
-                1. 文件夹
-
-                    1. 允许不存在的文件夹或存在的空文件夹挂载进container。
-                    2. container中对应的文件夹将被清空覆盖或新建。
-                2. 文件
-
-                    1. 禁止将不存在的文件挂载进container。
-                    2. container中对应的文件将被覆盖或新建。
+            - 源路径在 Docker 守护进程所在的主机上。挂载默认可写，只读配置文件可用 `-v /srv/app.conf:/app/app.conf:ro`。
+            - 源路径不存在时，`--mount type=bind` 默认报错，`-v` 却会建目录。**要挂文件，先在宿主机建好文件。**
+            - 挂载期间，目标位置看到的是宿主机内容。容器目录原内容被遮住了，用同一镜像另起一个不挂载的容器就能看到。
 
         - 对比
 
@@ -213,7 +202,7 @@
             | Populates new volume with container contents | yes | no |
             | Supports Volume Drivers | yes | no |
 
-        3. tmps mounts（Linux）
+        3. tmpfs mounts（Linux）
         4. named pipes（Windows）
 
         >[Docker: storage](https://docs.docker.com/storage/)
@@ -231,10 +220,9 @@
             -q      # 仅显示容器ID
 
 
-            # 删除容器（不能删除正在运行的容器）
+            # 默认删除已停止的容器，容器可写层的数据也会删除
             docker rm 「容器ID或容器名」
-            -f      # 强制删除
-            # 删除所有：`docker rm $(docker ps -a -q)`
+            -f      # 强制终止并删除运行中的容器，进程没有正常退出的机会
 
             # 删除所有停止的容器
             docker container prune
@@ -245,13 +233,13 @@
             # 启动容器
             docker start 「容器ID或容器名」
 
-            # 停止容器（`-t=「时间 默认10」`：若超时未能关闭则强制kill）
+            # 停止容器。-t 指定等待秒数，超时后强制终止。没另设超时时，Linux 容器默认 10 秒，Windows 容器默认 30 秒
             docker stop 「容器ID或容器名」
 
             # 强制直接关闭容器
             docker kill 「容器ID或容器名」
 
-            # 关闭容器，内部的文件也不会被清除。除非把容器删除，否则无论容器是否运行，文件都存在，并且文件都可以被宿主机拷贝
+            # 容器停止但尚未删除时，仍可用 docker cp 拷贝容器可写层里的文件
 
             # 重启容器（无论容器是否已启动）
             docker restart 「容器ID或容器名」
@@ -259,10 +247,10 @@
         2. 进入容器shell
 
             ```shell
-            # shell进入容器内（创建新终端进程）
-            docker exec -it 「容器ID或容器名」 /bin/bash或/bin/sh
+            # 在运行中的容器里另起一个 shell，退出它通常不影响主进程。镜像里要有对应的 shell
+            docker exec -it 「容器ID或容器名」 /bin/sh
 
-            # shell进入容器内（进入容器主shell进程，exit会使此容器的主shell进程停止，从而使此容器停止）
+            # 连接到容器主进程的标准输入、输出和错误；若主进程是交互式 shell，exit 会停止容器
             docker attach 「容器ID或容器名」
             ```
         3. 查看：
@@ -272,7 +260,7 @@
                 ```shell
                 docker logs 「容器ID或容器名」
                 -t      # 展示时间戳
-                -f      # 流式输出（文件改动后重新输出）
+                -f      # 持续输出容器的新日志
                 --tail=「数字」 # 最后n条日志
                 ```
             2. 容器底层基础信息
@@ -300,11 +288,11 @@
             ```
     5. 容器网络
 
-        >docker使用linux桥接，宿主机是一个Docker容器的网桥：docker0。docker中所有的网络接口都是虚拟的（转发效率高）。私网地址、公网地址。
+        >Linux 上默认 bridge 网络通常使用宿主机的 docker0 网桥；Docker Desktop 的 Linux 网桥位于虚拟机内。
 
         `docker network create/connect/disconnect/inspect/ls/prune/rm`
 
-        1. 若两个容器在同一个网络上，则它们可以相互通信。否则它们就不能通信。
+        1. 默认配置下，同一 bridge 网络内的容器可直接通信；不同 bridge 网络间可通过已发布的宿主机端口通信。
         2. 将容器设置在网络上的两种方法：
 
             1. 在开始时分配它
@@ -316,36 +304,34 @@
 
         >[Docker: network](https://docs.docker.com/network/)。
 
-    - Prune一切
+    - 批量清理未使用的资源
 
         ```shell
-        # all stopped containers
-        # all networks not used by at least one container
-        # all dangling images
-        # all build cache
+        # 默认清理已停止的容器、未使用的自定义网络、悬空镜像和未使用的构建缓存
         docker system prune
         -f      # 不提示确认
         -a      # 删除所有未使用的镜像，而不仅仅是悬空的镜像
         --filter    # 过滤器
-        --volumes   # 增加Prune volumes
+        --volumes   # 同时清理未被容器引用的数据卷，范围取决于 Engine API 版本
         ```
+
+        **用 `--volumes` 前先查客户端实际用的 API 版本和要保留的卷。** Docker Engine 23.0 引入的 API 1.42 起，只清理未被容器引用的匿名卷。API 1.41 及更早版本还可能删掉未引用的命名卷，包括删数据库容器后留下的数据卷。[Docker Engine API 版本记录](https://docs.docker.com/reference/api/engine/version-history/#v142-api-changes)
 
     6. 新建、提交镜像
 
-        >Docker源：[Docker Hub](https://hub.docker.com/)是Docker公司官方提供的公共容器镜像注册中心；[harbor](https://github.com/goharbor/harbor)是开源的企业级容器镜像注册中心，提供私有的容器镜像仓库解决方案。
+        >[Docker Hub](https://hub.docker.com/) 是 Docker 官方公共镜像注册中心。[Harbor](https://github.com/goharbor/harbor) 是开源的企业级镜像注册中心，可自建私有仓库。
 
         - 登录、登出
 
             ```shell
             # 登录
-            docker login [--username=「用户名」 --password=「密码」 「Docker源地址」]
+            docker login [「Docker源地址」]  # 交互登录；自动化可用 --username 和 --password-stdin
 
             # 登出
             docker logout [「Docker源地址」]
 
 
-            # 查看登录信息
-            cat ~/.docker/config.json
+            # 登录配置文件为 ~/.docker/config.json，可能含凭据，请勿公开其内容。
             ```
 
         1. 根据容器创建新镜像
@@ -362,7 +348,7 @@
         2. 推送镜像到远程仓库
 
             ```shell
-            # （除非是认证的组织）镜像名必须包含用户名的namespace，如：`你的账户名/镜像名`
+            # 推送到 Docker Hub 时使用有推送权限的个人或组织命名空间，如 `账户名/镜像名:标签`
             docker push 「镜像名，如：Docker源地址/用户名/镜像名:tag名」
             ```
 
@@ -372,27 +358,34 @@
 
         1. `docker build [「参数」] 「路径（如：.） 或 URL 或 -」`
 
-            通过Dockerfile和构建上下文（context），Docker守护进程（daemon）**逐一**执行指令，最终创建一个镜像。
+            通过Dockerfile和构建上下文（context）构建镜像；BuildKit 可并行构建互不依赖的阶段。
 
             1. `-f 「文件路径」`
 
-                设置Dockerfile的文件路径（默认当前目录下的`Dockerfile`）。
+                默认取构建上下文根目录的 `Dockerfile`。e.g. 在项目根目录执行：
+
+                ```shell
+                docker build ./backend                   # 用 ./backend/Dockerfile
+                docker build -f ./Dockerfile ./backend    # 用项目根目录的 Dockerfile
+                ```
+
+                >两种写法的构建上下文都是 `./backend`，所以 `COPY . .` 的来源相同。
             2. `-t 「用户名/镜像名[:「tag，如：1.0.0」]」`
 
                 创建镜像的名字。可以同时添加多个：`-t xx -t xx`。
             3. `--target 「多阶段构建的名字」`
 
-                在构建具有多个构建阶段的Dockerfile时，可用于按名称将中间构建阶段指定为生成镜像的**最终阶段**。目标阶段之后的命令将被跳过（依旧会从Dockerfile的第一行开始按顺序执行指令至目标阶段结束）。
+                将指定阶段作为最终镜像。BuildKit 仅构建该阶段及其依赖阶段。
             4. `--build-arg 「名」=「值」`
 
-                传入Dockerfile构建参数。构建时，docker无法获得系统环境变量，需要传入（`ARG`）或者构建文件自己声明（`ENV`）。
+                传入 Dockerfile 用 `ARG` 声明的构建参数。`ARG` 默认不会变成容器的环境变量，但值可能留在镜像历史或构建元数据里。令牌、密码等用 BuildKit 的 secret 挂载传给需要它的 `RUN`，别写进 `ARG`、`ENV` 或镜像文件。
 
             - 构建上下文
 
-                当发出`docker build` + `「路径」`命令时，「路径」称为构建上下文。（无论Dockerfile实际位于何处，）「路径」中的文件和目录的所有递归内容都将作为构建上下文发送到Docker守护进程。
+                `docker build 「路径」`以该目录为构建上下文；`.dockerignore`排除的文件不供普通 `COPY` 或 `ADD` 使用。
         2. `.dockerignore`
 
-            忽略文件（命令行操作 以及 Dockerfile的`ADD`和`COPY` 时忽略的文件/文件夹）。
+            默认读构建上下文根目录的 `.dockerignore`。上例要排除 `node_modules`，可以写进 `./backend/.dockerignore`。若还为指定的 Dockerfile 配了同名的 `.dockerignore` 文件（e.g. `Dockerfile.dockerignore`），后者优先。
         3. 指令书写
 
             ```shell
@@ -403,11 +396,11 @@
 
             # 指令不区分大小写。惯例是将它们大写以更轻松地将它们与参数区分开
 
-            # 每条指令都是独立的，上一条指令不会影响下一条指令，因此`RUN`、`cd`等对下一条指令没有任何影响
+            # 同一阶段会保留文件系统变更；单条 RUN 中的 cd 不会改变下一条 RUN 的工作目录，可用 WORKDIR 设置
 
             # 指令语法：INSTRUCTION arguments
 
-            FROM        # 来源的基础镜像（最基本镜像：scrach） 或 （多阶段构建的）之前阶段
+            FROM        # 来源的基础镜像（最基本镜像：scratch） 或 （多阶段构建的）之前阶段
                         # 单个Dockerfile文件可以包含多个FROM指令从而进行多阶段构建
                         # + `as 「名字」`用于指定多阶段构建的某一阶段名字，作用：
                         #   1. `docker build`+`--target=「名字」`设置为最终阶段
@@ -419,20 +412,19 @@
 
             LABEL       # 向镜像添加元数据
 
-            EXPOSE      # 设置对外暴露端口（用于运行时`-P`的端口。运行时`-p`会覆盖掉`EXPOSE`）
+            EXPOSE      # 声明容器监听的端口；-P 发布声明的端口，-p 可显式发布任意容器端口
                         # 可以设置多个：e.g. `EXPOSE 8080 3000`或多个EXPOSE指令
 
             ENV         # 构建时，设置环境变量。e.g. `ENV xx=「值」`
                         # 定义后使用：`${变量名}`或`$变量名`。`\`转义的不会去使用变量：`\${xx}`或`\$xx`
                         # 一个ENV命令结束后的下一条才能使用之前设置的环境变量
-                        # 能够使用变量的指令：ADD COPY ENV EXPOSE FROM LABEL STOPSIGNAL USER VOLUME WORKDIR ONBUILD
                         # 构建时存在 且 镜像启动的容器也会保留（环境变量）
 
             ARG         # `docker build` + `--build-arg 「名」=「值」`传入的键-值
                         # e.g. 定义：ARG key1[=「默认值」]；使用：$key1
                         # 仅构建时存在，不会保留到容器中（不写入环境变量）
 
-            ADD         # 添加文件（若是压缩文件则自动解压出）。从 构建上下文 向 镜像 操作
+            ADD         # 添加文件；默认自动解包可识别的本地 tar 归档（含受支持的压缩格式）
 
             COPY        # 将文件拷贝到镜像中。从 构建上下文 向 镜像 操作
                         # `--from=「多阶段构建的序号（从0开始）或名字，其他镜像」`：
@@ -442,7 +434,7 @@
                         #   https://stackoverflow.com/questions/31528384/conditional-copy-add-in-dockerfile
                         # 添加的同名文件夹会合并，同名文件以之后操作的覆盖之前的
 
-            VOLUME      # 设置卷，挂载主机目录
+            VOLUME      # 声明容器内的卷挂载点；宿主机源路径在运行时指定
 
             WORKDIR     # 设置当前工作目录。若提供了相对路径，则相对于前一条WORKDIR指令的路径
                         # 建议仅用绝对路径；建议替代难以维护的`cd`，如：`RUN cd ... && ...`
@@ -457,95 +449,57 @@
 
             SHELL
 
-            CMD         # 指定这个容器启动时运行的命令。运行容器时追加的指令，会覆盖CMD
-                        # 为了避免容器一启动运行完命令就停止，需要在最后添加占据前台的命令
+            CMD         # 默认命令，或提供给 exec 形式 ENTRYPOINT 的默认参数。镜像名后的命令和参数会替换 CMD
+                        # 主进程退出，容器就停止。一次性任务执行完即可退出，长期运行的服务让服务进程在前台运行
 
-            ENTRYPOINT  # 指定这个容器启动时运行的命令。运行容器时追加的指令，不会覆盖ENTRYPOINT，而是添加在最后
+            ENTRYPOINT  # 指定这个容器启动时运行的命令。exec 形式会接收运行时参数；shell 形式会忽略 CMD 或运行时追加的参数
             ```
 
-            1. 一个Docker镜像由**只读**层（layer）组成，每个层代表一个Dockerfile指令。这些层是堆叠的，每一层都是前一层变化的增量。
+            1. Docker 镜像的文件系统由**只读**层叠加而成。`RUN`、`COPY`等可产生文件系统层，`CMD`等仅改变镜像配置。
 
-                应尽量减少层数，因此尽量合并指令（如：利用`&&`写命令，合并多个`RUN`为单个`RUN`）。
+                需清理的临时文件应在创建它们的同一条 `RUN` 中删除，避免留在前一层。
 
                 ><details>
                 ><summary>e.g.</summary>
                 >
-                >```shell
-                >FROM ubuntu:18.04       # 1. `FROM` creates a layer from the ubuntu:18.04 Docker image.
-                >COPY . /app             # 2. `COPY` adds files from your Docker client’s current directory.
-                >RUN make /app           # 3. RUN builds your application with make.
-                >CMD python /app/app.py  # 4. CMD specifies what command to run within the container.
+                >```dockerfile
+                >FROM python:3.13-slim
+                >WORKDIR /app
+                >COPY . .
+                >CMD ["python", "app.py"]
                 >```
                 ></details>
-            2. 当运行一个镜像并生成一个容器时，会在层的顶部添加一个新的**可写**层（“容器层”）。对正在运行的容器所做的所有更改，例如写入新文件、修改现有文件和删除文件，都将写入此可写容器层。
+            2. 镜像上方是每个容器自己的**可写层**。没挂载的路径，增删改文件都记在这一层。
         4. 多阶段构建
 
-            多阶段构建允许大幅减少最终镜像的大小，而无需费力减少中间层和文件的数量。因为镜像是在构建过程的最后阶段构建的，所以可以通过利用构建缓存来最小化镜像层。
+            多阶段构建时，可将编译产物复制到独立的运行时阶段，让编译器和中间文件留在构建阶段。
         5. 多服务执行
 
-            >为了从Docker中获得最大收益，请避免一个容器负责整个应用程序的多个方面。可以使用用户定义的网络和共享数据卷连接多个容器。
-
-            1. 把多服务放在一个脚本中，用`CMD`运行这个脚本。
-            2. 或 使用其他守护进程管理多服务（如：supervisord等），用`CMD`运行这个守护进程。
+            优先把服务拆成多个容器，用自定义网络和共享卷连接。确实要在一个容器里跑多个服务，可让 `CMD` 启动脚本或 supervisord 等守护进程。
 
     7. 扫描镜像
 
-        >订阅收费内容。
+        >使用 [Docker Scout](https://docs.docker.com/scout/quickstart/) 检查镜像中软件包的已知漏洞。
 
-        1. 推送Docker Hub之前自动触发
+        1. 在已开启 Scout 分析的 Docker Hub 仓库中，推送镜像后会触发分析。
         2. 或 主动运行命令
 
             ```shell
-            # 扫描需要登录，如：https://app.snyk.io/
-            docker scan --login
-
             # 扫描镜像
-            docker scan 「镜像名」
+            docker scout cves 「镜像名」
             ```
 
 ### 在k8s中使用
-1. 单个服务打包成docker镜像，可运行在容器内；
-2. 每个Pod包含1个或多个容器，负载均衡可设置根据QPS或根据CPU负载来增减Pod；
-3. 启动Pod会暴露一个内网IP/端口；
-4. 运维配置域名解析到负载均衡服务，负载均衡服务配置指向运行的Pod的IP/端口。
+Docker 把服务和依赖打成镜像，方便创建和管理容器。Kubernetes（K8s）负责编排、部署、服务发现、负载均衡和扩缩容。
 
-- k8s与docker关系
-
-    1. docker
-
-        一种开源的容器化技术，关键概念：镜像、容器、仓库。能提供隔离的容器化服务，方便快速创建和管理容器。
-    2. k8s
-
-        用于自动部署、扩展和管理“容器化（containerized）应用程序”的开源系统。提供丰富的功能，如：自动伸缩、服务发现、负载均衡、容器编排等。
-    3. pod
-
-        1. pod是k8s调度的最小单元。
-        2. 1个pod可以包含1个或多个容器，可以理解为pod是容器集合。
-        3. pod相当于逻辑主机；pod内的容器可以共享相同的ip和端口空间。
+1. **调度谁？** 最小单位是 Pod。一个 Pod 像一台逻辑主机，里面一个或多个容器共享 IP 和端口空间。
+2. **请求去哪儿？** Pod 重建后 IP 可能变，Service 给它们一个稳定入口。默认的 `ClusterIP` 供集群内访问。要对外提供服务，还得配置相应的入口，e.g. 负载均衡器。
+3. **跑几份？** HPA 可以按指标调整副本数。按 CPU 利用率扩缩容，要能获取资源指标，还得给相关容器设置 `resources.requests.cpu`，作为计算利用率的基准。按 QPS 扩缩容，则要另行提供相应的指标。
 
 ### Docker优势、劣势
-1. 轻量级和快速启动：
-
-    （相比传统虚拟机虚拟一整套硬件和操作系统，再在上面安装和运行软件，）Docker容器共享宿主机的操作系统内核，因此更轻量级、启动速度非常快，通常只需几秒钟就能启动一个容器。
-
-    >1. 性能开销：Docker容器运行在宿主机操作系统上，容器与宿主机共享操作系统内核。这种共享机制可能导致一些性能开销，尤其是在高负载和资源密集型应用的情况下。
-    >
-    >2. 不适合全虚拟化应用：Docker容器主要适用于应用程序的封装和部署，但对于某些需要完全虚拟化的应用（如某些操作系统级别的任务），容器化方案可能不太适合。
-2. 高度可移植性：
-
-    Docker容器提供了一致的运行时环境，可以在不同的操作系统、不同的云平台和不同的物理机上运行。容器化应用程序可以在开发、测试和生产环境之间轻松迁移，减少了因环境差异而引起的问题。
-3. 应用程序隔离性：
-
-    每个 Docker 容器运行在独立的用户空间中，相互之间具有良好的应用程序隔离性。这意味着容器中的应用程序不会相互干扰，一个容器中的问题不会影响到其他容器或宿主机。
-
-    >1. 安全性挑战：尽管Docker容器提供了一定的隔离性，但由于容器共享操作系统内核，容器内部的潜在安全漏洞可能会影响整个宿主机系统。
-    >
-    >2. 复杂网络配置：在复杂的网络环境下，容器之间的网络配置和通信可能会变得复杂，需要一些额外的配置和管理。
-4. 灵活的扩展和分发：
-
-    Docker容器使用镜像作为应用程序的构建和分发单元。镜像是一个可重复构建的、可分享的文件，可以快速部署和复制容器。容器可以根据负载需求进行动态伸缩，使应用程序具备弹性和可扩展性。
-
-    >1. 持久化存储管理：Docker容器默认情况下是临时的，容器内部的文件系统和数据通常会随着容器的销毁而消失。对于需要持久化存储的应用程序，需要额外的配置和管理，如：使用数据卷或网络存储解决方案。
-5. 依赖管理和版本控制：
-
-    Docker容器明确定义了应用程序及其依赖的版本关系，使得依赖管理和版本控制更加简单。容器化应用程序可以明确指定所需的软件库、工具和配置，确保在不同环境中的一致性运行。
+| 好处 | 限制 |
+| --- | --- |
+| 共享内核，比完整虚拟机轻，容器通常几秒就能启动 | 高负载、资源密集型应用仍有开销。需要完整虚拟化的系统级任务不一定适合 |
+| 镜像能固定库、工具和配置版本，减少开发、测试、生产的环境差异 | 内核和 CPU 架构要兼容。跨架构可用多平台镜像或模拟 |
+| 每个容器有独立用户空间 | 资源和内核仍共享。一个容器耗尽内存会影响其他容器，漏洞也可能波及宿主机。复杂网络要另配和维护 |
+| 镜像可重复构建和分发，配合编排系统按负载增减副本 | 容器删掉，可写层的数据也跟着消失。要保留就用数据卷或网络存储 |

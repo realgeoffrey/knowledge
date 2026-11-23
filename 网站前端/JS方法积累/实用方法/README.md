@@ -1,7 +1,7 @@
 # JS实用方法
 
 ## 目录
-1. 根据UA或浏览器特性判断
+1. [根据UA或浏览器特性判断](#根据ua或浏览器特性判断)
 
     1. [判断所在系统](#原生js判断所在系统)
     1. [判断Android版本号](#原生js判断android版本号)
@@ -9,10 +9,10 @@
     1. [判断移动平台](#原生js判断移动平台)
     1. [判断ie6、7、8、9版本](#原生js判断ie6789版本)
     1. [判断ie所有版本](#原生js判断ie所有版本)
-1. `键-值`操作
+1. [`键-值`操作](#键-值操作)
 
     1. [判断是否存在某cookie](#原生js判断是否存在某cookie)
-1. 事件相关
+1. [事件相关](#事件相关)
 
     1. [绑定、解绑事件](#原生js绑定解绑事件)
     1. [阻止冒泡和阻止浏览器默认行为](#原生jsjquery阻止冒泡和阻止浏览器默认行为)
@@ -22,14 +22,14 @@
     1. [触摸屏模拟点击事件（消除「延时300毫秒后才触发click事件」，使点击事件提前触发）](#原生js触摸屏模拟点击事件消除延时300毫秒后才触发click事件使点击事件提前触发)
     1. [判断事件在浏览器是否存在](#原生js判断事件在浏览器是否存在)
     1. [根据滚动方向执行函数](#原生js根据滚动方向执行函数)
-1. 数字操作
+1. [数字操作](#数字操作)
 
     1. [科学计数法转换成字符串的数字](#原生js科学计数法转换成字符串的数字)
     1. [不同进制数互相转换](#原生js不同进制数互相转换)
     1. [选取范围内随机值](#原生js选取范围内随机值)
     1. [选取范围内多个随机值](#原生js选取范围内多个随机值)
     1. [阿拉伯数字转中文](#原生js阿拉伯数字转中文)
-1. 字符串操作
+1. [字符串操作](#字符串操作)
 
     1. [转化为码元/码点、反转字符串、字符串长度、所占字节数](#原生js转化为码元码点反转字符串字符串长度所占字节数)
     1. [字符串匹配、替换](#原生js字符串匹配替换)
@@ -41,17 +41,17 @@
     1. [格式化文件大小](#原生js格式化文件大小)
     1. [单词首字母大写](#原生js单词首字母大写)
     1. [文件扩展名/文件后缀](#原生js文件扩展名文件后缀)
-1. 数组操作
+1. [数组操作](#数组操作)
 
     1. [数组去重（项为对象）](#原生js数组去重项为对象)
     1. [数组去重](#数组去重)
     1. [数组删去某值](#数组删去某值)
     1. [数组的某项插入某位置](#数组的某项插入某位置)
     1. [声明某长度并设定值的数组](#声明某长度并设定值的数组)
-1. JSON数据处理
+1. [JSON数据处理](#json数据处理)
 
     1. [2个JSON对象的深比较，返回2个JSON的属性并集](#2个json对象的深比较返回2个json的属性并集)
-1. 功能
+1. [功能](#功能)
 
     1. [用请求图片作log统计](#原生js用请求图片作log统计)
     1. [验证邮箱有效性](#原生js验证邮箱有效性)
@@ -68,7 +68,7 @@
     1. [写入剪切板](#原生js写入剪切板)
     1. [React组件业务类似Promise.all的效果](#react组件业务类似promiseall的效果)
     1. [判断是否有循环引用](#原生js判断是否有循环引用)
-1. DOM相关
+1. [DOM相关](#dom相关)
 
     1. [DOM展示或消失执行方法（IntersectionObserver）](#原生jsdom展示或消失执行方法intersectionobserver)
     1. [判断是否为`Node`、是否为`Element`](#原生js判断是否为node是否为element)
@@ -80,7 +80,7 @@
     1. [默认图组件](#react默认图组件)
     1. [溢出文本的省略](#原生js溢出文本的省略)
     1. [九宫格抽奖](#九宫格抽奖)
-1. 任务执行
+1. [任务执行](#任务执行)
 
     1. [sleep](#sleep)
     1. [轮询](#原生js轮询)
@@ -88,15 +88,15 @@
     1. [用`setTimeout`模拟`setInterval`](#原生js用settimeout模拟setinterval)
     1. [`requestAnimationFrame`的递归](#原生jsrequestanimationframe的递归)
     1. [`requestAnimationFrame`模拟`setTimeout`和`setInterval`](#原生jsrequestanimationframe模拟settimeout和setinterval)
-1. 算法思路
+1. [算法思路](#算法思路)
 
     1. [判断对象是否为空](#原生js判断对象是否为空)
     1. [无缝轮播](#无缝轮播)
     1. [获取某一位的数字](#获取某一位的数字)
-1. Node.js相关
+1. [Node.js相关](#nodejs相关)
 
     1. [确保文件夹存在](#确保文件夹存在)
-1. 其他
+1. [其他](#其他)
 
     1. [Office文件预览](#office文件预览)
 1. <details>
@@ -122,7 +122,7 @@
 
 ---
 ## 根据UA或浏览器特性判断
->更全面判断所在系统、浏览器：[bowser](https://github.com/lancedikson/bowser)。
+>UA 和 `navigator.platform` 可能被精简或伪装。下面只按常见格式推测，判断能否调用某项 API 时，优先检测该功能。更全面的解析可用[bowser](https://github.com/lancedikson/bowser)。
 
 ### *原生JS*判断所在系统
 ```js
@@ -135,7 +135,7 @@
 function detectOS (ua = window.navigator.userAgent, pf = window.navigator.platform) {
   let os = ''
 
-  if (/iPhone|iPad|iPod|iOS/.test(ua)) {    // fixme: 注意iOS13之后的iPad可能会判断为macOS
+  if (/iPhone|iPad|iPod|iOS/.test(ua)) {    // iPadOS 使用桌面版 UA 时可能被识别为 macOS
     os = 'iOS'
   } else if (/Android/.test(ua)) {
     os = 'Android'
@@ -145,18 +145,18 @@ function detectOS (ua = window.navigator.userAgent, pf = window.navigator.platfo
     if (pf === 'Mac68K' || pf === 'MacPPC' || pf === 'Macintosh' || pf === 'MacIntel') {    // pf.includes('Mac')
       os = 'macOS'
     } else if (pf === 'Win32' || pf === 'Windows') {
-      if (/Windows NT 5.0/.test(ua) || /Windows 2000/.test(ua)) {
+      if (/Windows NT 5\.0\b/.test(ua) || /Windows 2000/.test(ua)) {
         os = 'Win2000'
-      } else if (/Windows NT 5.1/.test(ua) || /Windows XP/.test(ua)) {
+      } else if (/Windows NT 5\.1\b/.test(ua) || /Windows XP/.test(ua)) {
         os = 'WinXP'
-      } else if (/Windows NT 5.2/.test(ua) || /Windows 2003/.test(ua)) {
+      } else if (/Windows NT 5\.2\b/.test(ua) || /Windows 2003/.test(ua)) {
         os = 'Win2003'
-      } else if (/Windows NT 6.0/.test(ua) || /Windows Vista/.test(ua)) {
+      } else if (/Windows NT 6\.0\b/.test(ua) || /Windows Vista/.test(ua)) {
         os = 'WinVista'
-      } else if (/Windows NT 6.1/.test(ua) || /Windows 7/.test(ua)) {
+      } else if (/Windows NT 6\.1\b/.test(ua) || /Windows 7/.test(ua)) {
         os = 'Win7'
-      } else if (/Windows NT 10.0/.test(ua) || /Windows 10/.test(ua)) {
-        os = 'Win10'
+      } else if (/Windows NT 10\.0\b/.test(ua) || /Windows 10/.test(ua)) {
+        os = 'Win10' // 沿用旧分类。Windows 11 的 UA 也可能是 Windows NT 10.0
       } else {
         os = 'Windows'
       }
@@ -170,19 +170,19 @@ function detectOS (ua = window.navigator.userAgent, pf = window.navigator.platfo
   return os
 }
 ```
->判断是WAP或PC：`if (/AppleWebKit.*Mobile/.test(window.navigator.userAgent)) { /* WAP */ } else { /* PC */ }`
+>旧项目常用 `/AppleWebKit.*Mobile/.test(navigator.userAgent)` 粗略判断移动端。做响应式布局优先看视口宽度，判断输入方式可用 `matchMedia("(pointer: coarse)")` 检测主要指针的精度。
 
 ### *原生JS*判断Android版本号
 ```js
 function versionAndroid (ua = window.navigator.userAgent) {
-  return ua.toLowerCase().match(/android (.*?);/)?.[1] || '';
+  return ua.match(/\bAndroid\s+(\d+(?:\.\d+)*)/i)?.[1] || '';
 }
 ```
 
 ### *原生JS*判断iOS版本号
 ```js
 function versionIOS (ua = window.navigator.userAgent) {
-  return ua.toLowerCase().match(/cpu iphone os (.*?) like mac os/)?.[1] || '';
+  return ua.match(/\bCPU (?:iPhone )?OS (\d+(?:_\d+)*)/i)?.[1] || ''; // e.g. 17_4_1
 }
 ```
 
@@ -222,7 +222,8 @@ function platform (ua = window.navigator.userAgent) {
 function isIE(num) {
     var dom = document.createElement('b');
 
-    dom.innerHTML = '<!--[if IE ' + num + ']><i></i><![endif]-->';
+    if (num != null && !/^[6-9]$/.test(String(num))) return 0;
+    dom.innerHTML = '<!--[if IE' + (num == null ? '' : ' ' + num) + ']><i></i><![endif]-->';
 
     return dom.getElementsByTagName('i').length;
 }
@@ -232,7 +233,7 @@ function isIE(num) {
 ```js
 /**
  * 判断ie所有版本
- * @returns {Number} - ie版本号 或 false
+ * @returns {Number|Boolean} - IE 或旧版 Edge 的版本号，其他浏览器返回 false
  */
 function detectIE() {
     var ua = window.navigator.userAgent;
@@ -255,7 +256,7 @@ function detectIE() {
     var edge = ua.indexOf('Edge/');
     if (edge > 0) {
 
-        /* Edge(ie 12+) 返回版本号 */
+        /* 旧版 EdgeHTML 浏览器，和 IE 是不同产品。Chromium 版 Edge 通常用 Edg/ */
         return parseInt(ua.substring(edge + 5, ua.indexOf('.', edge)), 10);
     }
 
@@ -268,11 +269,13 @@ function detectIE() {
 ## `键-值`操作
 
 ### *原生JS*判断是否存在某cookie
+>只检查当前文档能通过 `document.cookie` 读取的条目。`HttpOnly` 或不匹配当前域、路径的 cookie 读不到。
+
 ```js
 function hasCookie (checkKey) {
   checkKey = checkKey.toString()
 
-  var cookieArr = document.cookie.split('; '),
+  var cookieArr = document.cookie.split(/;\s*/),
     tempArr, key, value
 
   for (var i = 0, len = cookieArr.length; i < len; i++) {
@@ -292,7 +295,7 @@ function hasCookie (checkKey) {
   return false
 }
 ```
->全面操作cookie：[js操作cookie](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/废弃代码/README.md#原生js操作cookie)。
+>全面操作cookie：[js操作cookie](../废弃代码/README.md#原生js操作cookie)。
 
 ---
 ## 事件相关
@@ -310,7 +313,7 @@ var eventUtil = {
     addHandler: function (dom, type, handle) {
         if (typeof dom.addEventListener === 'function') {   /* DOM2级，除ie8- */
             dom.addEventListener(type, handle, false);
-        } else if (typeof dom.attachEvent === 'function') { /* 所有ie浏览器 */
+        } else if (dom.attachEvent) { /* 旧 IE */
             dom.attachEvent('on' + type, handle);   // 注意：传入的参数和this的兼容
         } else {    /* DOM0级，最早期的浏览器都支持 */
             dom['on' + type] = handle;
@@ -326,9 +329,9 @@ var eventUtil = {
     removeHandler: function (dom, type, handle) {
         if (typeof dom.removeEventListener === 'function') {
             dom.removeEventListener(type, handle, false);
-        } else if (typeof dom.detachEvent === 'function') {
+        } else if (dom.detachEvent) {
             dom.detachEvent('on' + type, handle);   // 注意：传入的参数和this的兼容
-        } else {
+        } else if (dom['on' + type] === handle) {
             dom['on' + type] = null;
         }
     }
@@ -336,6 +339,8 @@ var eventUtil = {
 ```
 
 ### *原生JS*、jQuery阻止冒泡和阻止浏览器默认行为
+>`preventDefault()` 要在可取消的事件、非 `passive` 的监听器里使用。原生 `addEventListener` 回调里只写 `return false` 不起作用。
+
 1. 阻止冒泡
 
     1. *原生JS*
@@ -403,12 +408,12 @@ var eventUtil = {
 
 ### *原生JS*事件代理
 ```js
-dom.addEventListener('事件名', function (e) {
-  const event = e || window.event
-  const target = event.target || event.srcElement // 兼容ie8-
-
-  // target为目标元素（捕获的终点、冒泡的起点）；可以用dom.matches(CSS选择器)判断是否是选择器
-  // 对target满足的元素进行操作
+// dom 是列表容器，按钮里可能还有图标、文字等子元素
+dom.addEventListener('click', function (e) {
+  if (!(e.target instanceof Element)) return
+  const button = e.target.closest('button[data-id]')
+  if (!button || button === dom || !dom.contains(button)) return
+  console.log(button.dataset.id)
 })
 ```
 
@@ -440,7 +445,7 @@ dom.addEventListener('事件名', function (e) {
 
 
         /* 使用测试 */
-        addEvent(document.getElementById('test'), 'keydown', checkKey);  // 上面绑定事件
+        eventUtil.addHandler(document.getElementById('test'), 'keydown', checkKey);  // 上面绑定事件
         ```
     2. jQuery
 
@@ -478,7 +483,7 @@ dom.addEventListener('事件名', function (e) {
 
 
         /* 使用测试 */
-        addEvent(document.getElementById('test'), 'keydown', checkKeyCode);  // 上面绑定事件
+        eventUtil.addHandler(document.getElementById('test'), 'keydown', checkKeyCode);  // 上面绑定事件
         ```
     2. jQuery
 
@@ -494,34 +499,25 @@ dom.addEventListener('事件名', function (e) {
 >线上查询：[keycode.info](http://keycode.info/)。
 
 ### *原生JS*拖拽和放下
-- 步骤：
+1. 按下（`mousedown`、`touchstart`）记录指针和元素各自的起点，绑上 `mousemove` 或 `touchmove`。
+2. 拖动时更新元素位置。`元素新位置 = 元素起点 + 当前指针位置 - 指针起点`。
+3. 在祖先节点监听 `mouseup`、`mouseleave` 或 `touchend`、`touchcancel`，结束时解绑移动事件。
 
-    1. 在DOM上绑定`mousedown`（或`touchstart`），执行：
-
-        1. 记录基础初始位置：初始鼠标（或touch点）位置、DOM自身位置
-        2. 在DOM上绑定`mousemove`（或`touchmove`）
-
-            1. 获取最终位置：`当前鼠标（或touch）位置 - 初始鼠标（或touch）位置 + DOM自身位置`
-            2. 把最终位置赋予DOM
-    2. 在DOM祖先上绑定`mouseup`、`mouseleave`（或`touchend`、`touchcancel`），执行：
-
-        在DOM上解绑`mousemove`（或`touchmove`）
-
-    >每一个事件处理，都可加入阻止冒泡。
+>下面用定位元素的 `left`、`top` 控制位置，假设父容器就是 `offsetParent`，拖动元素没有外边距，拖动过程中容器尺寸不变。触屏示例按单指拖动处理。
 
 1. PC端的鼠标事件
 
     ```js
     function Drag(dom, parentDom) {
-        var maxX = parentDom.offsetWidth - dom.offsetWidth,
-            maxY = parentDom.offsetHeight - dom.offsetHeight,
+        var maxX = Math.max(0, parentDom.clientWidth - dom.offsetWidth),
+            maxY = Math.max(0, parentDom.clientHeight - dom.offsetHeight),
             domX, domY, beginX, beginY;
 
         /* 绑定事件 */
         function _addHandler(dom, type, handle) {
             if (typeof dom.addEventListener === 'function') {
                 dom.addEventListener(type, handle, false);
-            } else if (typeof dom.attachEvent === 'function') {
+            } else if (dom.attachEvent) {
                 dom.attachEvent('on' + type, handle);
             } else {
                 dom['on' + type] = handle;
@@ -532,7 +528,7 @@ dom.addEventListener('事件名', function (e) {
         function _removeHandler(dom, type, handle) {
             if (typeof dom.removeEventListener === 'function') {
                 dom.removeEventListener(type, handle, false);
-            } else if (typeof dom.detachEvent === 'function') {
+            } else if (dom.detachEvent) {
                 dom.detachEvent('on' + type, handle);
             } else {
                 dom['on' + type] = null;
@@ -625,8 +621,8 @@ dom.addEventListener('事件名', function (e) {
 
     ```js
     function Drag(dom, parentDom) {
-        var maxX = parentDom.offsetWidth - dom.offsetWidth,
-            maxY = parentDom.offsetHeight - dom.offsetHeight,
+        var maxX = Math.max(0, parentDom.clientWidth - dom.offsetWidth),
+            maxY = Math.max(0, parentDom.clientHeight - dom.offsetHeight),
             domX, domY, beginX, beginY;
 
         /* 拖拽开始 */
@@ -637,7 +633,7 @@ dom.addEventListener('事件名', function (e) {
             beginX = e.touches[0].pageX;
             beginY = e.touches[0].pageY;
 
-            parentDom.addEventListener('touchmove', actMove, false);
+            parentDom.addEventListener('touchmove', actMove, { passive: false });
 
             /* 阻止冒泡、阻止默认行为 */
             e.stopPropagation();
@@ -681,7 +677,7 @@ dom.addEventListener('事件名', function (e) {
         }
 
         /* 绑定事件 */
-        dom.addEventListener('touchstart', actBegin, false);
+        dom.addEventListener('touchstart', actBegin, { passive: false });
         parentDom.addEventListener('touchend', cancel, false);
         parentDom.addEventListener('touchcancel', cancel, false);
 
@@ -703,7 +699,7 @@ dom.addEventListener('事件名', function (e) {
 
 ### *原生JS*触摸屏模拟点击事件（消除「延时300毫秒后才触发click事件」，使点击事件提前触发）
 ```js
-/* 不要绑定click事件，用touchstart和touchend模拟，以消除「延时300毫秒后才触发」的问题 */
+/* 旧版移动浏览器的兼容思路。普通按钮优先用 click，保留键盘操作，避免一次触摸重复触发 */
 
 var start_x, start_y;
 
@@ -731,7 +727,7 @@ document.getElementById('...').addEventListener('touchend', function (e) {
 /**
  * 判断DOM节点是否支持某事件
  * @param {String} eventName - 事件名
- * @param {Object} [element] - DOM的Document对象
+ * @param {Object} [element] - 用来检查的元素
  * @returns {Boolean} isSupported
  */
 function isEventSupported(eventName, element) {
@@ -777,7 +773,7 @@ function isEventSupported(eventName, element) {
 ### *原生JS*根据滚动方向执行函数
 ```js
 /**
- * 根据滚动方向直行对应
+ * 根据滚动方向执行对应的回调
  * @constructor
  * @param {object} [dom = window] - 监听滚动的DOM
  * @param {Function} [up] - 向上滚动的回调
@@ -789,8 +785,8 @@ function ScrollDirection ({dom = window, up = () => {}, down = () => {}, left = 
   let beforeV // 垂直滚动高度
   let beforeH // 水平滚动高度
   if (dom === window) {
-    beforeV = document.body.scrollTop || document.documentElement.scrollTop
-    beforeH = document.body.scrollLeft || document.documentElement.scrollLeft
+    beforeV = window.scrollY
+    beforeH = window.scrollX
   } else {
     beforeV = dom.scrollTop
     beforeH = dom.scrollLeft
@@ -800,8 +796,8 @@ function ScrollDirection ({dom = window, up = () => {}, down = () => {}, left = 
     let afterV  // 垂直滚动高度
     let afterH  // 水平滚动高度
     if (dom === window) {
-      afterV = document.body.scrollTop || document.documentElement.scrollTop
-      afterH = document.body.scrollLeft || document.documentElement.scrollLeft
+      afterV = window.scrollY
+      afterH = window.scrollX
     } else {
       afterV = dom.scrollTop
       afterH = dom.scrollLeft
@@ -853,49 +849,25 @@ var b = new ScrollDirection({
 ## 数字操作
 
 ### *原生JS*科学计数法转换成字符串的数字
+>先去掉小数点，再按指数移动小数点的位置。只改变表示方式，无法恢复 `Number` 已丢失的精度。下面假设指数在合理范围内，避免生成过长的字符串。
+
 ```js
 function eToString(number) {
-    number = number.toString(10);
+    const str = String(number);
+    const match = /^([+-]?)(\d+)(?:\.(\d*))?[eE]([+-]?\d+)$/.exec(str);
+    if (!match) return str;
 
-    var regex = /^(\d)(?:\.(\d*))?[eE]([+-]?)(\d+)$/,   // 科学计数法
-        regexArr = regex.exec(number);
-
-    if (regexArr === null) {
-
-        return number;
-    } else {
-        var dotNumber = regexArr[2] ? regexArr[2] : '',
-            dotLength = dotNumber.length, // 小数位数
-            multiple = regexArr[4], // 10进制位数
-            gap = Math.abs(multiple - dotLength),
-            tempArr = [],
-            i, result;
-
-        if (regexArr[3] !== '-') {  /* 大于1 */
-            if (multiple >= dotLength) {    /* 没有小数 */
-                for (i = 0; i < gap; i++) {
-                    tempArr.push('0');
-                }
-
-                result = regexArr[1] + dotNumber + tempArr.join('');
-            } else {  /* 有小数 */
-                result = regexArr[1] + dotNumber.substr(0, multiple) + '.' + dotNumber.substr(multiple);
-            }
-        } else { /* 小于1 */
-            if (multiple === '0') {
-                result = regexArr[1] + dotNumber;
-            } else {
-                for (i = 0; i < multiple - 1; i++) {
-                    tempArr.push('0');
-                }
-
-                result = '0.' + tempArr.join('') + regexArr[1] + dotNumber;
-            }
-        }
-    }
-
-    return result;
+    const [, sign, integer, fraction = "", exponent] = match;
+    const digits = integer + fraction;
+    const point = integer.length + Number(exponent);
+    if (point <= 0) return sign + "0." + "0".repeat(-point) + digits;
+    if (point >= digits.length) return sign + digits + "0".repeat(point - digits.length);
+    return sign + digits.slice(0, point) + "." + digits.slice(point);
 }
+
+console.assert(eToString(-1.2e-7) === "-0.00000012");
+console.assert(eToString("12.3e-1") === "1.23");
+console.assert(eToString("3.4e-0") === "3.4");
 ```
 
 ### *原生JS*不同进制数互相转换
@@ -908,21 +880,22 @@ function eToString(number) {
  * @returns {String|Boolean|Number} - 转换后的数值；进制数不在2~36：false；操作数与进制数不匹配：NaN
  */
 function numConvert (operand, fromRadix, toRadix) {
-  if (fromRadix > 36 || fromRadix < 2 || toRadix > 36 || toRadix < 2) {    /* 仅支持2至36进制 */
-    console.log('进制数只能在2至36之间')
-    return false
-  } else {
-    // 先转化为10进制
-    if (fromRadix === 10) {
-      operand = parseInt(operand, 10)
-    } else {
-      operand = parseInt(operand, fromRadix)  // 其他进制转化为10进制
-    }
+  if (![fromRadix, toRadix].every(n => Number.isInteger(n) && n >= 2 && n <= 36)) return false
+  if (typeof operand !== "string" || !/^[+-]?[0-9a-z]+$/i.test(operand)) return NaN
 
-    // 再由10进制转化为其他进制
-    return operand.toString(toRadix)
+  // 整串 parseInt('102', 2) 只读到 '10' 就停了，所以逐位检查
+  let value = 0n
+  for (const char of operand.replace(/^[+-]/, '')) {
+    const digit = parseInt(char, 36)
+    if (digit >= fromRadix) return NaN
+    value = value * BigInt(fromRadix) + BigInt(digit)
   }
+  return (operand.startsWith('-') ? -value : value).toString(toRadix)
 }
+
+console.assert(numConvert('ff', 16, 2) === '11111111')
+console.assert(Number.isNaN(numConvert('102', 2, 10)))
+console.assert(Number.isNaN(numConvert('2', 2, 10)))
 ```
 
 ### *原生JS*选取范围内随机值
@@ -930,8 +903,7 @@ function numConvert (operand, fromRadix, toRadix) {
 
 >注意：
 >
->1. 检查不同语言原始返回的随机值两边端点开闭情况——不同的开闭区间影响最终算法。
->2. 获取到的每个整数的概率是否均等——用 向下/向上取整 替代四舍五入可以使概率均等。
+>以下针对一般大小的数值区间。先看随机数能否取到两端，再选取整方式。直接四舍五入，首尾两个整数分到的区间往往只有中间的一半。
 
 ```js
 /**
@@ -942,28 +914,29 @@ function numConvert (operand, fromRadix, toRadix) {
  */
 function randomFrom(min, max) {
     if (min > max) [min, max] = [max, min];
-    return Math.floor(Math.random() * (max - min + 1) + min);
+    return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 ```
 ><details>
 ><summary><code>Math.random()</code>返回<code>[0,1)</code>。</summary>
 >
->假设返回的值的开闭区间改变，需要实现整数闭区间的[下限, 上限]：
+>e.g. 想等概率取 `2、3、4`。先把 `[0, 1)` 乘 3 得 `[0, 3)`，向下取整得 `0、1、2`，再加 2 就行。乘的是整数个数 `max - min + 1`。
 >
->0. JS返回的是：`[0,1)`，则`Math.floor(Math.random() * (max - min + 1) + min)`。
->1. 若返回的是：`(0,1)`，则需要改为`Math.floor(Math.random() * (max - min + 1) + min);`。
->2. 若返回的是：`(0,1]`，则需要改为`Math.ceil(Math.random() * (max - min + 1) + min - 1);`。
->3. 若返回的是：`[0,1]`，则需要改为`Math.round(Math.random() * (max - min) + min);`。
+>假设别的语言给的随机数是 `r`，两端开闭不同，公式也要跟着变。
+>
+>- `[0, 1)` 或 `(0, 1)`，用 `Math.floor(r * (max - min + 1)) + min`。
+>- `(0, 1]`，用 `Math.ceil(r * (max - min + 1) + min - 1)`。
+>- `[0, 1]`，`Math.round(r * (max - min) + min)` 能覆盖两端，但通常不等概率。
 ></details>
 
 ```js
 /**
- * 选取范围内随机值（仅小数）
+ * 选取范围内的随机数（结果也可能是整数）
  * @param {Number} min - 下限（或上限）
  * @param {Number} max - 上限（或下限）
- * @returns {Number} - 上下限区间内的随机值（前闭后开区间，[下限, 上限)）
+ * @returns {Number} - 理论区间 [下限, 上限)，浮点舍入时可能得到上限。两端相同时返回该值
  */
-function randomFrom(min, max) {
+function randomFromDec(min, max) {
     if (min > max) [min, max] = [max, min];
     return Math.random() * (max - min) + min;
 }
@@ -975,9 +948,9 @@ function randomFrom(min, max) {
 >```js
 >// 获取小数位（小数点后数字个数）
 >function getDecimalPlaces(num) {
->  const str = String(num);
->  if (str.includes('.')) return str.split('.')[1].length;
->  return 0;
+>  const [mantissa, exponent = 0] = String(num).toLowerCase().split('e')
+>  const digits = mantissa.split('.')[1]?.length ?? 0
+>  return Math.max(0, digits - Number(exponent))
 >}
 >```
 ></details>
@@ -994,9 +967,9 @@ function randomFrom(min, max) {
 >}
 >// 获取小数位（小数点后数字个数）
 >function getDecimalPlaces(num) {
->  const str = String(num)
->  if (str.includes('.')) return str.split('.')[1].length
->  return 0
+>  const [mantissa, exponent = 0] = String(num).toLowerCase().split('e')
+>  const digits = mantissa.split('.')[1]?.length ?? 0
+>  return Math.max(0, digits - Number(exponent))
 >}
 >// 选取范围内随机值（仅小数）
 >function randomFromDec(min, max) {
@@ -1007,6 +980,8 @@ function randomFrom(min, max) {
 ></details>
 
 ### *原生JS*选取范围内多个随机值
+>从整数区间里不放回地抽取，按升序返回。例子要先列出整个范围，适合较小的区间。
+
 ```js
 /**
  * 选取范围内多个随机值
@@ -1016,17 +991,15 @@ function randomFrom(min, max) {
  * @returns {Array|Boolean} - 上下限区间内的num个随机值组成的数组（闭区间，[下限, 上限]） 或 false（错误）
  */
 function randomsFrom(min, max, num = 1) {
+  if (![min, max, num].every(Number.isSafeInteger) || num <= 0) return false;
   if (min > max) [min, max] = [max, min];
 
   const count = max - min + 1;
 
-  const arr = Array.from({length: count}).map(
-    (item, index) => index + min
-  );
+  if (num > count || count > 0xffffffff) return false;
+  const arr = Array.from({ length: count }, (_, index) => index + min);
 
-  if (num <= 0 || num > count) {
-    return false;
-  } else if (num === count) {
+  if (num === count) {
     return arr;
   } else {
     const outs = [];
@@ -1041,40 +1014,52 @@ function randomsFrom(min, max, num = 1) {
 ### *原生JS*阿拉伯数字转中文
 ```js
 function intToChinese(num = 0) {
-  // 不要超过最大安全数字，也就是 九千万亿多（其实是 亿亿之后的单位不想查了）
-  if (!Number.isSafeInteger(num)) {
-    return new Error(`超过${Number.MAX_SAFE_INTEGER}(${intToChinese(Number.MAX_SAFE_INTEGER)})`);
-  }
-  if (isNaN(num)) return "零";
+  if (!Number.isSafeInteger(num)) throw new RangeError("请传入安全整数");
+  if (num === 0) return "零";
 
-  const CHINESE_NUMBERS = [ "零", "一", "二", "三", "四", "五", "六", "七", "八", "九" ];
-  const CHINESE_UNITS = [ "", "十", "百", "千", "万", "十", "百", "千", "亿", "十", "百", "千", "万", "十", "百", "千", "亿" ];
-
-  // 逆序一下，数组第一个项是个位数，第二个项是十位数，以此类推
-  const numStr = num.toString().split("").reverse();
+  const digits = "零一二三四五六七八九";
+  const units = ["", "十", "百", "千"];
+  const groups = ["", "万", "亿", "万亿"];
+  const str = String(Math.abs(num));
   let result = "";
-  for (let i = 0; i < numStr.length; i++) {
-    result = CHINESE_UNITS[i] + result; // 单位
-    result = CHINESE_NUMBERS[numStr[i]] + result; // 值
+  let needZero = false;
+
+  // 从右往左每四位一组，再从最高组开始读
+  for (let i = Math.floor((str.length - 1) / 4); i >= 0; i--) {
+    const end = str.length - i * 4;
+    const part = str.slice(Math.max(0, end - 4), end);
+    if (Number(part) === 0) {
+      needZero = true;
+      continue;
+    }
+
+    for (let j = 0; j < part.length; j++) {
+      const n = Number(part[j]);
+      if (n === 0) {
+        needZero = true;
+      } else {
+        if (needZero && result) result += "零";
+        result += digits[n] + units[part.length - j - 1];
+        needZero = false;
+      }
+    }
+    result += groups[i];
+    needZero = false; // 本组末尾的 0 不读
   }
-
-  // 处理中文数字的特殊情况
-  result = result.replace(/零(千|百|十)/g, "零").replace(/十零/g, "十");
-  result = result.replace(/零+/g, "零");
-  result = result.replace(/零亿/g, "亿").replace(/零万/g, "万");
-  result = result.replace(/亿万/g, "亿");
-  result = result.replace(/零+$/, "");
-  result = result.replace(/^一十/g, "十");
-
-  return result;
+  return (num < 0 ? "负" : "") + result.replace(/^一十/, "十");
 }
+
+console.assert(intToChinese(0) === "零");
+console.assert(intToChinese(-12) === "负十二");
+console.assert(intToChinese(10001) === "一万零一");
+console.assert(intToChinese(100000001) === "一亿零一");
 ```
 
 ---
 ## 字符串操作
 
 ### *原生JS*转化为码元/码点、反转字符串、字符串长度、所占字节数
->注意：Unicode是字符集/码点编号；UTF-16 escape（`\uXXXX`）按JS字符串的码元输出；Unicode code point escape（`\u{...}`）按码点输出。码点大于`0xffff`的字符会占用两个UTF-16码元，如：`'💩'.length // 2`、`'💩'.codePointAt(0) // 128169`
+>Unicode 给字符编号。`\uXXXX` 写一个 UTF-16 码元，`\u{...}` 写一个码点。e.g. `'💩'.codePointAt(0)` 得 `128169`，大于 `0xffff`，要两个码元，所以 `'💩'.length === 2`。
 
 1. 转化为UTF-16 escape（码元）序列
 
@@ -1122,7 +1107,7 @@ function intToChinese(num = 0) {
     console.log(reverseWords('💩哈©👩‍👩‍👧‍👦𦤎')) // => 𦤎👦‍👧‍👩‍👩©哈💩
     ```
 
-4. 按视觉字符反转字符串
+4. 按字素簇（grapheme cluster，接近用户感知的字符）反转字符串
 
     ```js
     // 按视觉字符反转字符串
@@ -1151,7 +1136,7 @@ function intToChinese(num = 0) {
     console.log(codePointLength('💩哈©𦤎'))  // => 4
     console.log(codePointLength('👩‍👩‍👧‍👦'))      // => 7
     ```
-6. 字符串的视觉长度
+6. 字符串的字素簇数量（不代表显示宽度）
 
     ```js
     function graphemeLength (words) {
@@ -1169,15 +1154,15 @@ function intToChinese(num = 0) {
     /**
      * 所占字节数
      *
-     * UTF-8 一种可变长度的Unicode编码格式，使用一至四个字节为每个字符编码（Unicode在范围 D800-DFFF 中不存在任何字符）
+     * UTF-8 用一至四个字节表示一个 Unicode 标量值。D800~DFFF 是代理码点，不能单独编码为 UTF-8
      * 000000 - 00007F(128个代码)      0zzzzzzz(00-7F)                             一个字节
-     * 000080 - 0007FF(1920个代码)     110yyyyy(C0-DF) 10zzzzzz(80-BF)             两个字节
+     * 000080 - 0007FF(1920个代码)     110yyyyy(C2-DF) 10zzzzzz(80-BF)             两个字节
      * 000800 - 00D7FF
      * 00E000 - 00FFFF(61440个代码)    1110xxxx(E0-EF) 10yyyyyy 10zzzzzz           三个字节
-     * 010000 - 10FFFF(1048576个代码)  11110www(F0-F7) 10xxxxxx 10yyyyyy 10zzzzzz  四个字节
+     * 010000 - 10FFFF(1048576个代码)  11110www(F0-F4) 10xxxxxx 10yyyyyy 10zzzzzz  四个字节
      *
-     * UTF-16 编码65535以内使用两个字节编码，超出65535的使用四个字节（JS字符串是UTF-16 code units序列；`<input>`的`maxlength/minlength`以UTF-16码元计算）
-     * 000000 - 00FFFF  两个字节
+     * UTF-16 在基本多文种平面内使用一个码元，补充平面使用一对代理码元。这里不计 BOM
+     * 000000 - 00D7FF、00E000 - 00FFFF  两个字节
      * 010000 - 10FFFF  四个字节
      * e.g. <input maxlength="3">：字符是65535以内的占用1，超过65535占用2。因此可以输入上限：'aaa'、'哈哈哈'、'𦤎1'、'💩1'
      *
@@ -1218,12 +1203,9 @@ function intToChinese(num = 0) {
  * @returns {String} - 匹配后的字符串
  */
 function highlightWords ({ key, sentence, prefix = '', suffix = '', keyReplace = key }) {
-  // 把需要匹配的字符串里`正则表达式需要转义的特殊字符`（除去原本在字符串中作为转义的`\`）前添加`\\`
-  const keyReformat = key.replace(/([()[\]{}\\/^$|?*+.])/g, '\\$1')
-
-  const regexp = new RegExp(keyReformat, 'g')
-
-  return sentence.replace(regexp, `${prefix + keyReplace + suffix}`)
+  if (!key) return sentence
+  // 只按字面量搜索。用回调返回替换内容，避免 $&、$' 等被二次解析
+  return sentence.replaceAll(key, () => prefix + keyReplace + suffix)
 }
 
 
@@ -1240,7 +1222,7 @@ highlightWords({
 ### *原生JS*分割字符串
 ```js
 /**
- * 按单个字分割字符串（弥补String.prototype.split会分割65535以上的字为2个字）
+ * 按码点分割字符串，等价于 Array.from(str)。split("") 按 UTF-16 码元分割，会拆开代理对
  * @param  {String} str
  * @return {Array} resultArray - 分割字符串后的数组
  */
@@ -1276,12 +1258,13 @@ export function numberSeparator({
   gap?: number;
   separator?: string;
 }): string {
-  const strSplit = num.toString().split(".");
+  if (!Number.isInteger(gap) || gap < 1) throw new RangeError("gap 必须是正整数");
+  const strSplit = num.toString().split("."); // 假设 num 转成字符串后不使用科学计数法
   const integer = strSplit[0];
   const decimal = strSplit[1] ? `.${strSplit[1]}` : "";
 
   const reg = new RegExp(`\\B(?=(\\d{${gap}})+(?!\\d))`, "g");
-  return integer.replace(reg, separator) + decimal;
+  return integer.replace(reg, () => separator) + decimal;
 }
 
 
@@ -1290,6 +1273,8 @@ numberSeparator({ num: 12345.123 })  // -> '12,345.123'
 ```
 
 ### *原生JS*产生随机数
+>下面返回指定长度的随机字符串，用于模拟数据。`Math.random()` 不适合生成密码、令牌等安全敏感的值。
+
 ```js
 /**
  * 随机数产生
@@ -1298,8 +1283,10 @@ numberSeparator({ num: 12345.123 })  // -> '12,345.123'
  * @returns {String} - 随机数
  */
 function random (length, charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789') {
+  const chars = Array.from(charset)
+  if (!Number.isInteger(length) || length < 0 || !chars.length) throw new RangeError("长度或字符集无效")
   return Array.from({ length }, () => {
-    return charset.charAt(Math.floor(Math.random() * charset.length))
+    return chars[Math.floor(Math.random() * chars.length)]
   }).join('')
 }
 ```
@@ -1317,31 +1304,15 @@ function isVersionIncluded (version, base, separator = '-') {
   version = String(version)
   base = String(base)
 
-  if (version === base) {
-    return true
-  } else {
-    const vArr = base.split(separator)
-    if (vArr.length === 1) {
-      return false
-    } else {
-      version = parseInt(version)
-      if (vArr[0] === '') {
-        if (vArr[1] && version <= parseInt(vArr[1])) {
-          return true
-        }
-      } else if (vArr[1] === '') {
-        if (vArr[0] && version >= parseInt(vArr[0])) {
-          return true
-        }
-      } else {
-        if ((vArr[0] && version >= parseInt(vArr[0])) && (vArr[1] && version <= parseInt(vArr[1]))) {
-          return true
-        }
-      }
-    }
-  }
+  if (!/^\d+$/.test(version) || !separator) return false
+  const parts = base.split(separator)
+  if (parts.length === 1) return version === base
+  if (parts.length !== 2 || !parts.some(Boolean)) return false
 
-  return false
+  const [min, max] = parts
+  if (!parts.every(part => part === '' || /^\d+$/.test(part))) return false
+  const value = BigInt(version)
+  return (!min || value >= BigInt(min)) && (!max || value <= BigInt(max))
 }
 
 
@@ -1355,6 +1326,7 @@ console.log(isVersionIncluded(123, '1-122'), '=> false')
 console.log(isVersionIncluded(123, '123-200'), '=> true')
 console.log(isVersionIncluded('asd', '123-200'), '=> false')
 console.log(isVersionIncluded('1', '5-6'), '=> false')
+console.log(isVersionIncluded('12px', '1-20'), '=> false')
 ```
 
 ### *原生JS*判断检索内容是否在被检索内容的分隔符间
@@ -1399,11 +1371,12 @@ isKeyInStr('d','abc|d|efg123','|')  // -> true
  * 格式化文件大小
  */
 function fileSize (bytes = 0) {
+  if (!Number.isSafeInteger(bytes) || bytes < 0) throw new RangeError("请传入非负的安全整数")
   if (bytes === 0) {
-    return '0'
+    return '0B'
   }
 
-  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'] // 单位
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] // 每级相差 1024 倍
   const rate = 1024 // 换算关系
   const exponent = Math.min( // 所在单位
     Math.floor(Math.log(bytes) / Math.log(rate)),
@@ -1412,7 +1385,7 @@ function fileSize (bytes = 0) {
   let value = bytes / (rate ** exponent)  // 值
 
   // 精确位数
-  value = (exponent === 0 || value > 1000)
+  value = (exponent === 0 || value >= 1000)
     ? Math.round(value)
     : value.toPrecision(3)
 
@@ -1421,7 +1394,7 @@ function fileSize (bytes = 0) {
 
 
 /* 使用测试 */
-fileSize(数字)
+fileSize(1536) // '1.50KiB'
 ```
 
 ### *原生JS*单词首字母大写
@@ -1447,7 +1420,7 @@ function getFileExtension(filename, needSeparator = true) {
   const firstDotIndex = filename.indexOf('.');
   const lastDotIndex = filename.lastIndexOf('.');
 
-  if ((filename.startsWith('.') && firstDotIndex === lastDotIndex) || firstDotIndex === -1) {
+  if (filename === '..' || (filename.startsWith('.') && firstDotIndex === lastDotIndex) || firstDotIndex === -1) {
     // 处理特殊情况
     return '';
   }
@@ -1482,7 +1455,7 @@ console.log(`期望输出："${path.extname('.ABC.md')}"。`, getFileExtension('
 function get(source, path) {
   let result = source;
   for (const key of path) {
-    if (Object.hasOwn(result, key)) {
+    if (result != null && Object.hasOwn(result, key)) {
       result = result[key];
     } else {
       return undefined;
@@ -1499,13 +1472,13 @@ function get(source, path) {
  */
 function deduplicateArray (arr, path = []) {
   if (path.length > 0) {
-    const newArr = [];
+    const seen = new Set(); // 缺少路径的项按 undefined 去重，只保留第一个
     return arr.filter((data) => {
       const id = get(data, path);
-      if (newArr.includes(id)) {
+      if (seen.has(id)) {
         return false;
       } else {
-        newArr.push(id);
+        seen.add(id);
         return true;
       }
     });
@@ -1530,11 +1503,9 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
 ```
 
 ### 数组去重
->来自：[JavaScript 数组去重](https://github.com/hanzichi/underscore-analysis/issues/9)。
+>来自：[JavaScript 数组去重](https://github.com/hanzichi/underscore-analysis/issues/9)。下面各方法对 `NaN` 的处理不同。`indexOf(NaN)` 总返回 `-1`，第一种 `filter` 写法会把所有 `NaN` 去掉。用 `===` 两两比较则会保留多个 `NaN`，用 `Set` 会留下一个。
 
-1. 定义一个空数组变量，遍历需要去重的数组：若项的值不存在新数组中，则放入新数组；若已经存在，则丢弃。
-
-    >重复的项取最前的放入新数组。
+1. **留第一次**。新数组里还没有这项才放进去。e.g. `[1, 2, 1]` 得 `[1, 2]`。
 
     1. 使用`Array.prototype.indexOf`、`Array.prototype.filter`
 
@@ -1568,9 +1539,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
         }
         ```
     >时间复杂度：O(n^2)。
-2. 定义一个空数组变量，遍历需要去重的数组：若项的值在原数组中唯一，则放入新数组；若不唯一，丢弃并继续向后遍历。
-
-    >重复的项取最后的放入新数组。
+2. **留最后一次**。后面还有相同的值就跳过当前项。e.g. `[1, 2, 1]` 得 `[2, 1]`。
 
     ```js
     function uniqueArr(arr) {
@@ -1593,7 +1562,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
     }
     ```
     >时间复杂度：O(n^2)。
-3. 先排序原始数组（需要额外排序算法，否则只能处理Number型数据），第一项加入，之后每个项对比前一个项：若不同，则加入；若相同，则丢弃。
+3. **先排序**。复制后排序，第一项留下，后面只留和前一项不同的值。前提是排序能把相同值排到一起，必要时自己写比较函数。
 
     ```js
     function uniqueArr (arr) {
@@ -1601,13 +1570,13 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
     }
     ```
     >时间复杂度：O(n) + 数组排序。
-4. 用对象（哈希表）去重（只能处理Number型数据）。
+4. 用对象（哈希表）去重。适合同一类型的数字或字符串，混用时 `1` 和 `"1"` 都变成键 `"1"`。
 
     ```js
     function uniqueArr (arr) {
-      const obj = {}
+      const obj = Object.create(null)
 
-      return arr.filter((item) => obj.hasOwnProperty(item) ? false : (obj[item] = true))
+      return arr.filter((item) => Object.hasOwn(obj, item) ? false : (obj[item] = true))
     }
     ```
     >时间复杂度：O(n)。
@@ -1627,12 +1596,10 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
     function reduceArr(arr, delValue) {
         arr = arr.slice();
 
-        var i, len;
-
-        for (i = 0, len = arr.length; i < len; i++) {
+        // 从后往前删除，避免漏掉相邻项。删除 undefined 时也不会读到数组末尾之外
+        for (var i = arr.length - 1; i >= 0; i--) {
             if (arr[i] === delValue) {
                 arr.splice(i, 1);
-                i--;
             }
         }
 
@@ -1662,7 +1629,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
       return arr.filter((value) => value !== delValue)
     }
     ```
-4. leetcode解法：[移除元素](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/数据结构与算法/LeetCode记录/README.md#移除元素)
+4. leetcode解法：[移除元素](../../数据结构与算法/LeetCode记录/README.md#移除元素)
 
 ### 数组的某项插入某位置
 ```js
@@ -1672,7 +1639,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
  * @param {Number} from - 原数组起始位置
  * @param {Number} to - 原数组插入位置
  * @param {Boolean} [isLeft = false] - 是否插入左边（默认：插入右边）
- * @returns {Array} arr - 调换位置的数组
+ * @returns {Array} arr - 移动元素后的数组
  */
 function switchArr ({ arr, from, to, isLeft = false }) {
   arr = arr.slice()
@@ -1696,7 +1663,7 @@ function switchArr ({ arr, from, to, isLeft = false }) {
 ```
 
 ### 声明某长度并设定值的数组
->e.g. 声明arr：长度为n，值为下标（或某固定值）
+>e.g. 声明arr：长度为n，值为下标（或某固定值）。`new Array(n)` 只有空位，直接 `.map` 不会执行回调。一般用 `Array.from({ length: n }, (_, i) => i)`。填固定值可用 `fill`，传对象时每一项会共用同一个对象
 
 1. 直接创建并循环赋值
 
@@ -1754,15 +1721,15 @@ function switchArr ({ arr, from, to, isLeft = false }) {
 
     var arr = Array.from({ length: n }, (value, index) => index)
     ```
-4. 纯手打字面量（性能最好方式）
+4. 长度短、值固定时直接写数组字面量。
 
 ---
 ## JSON数据处理
 
 ### 2个JSON对象的深比较，返回2个JSON的属性并集
->因为针对的是[JSON](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/基础知识.md#json)，所以没有对JS的所有数据类型进行兼容兜底、也没有处理JS循环引用等边界问题。
+>这里只处理[JSON](../../前端内容/基础知识.md#json)，不用兼容 JS 的所有数据类型和循环引用。
 
-1. 若对比的一方缺失属性则直接返回，不再另一方深入分析
+1. 若一方缺少属性，直接标记不同，不再深入另一方的子属性。
 
     ```js
     // 2个JSON对象的深比较，返回2个JSON的属性并集，属性值相同的返回 theSameFlag，不相同的返回 differentFlag（一方缺失属性的直接返回 differentFlag）
@@ -1781,14 +1748,16 @@ function switchArr ({ arr, from, to, isLeft = false }) {
       }
 
       // 初始化容器（此时 obj1 和 obj2 类型必定一致，要么都是数组，要么都是对象）
-      const result = Array.isArray(obj1) ? [] : {};
+      const result = Array.isArray(obj1) ? [] : Object.create(null); // 也能保存名为 __proto__ 的键
 
       // 获取 keys/index 的并集
       const keys = new Set([...Object.keys(obj1), ...Object.keys(obj2)]);
 
       // 递归
       keys.forEach((key) => {
-        result[key] = diffJSON1(obj1[key], obj2[key], theSameFlag, differentFlag);
+        result[key] = Object.hasOwn(obj1, key) && Object.hasOwn(obj2, key)
+          ? diffJSON1(obj1[key], obj2[key], theSameFlag, differentFlag)
+          : differentFlag;
       });
 
       return result;
@@ -1796,7 +1765,6 @@ function switchArr ({ arr, from, to, isLeft = false }) {
     // 判断是否为非null的对象或数组
     function isObject(val) {
       return val !== null && typeof val === "object";
-      // return !(value === null || (typeof value !== "object" && typeof value !== "function"))
     }
     ```
 2. 严格保留并集结构（对象合并属性，数组按最大长度补全结构，若一方有值，则继续深入分析）
@@ -1804,14 +1772,13 @@ function switchArr ({ arr, from, to, isLeft = false }) {
     ```js
     // 2个JSON对象的深比较，返回2个JSON的属性并集，属性值相同的返回 theSameFlag，不相同的返回 differentFlag。（严格保留并集结构。若对象和数组对比时，则都作为对象；若数据值不同时，则保留的优先级：对象>数组>基本数据类型）
     function diffJSON2(obj1, obj2, theSameFlag = true, differentFlag = false) {
-      // 1. 【性能与基础类型拦截】如果引用相同或基本类型完全相等
-      if (Object.is(obj1, obj2)) return theSameFlag;
+      // 同一个对象也继续展开，避免丢失子属性
 
       const isObj1 = isObject(obj1);
       const isObj2 = isObject(obj2);
 
-      // 2. 【递归终止条件】如果两者都不是对象/数组，直接返回不相同的标记
-      if (!isObj1 && !isObj2) return differentFlag;
+      // 2. 只有两边都是原始值时才直接比较
+      if (!isObj1 && !isObj2) return Object.is(obj1, obj2) ? theSameFlag : differentFlag;
 
       // 3. 【容器类型推断】决定当前层级是数组还是对象
       let isArrayResult = false;
@@ -1826,14 +1793,16 @@ function switchArr ({ arr, from, to, isLeft = false }) {
       const safeObj1 = isObj1 ? obj1 : isArrayResult ? [] : {};
       const safeObj2 = isObj2 ? obj2 : isArrayResult ? [] : {};
 
-      const result = isArrayResult ? [] : {};
+      const result = isArrayResult ? [] : Object.create(null);
 
       // 5. 【获取并集】对象获取属性并集，数组获取最大索引并集（`{0:'',1:''}`与`['','']`算等价）
       const keys = new Set([...Object.keys(safeObj1), ...Object.keys(safeObj2)]);
 
       // 6. 递归
       keys.forEach((key) => {
-        result[key] = diffJSON2(safeObj1[key], safeObj2[key], theSameFlag, differentFlag);
+        const left = Object.hasOwn(safeObj1, key) ? safeObj1[key] : undefined;
+        const right = Object.hasOwn(safeObj2, key) ? safeObj2[key] : undefined;
+        result[key] = diffJSON2(left, right, theSameFlag, differentFlag);
       });
 
       return result;
@@ -1841,7 +1810,6 @@ function switchArr ({ arr, from, to, isLeft = false }) {
     // 判断是否为非null的对象或数组
     function isObject(val) {
       return val !== null && typeof val === "object";
-      // return !(value === null || (typeof value !== "object" && typeof value !== "function"))
     }
     ```
 
@@ -1908,7 +1876,7 @@ var sendLog = (function () {
         return function () {
             i += 1;
 
-            return time + i - 1;
+            return time + (i - 1); // 保留字符串拼接。time + i - 1 会把带下划线的字符串转成 NaN
         }
     }());
 
@@ -1925,7 +1893,9 @@ var sendLog = (function () {
             delete data[uid];
         };
 
-        img.src = url + '&_cache=' + uid;   // 发送统计内容
+        var target = new URL(url, document.baseURI);
+        target.searchParams.set('_cache', uid); // 同时处理已有查询参数和 hash
+        img.src = target.href;
     };
 
     return run;
@@ -1946,25 +1916,27 @@ function validateEmail(email) {
 }
 ```
 
->不存在可以判断世界任何一个有效邮箱的正则。
+>正则只能初步核对格式，不能证明邮箱存在或收件人有权使用。需要确认时，通过验证邮件完成。
 
 >匹配中国大陆手机号码的正则表达式：[ChinaMobilePhoneNumberRegex](https://github.com/VincentSit/ChinaMobilePhoneNumberRegex)。
 
 ### *原生JS*创建兼容的XHR对象
+>现代浏览器直接用 `new XMLHttpRequest()`。下面的 ActiveX 分支是旧版 IE 的兼容写法。
+
 ```js
 function createXHR() {
     if (typeof XMLHttpRequest !== 'undefined') {    // ie7+和其他浏览器
 
         return new XMLHttpRequest();
     } else if (typeof ActiveXObject !== 'undefined') {
-        if (typeof arguments.callee.activeXString !== 'string') {
+        if (typeof createXHR.activeXString !== 'string') {
             var versions = ['MSXML2.XMLHttp.6.0', 'MSXML2.XMLHttp.3.0', 'MSXML2.XMLHttp'],
                 i, len;
 
             for (i = 0, len = versions.length; i < len; i++) {
                 try {
                     new ActiveXObject(versions[i]);
-                    arguments.callee.activeXString = versions[i];
+                    createXHR.activeXString = versions[i];
                     break;
                 } catch (e) {
                     // 跳过
@@ -1972,7 +1944,7 @@ function createXHR() {
             }
         }
 
-        return new ActiveXObject(arguments.callee.activeXString);   // 返回ActiveXObject对象
+        return new ActiveXObject(createXHR.activeXString);   // 返回ActiveXObject对象
     } else {// 全部不支持，抛出错误
         throw new Error('don\'t support XMLHttpRequest');
     }
@@ -1984,7 +1956,7 @@ var xhr = createXHR();
 
 xhr.onreadystatechange = function () {  // 或DOM2级、ie事件绑定方式
     if (xhr.readyState === 4) {
-        console.log(xhr.getResponseHeader(某响应头), xhr.getAllResponseHeaders());
+        console.log(xhr.getResponseHeader('Content-Type'), xhr.getAllResponseHeaders());
 
         if ((xhr.status >= 200 && xhr.status < 300) || xhr.status === 304) {
             console.log(xhr.responseText);
@@ -1996,8 +1968,8 @@ xhr.onreadystatechange = function () {  // 或DOM2级、ie事件绑定方式
         // xhr = null;
     }
 };
-xhr.open(请求类型, URL[, 是否异步[, 用户名[, 密码]]]);
-xhr.setRequestHeader(某请求头, 值);
+xhr.open('GET', './data.json', true);
+xhr.setRequestHeader('Accept', 'application/json');
 xhr.send(null);
 ```
 
@@ -2006,9 +1978,9 @@ xhr.send(null);
 
     1. 异步（JS文件地址）
 
-        1. JSONP
+        1. 创建 `<script>` 并指定 `src`。JSONP 也会这样加载脚本，还需要和服务端约定回调。
 
-            >动态创建的`<script>`默认是`async`（可以手动设置`dom.async = false`，这样就是`defer`效果——按添加顺序加载，尽管此时`dom.defer === false`）。
+            >动态插入的外部经典脚本默认异步。插入前设 `dom.async = false`，脚本会按添加顺序执行。`dom.defer` 仍是 `false`，也不会等 DOM 解析完。
 
             ```js
             const newScript = document.createElement('script')
@@ -2023,7 +1995,7 @@ xhr.send(null);
 
             <summary>（文档未加载完成时）直接<code>document.write</code></summary>
 
-            >因为`document.write`需要向文档流中写入内容，因此在关闭（已加载）的文档上调用`document.write`会自动调用`document.open`，这将清空该文档的内容。
+            >加载完成后再调 `document.write`，可能隐式调用 `document.open`，清空当前文档。
 
             ```js
             document.write('<script src="JS文件地址"><\/script>');
@@ -2031,7 +2003,7 @@ xhr.send(null);
             </details>
     2. 同步（JS代码文本）
 
-        >动态创建的、没有`src`属性的、通过`text`属性设置JS代码文本的`<script>`，添加后的脚本被马上执行（可以认为是当前脚本一部分，但实际不是，作用域不同；这个也是jQuery的ajax加载执行外部JS脚本的方式）。
+        >没写 `src` 的经典脚本，设置 `text` 后插入页面就执行。它是单独一段脚本，不能直接读当前函数的局部变量。jQuery 的 AJAX 加载脚本也用过这种方式。
 
         ```js
         var newScript = document.createElement('script')
@@ -2043,14 +2015,14 @@ xhr.send(null);
             newScript.text = 'JS代码文本'  // ie8-，Safari老版本
         }
 
-        appendPlace.appendChild(newScript)  // 开始同步执行`JS代码文本`（新建一个独立作用域）
+        appendPlace.appendChild(newScript)  // 在页面的全局环境中同步执行经典脚本，仍受 CSP 限制
 
         // 上面代码同步执行完毕再执行下面的代码
         ```
 
         - <details>
 
-            <summary>通过<code>XMLHttpRequest</code>的同步请求获得JS代码文本</summary>
+            <summary>旧写法（同步 XHR 会阻塞主线程，已不推荐）</summary>
 
             ```js
             /**
@@ -2073,12 +2045,12 @@ xhr.send(null);
               }
 
               xmlHttp.open("GET", url, false); // 采用同步加载
-              xmlHttp.send(null); // 发送同步请求，若浏览器为Chrome或Opera，则必须发布后才能运行，不然会报错
+              xmlHttp.send(null); // 同步请求，网络错误可能直接抛出异常
 
-              /* 4代表数据发送完毕 */
+              /* 4 表示请求结束，仍要检查响应状态 */
               if (xmlHttp.readyState === 4) {
-                /* 0为访问的本地，200到300代表访问服务器成功，304代表没做修改访问的是缓存 */
-                if ((xmlHttp.status >= 200 && xmlHttp.status < 300) || xmlHttp.status === 0 || xmlHttp.status === 304) {
+                /* status 为 0 也可能是请求失败，304 没有新的响应体 */
+                if (xmlHttp.status >= 200 && xmlHttp.status < 300 && xmlHttp.responseText) {
                   newScript = document.createElement("script");
                   appendPlace = document.getElementsByTagName("body")[0] || document.getElementsByTagName("head")[0];
 
@@ -2102,7 +2074,7 @@ xhr.send(null);
             </details>
 2. 动态添加样式
 
-    >样式的所有3种情况（`<style>`、`<link>`、`style`内嵌样式），动态添加或删除之后都是马上重新计算CSSOM，然后渲染。
+    >增删 `<style>`、`<link>` 和行内样式都会影响 CSSOM，进而影响渲染。
 
     1. 添加`<style>`
 
@@ -2122,7 +2094,7 @@ xhr.send(null);
         ```
     2. 添加`<link>`
 
-        >必须将`<link>`添加到`<head>`，才能保证在所有浏览器中的行为一致。
+        >通常将样式表的 `<link>` 添加到 `<head>`。依赖样式加载结果时，插入前先绑定 `load` 和 `error` 事件。
 
         ```js
         var newLink = document.createElement('link');
@@ -2139,10 +2111,10 @@ xhr.send(null);
         ```js
         var oneDom = document.getElementById('节点id');
 
-        oneDom.style.cssText += '; CSS代码文本'
+        oneDom.style.cssText += '; background-color: yellow;'
         ```
 
-    >CSS代码文本，如：`div {background-color: yellow;}`。
+    >`<style>` 里写完整规则，如 `div { background-color: yellow; }`。行内 `style.cssText` 只写声明，不带选择器和花括号。
 
 ### *原生JS*获取星座
 ```js
@@ -2156,10 +2128,12 @@ function getConstellation (birthday) {
 
   var constellation = ''
 
-  if (birthday && birthday.length === 8) {
+  if (/^\d{8}$/.test(birthday)) {
     var month = birthday.slice(4, 6)
     var day = birthday.slice(6, 8)
-    var conStr = '魔羯水瓶双鱼白羊金牛双子巨蟹狮子处女天秤天蝎射手魔羯'
+    const date = new Date(birthday.slice(0, 4) + '-' + month + '-' + day + 'T00:00:00Z')
+    if (Number.isNaN(date.getTime()) || date.getUTCDate() !== Number(day)) return ''
+    var conStr = '摩羯水瓶双鱼白羊金牛双子巨蟹狮子处女天秤天蝎射手摩羯'
     var dayArr = [20, 19, 21, 20, 21, 22, 23, 23, 23, 24, 23, 22]
 
     constellation = conStr.substr(month * 2 - (day < dayArr[month - 1] ? 2 : 0), 2)
@@ -2192,6 +2166,8 @@ function getConstellation (birthday) {
 >```
 
 ### *原生JS*加入收藏夹
+>下面保留旧浏览器写法。现代桌面浏览器通常需要用户自己按 Ctrl+D 或 Command+D 添加书签。
+
 ```js
 function addFavorite(url, title) {  /* url必须带有协议头 */
     if (window.external && 'addFavorite' in window.external) {
@@ -2212,6 +2188,8 @@ addFavorite(window.location.href, '收藏名字');
 ```
 
 ### *原生JS*从字符串中获取绝对路径
+>现代浏览器可直接用 `new URL(url, document.baseURI).href`。`document.baseURI` 会考虑文档里的 `<base href>`。
+
 ```js
 function getAbsoluteUrl(url) {
     var domA;
@@ -2229,23 +2207,23 @@ function getAbsoluteUrl(url) {
 ```
 
 ### *原生JS*不传递请求头的Referrer进行跳转
->1. 注意：内容安全策略（Content-Security-Policy，CSP）的`script-src`会限制脚本运行；非用户操作的打开新窗口也会受到浏览器的限制（`window.open`）。因此以下代码不靠谱。
->2. 建议使用`<a>`中添加`rel="noreferrer"`来替代。
+>HTTP 请求头的拼法是 `Referer`。直接跳转可用 `<a href="目标地址" rel="noreferrer">打开</a>`。要新开窗口，增加 `target="_blank"`，`noreferrer` 同时具有 `noopener` 的效果。以下假设目标地址可信，并在用户点击时调用。
 
 ```js
 // 不发送referrer的当前页面跳转
 function noreferrerOpen (link) {
-  const iframe = document.createElement('iframe')
-  iframe.style.display = 'none'
-  iframe.src = `javascript: "<script>top.location.replace('${link}')<\/script>"`
-  document.getElementsByTagName('body')[0].appendChild(iframe)
+  const linkElement = document.createElement('a')
+  linkElement.href = link
+  linkElement.rel = 'noreferrer'
+  linkElement.target = '_self'
+  linkElement.click()
 }
 
 
 // 不发送referrer的新窗口打开
-function noreferrerOpenNew (fullLink) {  // 需要完整URL
-  // 此时只能父级向子级通信；若父级修改子级的location，则父子重新建立连接且子级有referrer
-  return window.open(`javascript: window.name`, `<script>location.replace('${fullLink}')<\/script>`)
+function noreferrerOpenNew (link) {
+  // 浏览器可能阻止弹窗。noreferrer 会断开 opener，不能依赖返回值操作新窗口
+  window.open(link, '_blank', 'noreferrer')
 }
 ```
 
@@ -2263,7 +2241,7 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
         }
         acc[current[keyName]].push(current);
         return acc;
-      }, {});
+      }, Object.create(null)); // 分组名也可能叫 constructor
     }
 
 
@@ -2278,8 +2256,12 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
       ],
       "classId",
     )
+    console.assert(groupArrayByKey([{ classId: "constructor" }], "classId").constructor.length === 1)
+    console.assert(Object.keys(groupArrayByKey([], "classId")).length === 0)
     ```
 2. 数据填补默认字段
+
+    下面假设每项都是普通对象，直接修改原对象，只给缺失或值为 `undefined` 的字段补默认值。默认值是对象时，各项会共用它。
 
     ```js
     /**
@@ -2327,7 +2309,7 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
         return Object.keys(obj).length === 0;
       } else {                      /* 兼容性，ie9- */
         for (let one in obj) {
-          if (obj.hasOwnProperty(one)) {
+          if (Object.prototype.hasOwnProperty.call(obj, one)) {
             return false;
           }
         }
@@ -2348,10 +2330,10 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
     ```
 
 ### *原生JS*判断是否支持WebP
-1. 同步判断
+1. 同步判断 Canvas 能否导出 WebP
 
     ```js
-    function checkWebp () { // Firefox返回false但是却支持WebP…
+    function checkWebp () { // 浏览器能解码 WebP，不一定能把 Canvas 编码成 WebP
       try {
         return (document.createElement('canvas').toDataURL('image/webp').indexOf('data:image/webp') === 0)
       } catch (err) {
@@ -2361,7 +2343,7 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
     ```
 
     [CodePen demo](https://codepen.io/realgeoffrey/pen/zMxadK)
-2. 异步判断
+2. 异步判断是否能解码指定的 WebP 图片
 
     ```js
     // 'feature' can be one of 'lossy', 'lossless', 'alpha' or 'animation'.
@@ -2401,47 +2383,38 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
     </picture>
     ```
 
-    >`<img>`外嵌套一层`<picture>`，样式要注意，尤其是使用子元素选择器（`>`）时。如：`xx > img`时无法选中，需要`xx > picture > img`。
+    >包上 `<picture>` 后，`xx > img` 选不中图片，改成 `xx > picture > img`。
 
 ### *原生JS*执行方法的前/后进行开/关loading
 ```js
-async function loadingFetch (func) { // func：方法；若方法返回Promise实例，则完成/失败后关闭loading，否则同步关闭loading
-  if (typeof func === 'function') {
-    console.log('loading 开始')  // 打开loading
-
-    try {await func()} catch (e) {}
-
-    console.log('loading 结束')  // 关闭loading
+async function loadingFetch (func) {
+  console.log('loading 开始')
+  try {
+    return await func() // 等请求结束再关 loading，结果和错误都交给调用方
+  } finally {
+    console.log('loading 结束')
   }
 }
 
+loadingFetch(() => new Promise((resolve, reject) => {
+  setTimeout(() => reject(new Error('请求失败')), 1000)
+})).catch(console.error)
 
-/* 使用测试 */
-// 1s后触发关闭loading
-loadingFetch(() => {
-  return new Promise((resolve, reject) => {
-    setTimeout(reject, 1000)
-  })
-})
-
-// 同步触发关闭loading
-loadingFetch(() => { console.log('同步方法') })
+loadingFetch(() => 42).then(console.log) // 同步返回的值也会先经过 await
 ```
 
 ### *原生JS*点击下载
-`<a href="文件资源地址" download="文件名.文件类型">文件资源地址：若是字符串，则同源就下载，不同源就依然是导航跳转；若是Blob或Data URL协议，则下载</a>`
+`<a href="文件资源地址" download="文件名.文件类型">下载</a>`
 
->1. `download`指示浏览器下载文件资源地址而不是导航跳转（若href的字符串不同源，则退回未添加download的逻辑——导航跳转）。
->2. 支持多种文件类型。
->3. ~~兼容性不佳。~~
->4. 若download未指定值或未指定文件后缀（未指定文件后缀，会仅用传值作为文件名、后缀从后面信息获取），则从多种方式中设置`文件名.文件类型`：响应头的`Content-Disposition`、`Content-Type`，URL的最后一段，Data URL的开头，Blob的`type`。
->5. 响应头`Content-Disposition: inline`（默认）是预览，`Content-Disposition: attachment`是下载；可以通过先下载资源（blob格式），再设置a标签的`download`进行下载或预览。
+1. `download` 适用于同源地址、Blob URL、Data URL。普通跨源地址可能直接跳转。
+2. 没写文件名或扩展名，浏览器会参考 `Content-Disposition`、`Content-Type`、URL 末段、Data URL 开头或 Blob 的 `type`。
+3. 响应头 `Content-Disposition: inline` 表示可预览，`attachment` 提示下载。也可以先取 Blob，再决定预览还是下载。
 
-以下方法均依赖`<a>`的`download`属性（JS的Blob或Data URL，都需要先[CORS](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTTP相关/README.md#corscross-origin-resource-sharing跨域资源共享)下载文件资源地址成功后再进行操作）：
+下面的下载示例都靠 `<a>` 的 `download`。要把跨源文件读成 Blob 或 Data URL，得先通过[CORS](../../HTTP相关/README.md#corscross-origin-resource-sharing跨域资源共享)拿到响应。
 
 1. 下载文件（利用文件URL，支持设置文件名）
 
-    >需要文件资源响应头包含正确的Access-Control-Allow-Origin值（CORS）。
+    >跨源读取需要文件服务器返回合适的 CORS 响应头。示例约定完整文件返回 `200`。
 
     ```js
     function getBlob(fileUrl, filename) {
@@ -2451,7 +2424,7 @@ loadingFetch(() => { console.log('同步方法') })
         xhr.responseType = 'blob';
         xhr.onloadend = () => {
           // 若CORS报错，则status值不会满足条件
-          if (xhr.status >= 200 && xhr.status < 300) {  // 只有部分2xx支持传递数据（建议只处理200的响应）；304不返回数据
+          if (xhr.status === 200 && xhr.response instanceof Blob) {
             const link = document.createElement('a');
             link.href = URL.createObjectURL(xhr.response); // Blob URL。也可以用Data URL（base64）
             // Blob URL和Data URL都不包含原http链接的任何响应头，所以文件名已无法从href的响应头中获取（只能依赖手动设置download=filename）
@@ -2463,7 +2436,7 @@ loadingFetch(() => { console.log('同步方法') })
             link.click();
             document.body.removeChild(link);
 
-            window.URL.revokeObjectURL(link.href);
+            setTimeout(() => URL.revokeObjectURL(link.href), 0); // 先让浏览器处理点击，再释放 Blob URL
 
             resolve(xhr)
           } else {
@@ -2475,18 +2448,21 @@ loadingFetch(() => { console.log('同步方法') })
     }
     ```
 
-    >`loadend`事件针对`XMLHttpRequest`或`FileReader`实例的完成（无论成功、失败、终止）仅触发一次。
+    >`XMLHttpRequest` 或 `FileReader` 成功、失败、终止都可能触发 `loadend`，别用它判断成功。
 
     ><details>
     ><summary>Data URL（base64）方案</summary>
     >
     >```js
-    >...
-    >if (xhr.status >= 200 && xhr.status < 300) {
+    >// 替换上面 xhr.onloadend 中的 if / else
+    >if (xhr.status === 200 && xhr.response instanceof Blob) {
     >  const reader = new window.FileReader()
-    >  reader.addEventListener('loadend', (e) => {
+    >  reader.onerror = () => reject(reader.error)
+    >  reader.onabort = () => reject(new Error('已取消读取'))
+    >  reader.addEventListener('load', () => {
+    >    if (typeof reader.result !== 'string' || !reader.result) return reject(new Error('未读到文件'))
     >    const link = document.createElement('a');
-    >    link.href = e.target.result;
+    >    link.href = reader.result;
     >    // Blob URL和Data URL都不包含原http链接的任何响应头，所以文件名已无法从href的响应头中获取（只能依赖手动设置download=filename）
     >    link.download = filename ?? ''; // 若没有加download，则就是直接打开链接的逻辑（预览），a的href类似于window.open等。但base64大概率会超过浏览器导航栏输入长度
     >    link.style.display = 'none';
@@ -2496,9 +2472,10 @@ loadingFetch(() => { console.log('同步方法') })
     >
     >    resolve(xhr)
     >  })
-    >  reader.readAsDataURL(Blob实例 或 File实例)
+    >  reader.readAsDataURL(xhr.response)
+    >} else {
+    >  reject(xhr)
     >}
-    >...
     >```
     ></details>
 
@@ -2530,7 +2507,7 @@ loadingFetch(() => { console.log('同步方法') })
       eleLink.style.display = 'none'
 
       // 字符内容转变成Blob实例
-      const blob = new window.Blob([content])
+      const blob = new window.Blob([content], { type: 'text/plain;charset=utf-8' })
       // 创建Blob URL
       const url = URL.createObjectURL(blob)
 
@@ -2542,7 +2519,7 @@ loadingFetch(() => { console.log('同步方法') })
       document.body.removeChild(eleLink)
 
       // 释放Blob URL
-      window.URL.revokeObjectURL(url)
+      setTimeout(() => URL.revokeObjectURL(url), 0)
     }
 
 
@@ -2551,8 +2528,8 @@ loadingFetch(() => { console.log('同步方法') })
     ```
 3. 下载图片（利用Canvas）
 
-    >1. Canvas。仅支持：png/jpg/webp。
-    >2. 需要文件资源响应头包含正确的Access-Control-Allow-Origin值（CORS）。
+    >1. Canvas 保证能导出 PNG。JPEG、WebP 等要看浏览器支持，不支持指定格式时 `toDataURL` 会退回 PNG。
+    >2. 跨源图片需要服务端允许 CORS，且要在设置 `src` 前设置 `crossOrigin`。
 
     ```js
     /**
@@ -2585,13 +2562,11 @@ loadingFetch(() => { console.log('同步方法') })
         context.drawImage(domImg, 0, 0)
 
         // 图片转Data URL（Base64）地址
-        let base64
-        if (filename.endsWith('.png')) {
-          base64 = canvas.toDataURL('image/png')
-        } else if (filename.endsWith('.webp')) {
-          base64 = canvas.toDataURL('image/webp')
-        } else {
-          base64 = canvas.toDataURL('image/jpeg')
+        const type = /\.jpe?g$/i.test(filename) ? 'image/jpeg'
+          : /\.webp$/i.test(filename) ? 'image/webp' : 'image/png'
+        const base64 = canvas.toDataURL(type)
+        if (base64.startsWith('data:image/png') && !/\.png$/i.test(filename)) {
+          filename = filename.replace(/\.[^.]+$/, '') + '.png'
         }
 
         // 创建隐藏的可下载链接
@@ -2610,51 +2585,47 @@ loadingFetch(() => { console.log('同步方法') })
 
 
     /* 使用测试 */
-    imageDownload('图片地址', '图片文件名.文件类型')
+    imageDownload('图片地址', '图片文件名.png')
     ```
 
 ### *原生JS*写入剪切板
 ```ts
 async function clipboard (text: string | number): Promise<string> {
   text = String(text);
-
   try {
-    await window.navigator.clipboard.writeText(text); // 新接口
+    await navigator.clipboard.writeText(text);
   } catch {
+    const input = document.createElement("textarea");
+    input.value = text;
+    document.body.appendChild(input);
     try {
-      // 需要浏览器tab是active或有交互才能触发
-      let textArea = document.createElement("input");
-
-      textArea.value = text;
-      document.body.appendChild(textArea);
-      textArea.select();
-
-      document.execCommand("cut"); // 已废弃
-      document.body.removeChild(textArea);
-    } catch {
-      return Promise.reject(text);
+      input.select();
+      // 旧接口被禁用时可能只返回 false
+      if (!document.execCommand("copy")) throw new Error("复制失败");
+    } finally {
+      input.remove();
     }
   }
-  return Promise.resolve(text);
+  return text;
 }
 
-
-/* 使用测试 */
 clipboard("写入的内容~")
-  .then((text) => {console.log(`\`${text}\`写入成功！`)})
-  .catch((text) => {console.warn(`\`${text}\`写入失败！`)})
+  .then(text => console.log(`已复制 ${text}`))
+  .catch(err => console.warn("复制失败", err))
 ```
->1. 注意，有些浏览器对不信任的域名会静默失败（resolved）。
+>1. `navigator.clipboard.writeText` 需要安全上下文，浏览器还可能要求用户操作或授权。建议在点击回调里调用，并处理拒绝。`execCommand("copy")` 已废弃，仅作为旧环境的兼容尝试。
 >2. 可以使用[clipboard.js](https://github.com/zenorocha/clipboard.js)。
 
 ### React组件业务类似Promise.all的效果
+>这里等三个条件各满足一次。`show` 从 `true` 变回 `false`，已经完成的 Promise 不会回到等待状态。若要求三个条件此刻同时成立，应直接检查当前值。
+
 ```tsx
 import React, { useEffect, useState, useRef } from "react";
 import { notification, Button } from "antd";
 
 // 模拟异步请求
 function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
 export default function Demo(props: { show: boolean }) {
@@ -2694,11 +2665,14 @@ export default function Demo(props: { show: boolean }) {
   const [asyncSelfShow, setAsyncSelfShow] = useState<boolean>(false);
   useEffect(() => {
     // 1. 模拟异步返回
+    let active = true;
     sleep(2000).then(() => {
+      if (!active) return;
       resolveFunc1.current({ a: 1 });
 
       setAsyncSelfShow(true);
     });
+    return () => { active = false; };
   }, []);
 
   const { show } = props;
@@ -2723,7 +2697,7 @@ export default function Demo(props: { show: boolean }) {
             // 3. 组件自身状态变化
             resolveFunc3.current({ c: 3 });
 
-            setSelfShow(!selfShow);
+            setSelfShow(value => !value);
           }}
         >
           setSelfShow{!selfShow ? "true" : "false"}
@@ -2736,22 +2710,24 @@ export default function Demo(props: { show: boolean }) {
 
 ### *原生JS*判断是否有循环引用
 ```js
-function hasCircularReference(obj, weakmap = new WeakMap()) {
+// 检查可枚举自有字符串键构成的引用路径。
+function hasCircularReference(obj, ancestors = new WeakSet()) {
   // 基本数据类型
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) {
     return false;
   }
 
-  if (weakmap.has(obj)) {
+  if (ancestors.has(obj)) {
     return true;
   } else {
-    weakmap.set(obj, true);
+    ancestors.add(obj);
 
     for (const key of Object.keys(obj)) {
-      if (hasCircularReference(obj[key], weakmap)) {
+      if (hasCircularReference(obj[key], ancestors)) {
         return true;
       }
     }
+    ancestors.delete(obj); // 兄弟属性可以共享同一个对象
     return false;
   }
 }
@@ -2761,6 +2737,8 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
 ## DOM相关
 
 ### *原生JS*DOM展示或消失执行方法（IntersectionObserver）
+>这里的「展示」按元素与根区域的交叉比例判断，不检测透明度和遮挡。首次观察也会回调，初始位置在区域外时会执行 `hide`。
+
 1. class写法：
 
     ```ts
@@ -2770,7 +2748,7 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
      * @param {Object} target - 观察的目标元素
      * @param {Function} [show = () => {}] - 展示时调用
      * @param {Function} [hide = () => {}] - 消失时调用
-     * @param {Number} [threshold = 0] - 交叉比例
+     * @param {Number} [threshold = 0.01] - 交叉比例
      * @param {Boolean} [once = false] - 是否仅执行一次，否则执行无数次（仅针对展示。若为true，则展示一次后，展示、消失方法均不再执行）
      * @param {Object} [root = null] - 观察的相对物。null: viewport；祖先元素
      */
@@ -2793,19 +2771,23 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
         root?: Element | Document | null;
       }) {
         const thresholdSafe = Math.max(Math.min(threshold, 1), 0.01); // 取值在[0.01, 1]
+        let visible: boolean | undefined;
         try {
           this.io = new window.IntersectionObserver(
             (entries) => {
-              if (entries[0].intersectionRatio >= thresholdSafe) {
-                // 出现
-                show();
-
-                if (once) {
-                  this.stop();
+              for (const entry of entries) {
+                const next = entry.isIntersecting && entry.intersectionRatio >= thresholdSafe;
+                if (next === visible) continue;
+                visible = next;
+                if (visible) {
+                  show();
+                  if (once) {
+                    this.stop();
+                    return;
+                  }
+                } else {
+                  hide();
                 }
-              } else {
-                // 不出现
-                hide();
               }
             },
             { threshold: [thresholdSafe], root },
@@ -2815,7 +2797,7 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
         } catch (error) {
           console.error(
             error,
-            `\n不支持IntersectionObserver，升级浏览器或代码使用polyfill: https://github.com/w3c/IntersectionObserver`,
+            `\n检查目标元素和参数。若浏览器不支持 IntersectionObserver，可考虑 polyfill: https://github.com/w3c/IntersectionObserver`,
           );
         }
       }
@@ -2826,8 +2808,10 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
     }
 
     /* 使用测试 */
+    const target = document.getElementById("asd");
+    if (!target) throw new Error("找不到目标元素");
     var a = new DisplayDom({
-      target: document.getElementById('asd'),
+      target,
       show: () => { console.log('show') },
       hide: () => { console.log('hide') }
     })
@@ -2843,23 +2827,29 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
      * @param {Object} target - 观察的目标元素
      * @param {Function} [show = () => {}] - 展示时调用
      * @param {Function} [hide = () => {}] - 消失时调用
-     * @param {Number} [threshold = 0] - 交叉比例
+     * @param {Number} [threshold = 0.01] - 交叉比例
      * @param {Boolean} [once = false] - 是否仅执行一次，否则执行无数次（仅针对展示。若为true，则展示一次后，展示、消失方法均不再执行）
      * @param {Object} [root = null] - 观察的相对物。null: viewport；祖先元素
      */
     function DisplayDom ({ target, show = () => {}, hide = () => {}, threshold = 0.01, once = false, root = null } = {}) {
       threshold = Math.max(Math.min(threshold, 1), 0.01)  // 取值在[0.01, 1]
+      let visible
       try {
         const io = new window.IntersectionObserver(
           (entries) => {
-            if (entries[0].intersectionRatio >= threshold) { // 展示
-              show()
-
-              if (once) {
-                this.stop()
+            for (const entry of entries) {
+              const next = entry.isIntersecting && entry.intersectionRatio >= threshold
+              if (next === visible) continue
+              visible = next
+              if (visible) {
+                show()
+                if (once) {
+                  this.stop()
+                  return
+                }
+              } else {
+                hide()
               }
-            } else {  // 消失
-              hide()
             }
           },
           { threshold: [threshold], root }
@@ -2871,7 +2861,7 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
           io.disconnect()
         }
       } catch (error) {
-        console.error(error.message, `\n不支持IntersectionObserver，升级浏览器或代码使用polyfill: https://github.com/w3c/IntersectionObserver`)
+        console.error(error.message, `\n检查目标元素和参数。若浏览器不支持 IntersectionObserver，可考虑 polyfill: https://github.com/w3c/IntersectionObserver`)
       }
     }
 
@@ -2887,19 +2877,25 @@ function hasCircularReference(obj, weakmap = new WeakMap()) {
     ```
 
 ### *原生JS*判断是否为`Node`、是否为`Element`
+>在浏览器中判断，来自同源 iframe 的节点优先用所属窗口的构造函数。只检查 `nodeType`、`nodeName` 也会让同名属性的普通对象通过。`Element` 包括 HTML 和 SVG 等元素。
+
 ```js
 // 判断是否为Node
 function isNode(o) {
-  return typeof Node === 'object' ? o instanceof Node : !!o && typeof o === 'object' && typeof o.nodeType === 'number' && typeof o.nodeName === 'string';
+  const win = o?.ownerDocument?.defaultView ?? o?.defaultView ?? window;
+  return o instanceof win.Node;
 }
 
 // 判断是否为Element
 function isElement(o) {
-  return typeof HTMLElement === 'object' ? o instanceof HTMLElement : !!o && typeof o === 'object' && o !== null && o.nodeType === 1 && typeof o.nodeName === 'string';
+  const win = o?.ownerDocument?.defaultView ?? window;
+  return o instanceof win.Element;
 }
 ```
 
 ### *原生JS*输入框光标位置的获取和设置
+>适用于 `textarea` 和类型为 `text`、`search`、`tel`、`url`、`password` 的 `input`。索引和长度按 UTF-16 码元计算。
+
 ```js
 var cursorPosition = {
 
@@ -2947,7 +2943,7 @@ var cursorPosition = {
 
         /* 初始化start */
         start = parseInt(start, 10);
-        if (!start) {
+        if (!start || start < 0) {
             start = 0;
         } else if (start > valueLen) {
             start = valueLen;
@@ -2955,7 +2951,7 @@ var cursorPosition = {
 
         /* 初始化len */
         len = parseInt(len, 10);
-        if (!len) {
+        if (!len || len < 0) {
             len = 0;
         }
 
@@ -3011,9 +3007,10 @@ console.log(cursorPosition.set(输入框dom, 起始位置, 选中长度));
 function selectElement (dom) {
   if (window.getSelection && dom) {  // ie9+
     let sel = window.getSelection()
+    if (!sel) return false
     sel.removeAllRanges()
     let range = document.createRange()
-    range.selectNode(dom)
+    range.selectNodeContents(dom)
     sel.addRange(range)
     return true
   } else {
@@ -3023,16 +3020,17 @@ function selectElement (dom) {
 ```
 
 ### *原生JS*针对WAP的阻止滚动冒泡（仅DOM）
->1. 因为`scroll`事件不会冒泡，所以`stopPropagation`、`preventDefault`无法达到效果。
->2. iOS可以在DOM滚动到顶部或底部时，通过`-webkit-overflow-scrolling: touch;`继续触发「橡皮筋效果」。
+>1. 元素的 `scroll` 事件不冒泡，也不能取消。用 `stopPropagation`、`preventDefault` 都拦不住滚动本身。
+>2. 内层容器滚动到边界后，外层接着滚动，叫滚动链。可在内层滚动容器上设置 `overscroll-behavior-y: contain`。下面保留旧版 iOS 的兼容思路。
 
 ```html
 <style>
     .bounce {
         overflow-y: scroll;
-        -webkit-overflow-scrolling: touch;  /* 增加DOM的回弹效果（iOS） */
+        overscroll-behavior-y: contain;
+        -webkit-overflow-scrolling: touch;  /* 旧版 iOS 的惯性滚动 */
 
-        height: 固定高度;
+        height: 80px;
     }
 </style>
 
@@ -3050,13 +3048,14 @@ function selectElement (dom) {
 const ScrollStopPropagation = function (dom) {
   const _stopPropagation = function () {
     const startTopScroll = dom.scrollTop  // 滚动高度
-    const domHeight = dom.offsetHeight  // 占据高度
-    const contentHeight = dom.scrollHeight  // 内容高度（占据高度+可滚动最大高度
+    const domHeight = dom.clientHeight
+    const contentHeight = dom.scrollHeight
+    if (contentHeight <= domHeight + 1) return
 
     /*
      * 在触摸开始时，若发现滚动区域已经处于极限状态时，则手工设置 scrollTop 的值，
      * 将滚动内容向边缘方向偏移 1px（这实际上改变了滚动区域的极限状态），
-     * 从而诱使浏览器对滚动区块使用橡皮筋效果，而不会把触摸事件向上传播到 DOM 树（引起整页滚动）。
+     * 尝试让滚动留在内层容器。这个兼容技巧不会阻止事件冒泡。
      */
     if (startTopScroll <= 0) {
       dom.scrollTop = 1
@@ -3085,29 +3084,26 @@ const a = new ScrollStopPropagation(document.getElementById('j-bounce'))
 >参考：[ScrollFix](https://github.com/joelambert/ScrollFix)。
 
 ### *原生JS*获取滚动条宽度（或高度）
+>这里测量占用布局空间的宽度，覆盖在内容上方的滚动条可能得到 `0`。在 `document.body` 创建后调用。
+
 ```js
 function getScrollBarWidth() {
-    if (typeof arguments.callee.barWidth !== 'undefined') {
-
-        return arguments.callee.barWidth;
-    }
-
     var dom = document.createElement('div');
 
-    dom.style.cssText = 'overflow: scroll; width: 100px; height: 100px;';
+    dom.style.cssText = 'position: absolute; visibility: hidden; overflow: scroll; border: 0; width: 100px; height: 100px;';
 
     document.body.appendChild(dom);
 
-    arguments.callee.barWidth = dom.offsetWidth - dom.clientWidth;
+    var barWidth = dom.offsetWidth - dom.clientWidth;
 
     document.body.removeChild(dom);
 
-    return arguments.callee.barWidth;
+    return barWidth;
 }
 ```
 
 ### *原生JS*展示页面帧数
->类似效果；DevTools的Rendering中的FPS meter。
+>按 `requestAnimationFrame` 的回调次数估算频率，和实际画面提交到屏幕的帧数可能不同。也可用 DevTools 的 Rendering 面板查看。
 
 ```js
 /**
@@ -3117,8 +3113,7 @@ function getScrollBarWidth() {
  */
 function ShowFPS (dom) {
   let fps = 0
-  let before = Date.now()
-  let now
+  let before = performance.now()
   const show = function (fps) {
     dom.innerHTML = 'fps: ' + fps
   }
@@ -3135,14 +3130,12 @@ function ShowFPS (dom) {
   const self = this
 
   this.id = requestAnimationFrame(function repeatShow () {
-    now = Date.now()
-
+    const now = performance.now()
+    fps += 1
     if (now - before >= 1000) {
+      show(Math.round(fps * 1000 / (now - before)))
       before = now
-      show(fps)
       fps = 0
-    } else {
-      fps += 1
     }
 
     self.id = requestAnimationFrame(repeatShow)
@@ -3152,7 +3145,7 @@ function ShowFPS (dom) {
     cancelAnimationFrame(this.id)
 
     if (father) {
-      father.removeChild(dom)
+      dom.remove()
     } else {
       dom.innerHTML = ''
     }
@@ -3166,14 +3159,9 @@ var a = new ShowFPS();
 // a.stop();
 ```
 
->1. FrameTime：两帧画面间隔耗时（或单帧渲染耗时）。
->2. FPS：每秒刷新多少帧。
->
->    1. 帧率高，未必流畅。帧率稳定才流畅。
->    2. 静态页面，理论FPS应该为0，否则说明有冗余刷新，容易引起手机发热及耗电。
->    3. 滚动页面，关注FPS、卡顿率。
->3. 卡顿：掉帧，一帧渲染耗时大于显示器刷新间隔（如：占用2次或多次显示器刷新耗时），表明浏览器已刷新但画面没有刷新。若出现多次没有画面刷新，则可能是一次卡顿。
->4. 流畅度：原本保持着某个FPS，突然下降FPS扰乱用户视觉惯性、出现影响用户体验的卡顿感；或低于18~24帧，人眼基本能感觉画面不连续性，也就感觉到卡顿。
+>1. **FrameTime** 看两帧间隔，**FPS** 看每秒多少帧。e.g. 60Hz 屏幕约每 16.7ms 刷新一次，一帧花 30ms 就可能错过一次刷新。
+>2. 滚动时看 FPS 和卡顿率。平均帧率高也可能突然掉帧。连续错过刷新，或帧率降到 18～24 以下，画面容易显得不连贯。
+>3. 静态页面不需要持续重绘，反复刷新容易发热耗电。
 
 ### *React*默认图组件
 1. <details>
@@ -3195,7 +3183,7 @@ var a = new ShowFPS();
 
     export default class TheImage extends Component<PropsType> {
       state = {
-        isError: false,
+        isError: !this.props.src,
       };
 
       componentDidUpdate(prevProps: PropsType) {
@@ -3240,7 +3228,7 @@ var a = new ShowFPS();
                 isError: true,
               });
             }}
-            alt={alt || `图${src}`}
+            alt={alt ?? `图${src}`}
           />
         );
       }
@@ -3273,7 +3261,7 @@ var a = new ShowFPS();
         alt,
       } = props;
 
-      const [isError, setIsError] = useState(false);
+      const [isError, setIsError] = useState(!src);
 
       useEffect(() => {
         setIsError(!src);
@@ -3290,7 +3278,7 @@ var a = new ShowFPS();
           onError={() => {
             setIsError(true);
           }}
-          alt={alt || `图${src}`}
+          alt={alt ?? `图${src}`}
         />
       );
     }
@@ -3331,21 +3319,36 @@ var a = new ShowFPS();
 
 <script>
   const container = document.getElementById('container');
-  const defaultText = container.innerText;
+  const defaultText = container.textContent.trim();
+  const chars = Array.from(new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(defaultText),
+    item => item.segment);
 
   function setEllipsis() {
-    const containerHeight = container.offsetHeight
-    // fixme: （复杂实现，）不仅针对innerText，还可以针对innerHTML并把每个子节点container.childNodes，根据nodeType的值来分别处理。如：`Node.ELEMENT_NODE`当做一个整体，`Node.TEXT_NODE`分割每个文字
-    for (let i = 0; i < defaultText.length; i++) {
-      container.innerText = defaultText.substring(0, i)
-      if (containerHeight < container.scrollHeight) {
-        container.style.overflow = 'hidden'
-        container.innerHTML = defaultText.substring(0, i - 3) + '<span style="cursor: pointer" onclick="container.innerHTML=defaultText; container.style.overflow=\'unset\'">...</span>'
+    // 每次从全文开始测量，容器变宽后可以恢复全文
+    container.textContent = defaultText;
+    if (container.scrollHeight <= container.clientHeight) return;
 
-        console.log('产生省略')
-        break
-      }
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.textContent = '...';
+    more.setAttribute('aria-label', '展开全文');
+    more.onclick = () => {
+      container.textContent = defaultText;
+      container.style.height = 'auto';
+      window.removeEventListener('resize', setEllipsis);
+    };
+
+    // 省略按钮也占宽度，保留按钮一起测。这里只处理纯文本
+    let low = 0, high = chars.length;
+    const text = document.createTextNode('');
+    container.replaceChildren(text, more);
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      text.data = chars.slice(0, mid).join('');
+      if (container.scrollHeight <= container.clientHeight) low = mid;
+      else high = mid - 1;
     }
+    text.data = chars.slice(0, low).join('');
   }
 
   window.addEventListener('resize', setEllipsis)
@@ -3360,8 +3363,8 @@ var a = new ShowFPS();
 
 1. 缓动函数触发回调，可以设置最终触发回调命中的index
 
-    fixme
-2. 原生JS，直接修改DOM
+    假设从第 1 格出发，一圈 `n` 格，目标是第 `pos` 格。先转 `lap` 圈，再走 `pos - 1` 步，共 `lap * n + pos - 1` 步。改变每一步的间隔就能控制快慢，到达目标后只回调一次。
+2. 用 TypeScript 封装，直接修改 DOM。下例按节点顺序移动，九宫格的格子要按预期的轮播顺序排列。
 
     ```ts
     type initData = {
@@ -3384,18 +3387,15 @@ var a = new ShowFPS();
       private container: Element;
       private currentClass: string;
       private speed: number;
-      private ratio: number;
-      private ease: boolean;
       private lap: number;
       private callback: Function;
       private playing: boolean;
       private length: number;
-      private index: number;
+      private index = 0;
 
       constructor(object: initData) {
         if (!object.container) {
-          console.error('没有指定container参数,无法获取节点');
-          return;
+          throw new Error("没有指定 container 参数");
         }
         if (!object.subClass) {
           this.container = object.container;
@@ -3405,82 +3405,47 @@ var a = new ShowFPS();
           this.domlist = this.container.querySelectorAll(`.${object.subClass.toString()}`);
         }
         this.currentClass = object.currentClass || 'current';
-        this.speed = object.speed || 70; // 每转一格的时间(ms)(老虎机时为整个动画的时间)
-        this.ratio = object.lap || 3; // 变速时，速度的倍数(九宫格,直)
-        this.ease = true; // 先慢后快，结束时变慢(老虎机时为速度效果的速度曲线)
-        this.lap = object.lap || 3; // 循环的圈数
+        this.speed = object.speed ?? 70;
+        this.lap = object.lap ?? 3;
+        if (!Number.isInteger(this.lap) || this.lap < 1 || !Number.isFinite(this.speed) || this.speed <= 0) {
+          throw new RangeError("圈数要用正整数，每格的时间要大于 0");
+        }
         this.callback = object.callback || function () {}; // 结束后的回调函数
 
         this.playing = false;
         this.length = this.domlist.length;
-        for (let i = 0; i < this.length; i++) {
-          // @ts-ignore
-          this.domlist[i].index = i;
-        }
+        if (!this.length) throw new Error("没有找到轮播节点");
       }
 
       public hit(pos: number) {
-        let { speed } = this;
-        let roundIndex = 0; // 每圈内当前序列
-        let lap = 0; // 圈数
-        let slowStart = true;
-        let slowEnd = true;
-        let finish = false; // 结束的标识
-        if (!this.playing) {
-          this.playing = true;
-          this.domlist[0].classList.add(this.currentClass);
-          if (this.ease) {
-            speed = this.speed * this.ratio;
-          }
-          /** 超出范围或者未提供位置 */
-          if (!pos || pos > this.domlist.length) {
-            // eslint-disable-next-line no-param-reassign
-            pos = 1;
-          }
-
-          const loop = () => {
-            const choose = this.container.querySelector(`.${this.currentClass}`);
-            // @ts-ignore
-            this.index = choose.index + 1;
-            if (this.index === this.length) {
-              this.index = 0;
-            }
-            choose.classList.remove(this.currentClass);
-            this.domlist[this.index].classList.add(this.currentClass);
-
-            // eslint-disable-next-line no-plusplus
-            roundIndex++;
-            if (roundIndex === this.length) {
-              // 计算圈数
-              // eslint-disable-next-line no-plusplus
-              lap++;
-              roundIndex = 0;
-            }
-            if (this.ease && roundIndex === Math.floor(this.length / 2) && slowStart) {
-              clearInterval(timeout);
-              speed = this.speed;
-              slowStart = false;
-              timeout = setInterval(loop, speed);
-            }
-            if (lap > this.lap) {
-              // 圈跑完了
-              if (this.ease && slowEnd) {
-                // 圈跑完了，进入变速
-                clearInterval(timeout);
-                speed = this.speed * this.ratio;
-                slowEnd = false;
-                timeout = setInterval(loop, speed);
-              }
-              if (this.index + 1 === pos && finish) {
-                clearInterval(timeout);
-                this.playing = false;
-                this.callback?.call(this, pos);
-              }
-              finish = true;
-            }
-          };
-          let timeout = setInterval(loop, speed);
+        if (this.playing) return;
+        if (!Number.isInteger(pos) || pos < 1 || pos > this.length) {
+          throw new RangeError("目标位置超出范围");
         }
+        this.playing = true;
+        this.domlist.forEach(node => node.classList.remove(this.currentClass));
+        this.index = 0;
+        this.domlist[0].classList.add(this.currentClass);
+
+        let step = 0;
+        const total = this.lap * this.length + pos - 1;
+        const loop = () => {
+          // 前后各半圈慢些，中间按正常速度
+          const slow = Math.min(step, total - step - 1) < this.length / 2;
+          setTimeout(() => {
+            this.domlist[this.index].classList.remove(this.currentClass);
+            step++;
+            this.index = step % this.length;
+            this.domlist[this.index].classList.add(this.currentClass);
+            if (step < total) {
+              loop();
+            } else {
+              this.playing = false;
+              this.callback.call(this, pos);
+            }
+          }, slow ? this.speed * 3 : this.speed);
+        };
+        loop();
       }
     }
     ```
@@ -3512,13 +3477,15 @@ var a = new ShowFPS();
       <li >不包含</li>
     </ul>
 
-    <script>
+    <script type="module">
+    // 先把上面的 TypeScript 编译为 ES 模块 SlotMC.js
+    import SlotMC from "./SlotMC.js";
     let sl = new SlotMC({
       container: document.getElementById('j-ul'),
       subClass: 'box'
     });
     sl.hit(2);
-    // 去除current类之后继续调用：sl.hit(n)
+    // 动画结束后可以继续调用 sl.hit(n)
     </script>
     ```
     </details>
@@ -3555,18 +3522,18 @@ var a = new ShowFPS();
     - 支持取消的sleep：
 
         ```ts
-        type CancelablePromise = Promise<any> & { cancel: any };
+        type CancelablePromise = Promise<string> & { cancel: (reason?: unknown) => void };
 
         function sleep(timeout: number): CancelablePromise {
-          let rejectFunc: (v: string) => void;
+          let rejectFunc: (reason?: unknown) => void;
           let timer: ReturnType<typeof setTimeout>;
-          const promise = new Promise((resolve, reject) => {
+          const promise = new Promise<string>((resolve, reject) => {
             rejectFunc = reject;
             timer = setTimeout(() => {
               resolve("done");
             }, timeout);
           }) as CancelablePromise;
-          promise.cancel = function (reason?: any) {
+          promise.cancel = function (reason = new Error("已取消等待")) {
             rejectFunc(reason);
             clearTimeout(timer);
           };
@@ -3607,7 +3574,7 @@ var a = new ShowFPS();
 
     4. <details>
 
-        <summary>JS循环代码占用主线程（阻塞、卡死线程）</del></summary>
+        <summary>JS 循环会占住主线程，页面可能卡死</summary>
 
         ```js
         function sleep (ms) {
@@ -3626,6 +3593,8 @@ var a = new ShowFPS();
         </details>
 
 ### *原生JS*轮询
+>e.g. `retries: 1`，第1次失败后还可以再试1次。若约好过1秒再试，结果等了半秒整个轮询就超时了，这时还得清掉重试的定时器。已经发出去的请求要另外取消。
+
 ```ts
 // 提供给 参数taskFn 返回 `失败的、值为CANCEL_TOKEN 的Promise实例`
 export const CANCEL_TOKEN = new Error("主动结束整个轮询的标志");
@@ -3639,7 +3608,7 @@ interface Options<T> {
   //     若 轮询重试次数用完 或 主动结束整个轮询 或 整个轮询超时，则整个轮询失败结束，否则继续轮询。
   taskFn: (num: number) => Promise<T>;
 
-  // 轮询重试次数，默认：5次
+  // 首次请求失败后，最多再试几次，默认 5 次
   retries?: number;
   // 重试间隔（毫秒），默认：1000ms
   retryInterval?: number;
@@ -3654,54 +3623,47 @@ interface Options<T> {
 export const promisePoller = <T>(options: Options<T>): Promise<T> => {
   const { taskFn, retries = 5, retryInterval = 1000, masterTimeout, progressCallback } = options;
 
-  let timeoutId: ReturnType<typeof setTimeout>;
-  let pollingSafe = true; // 是否可以继续轮询
-  const rejections: Array<unknown> = []; // 存放失败信息
-  let retriesRemain = retries;  // 剩余重试次数
+  if (!Number.isInteger(retries) || retries < 0) {
+    return Promise.reject(new RangeError("重试次数必须是非负整数"));
+  }
 
-  return new Promise((resolve, reject) => {
-    if (masterTimeout) {
-      timeoutId = setTimeout(() => {
-        pollingSafe = false;
-        reject(rejections.concat("轮询总时间超时"));
+  let timeout: ReturnType<typeof setTimeout>;
+  return new Promise<T>((resolve, reject) => {
+    const errors: unknown[] = [];
+    let stopped = false;
+    let retryTimer: ReturnType<typeof setTimeout>;
+
+    if (masterTimeout !== undefined) {
+      timeout = setTimeout(() => {
+        stopped = true;
+        clearTimeout(retryTimer);
+        reject([...errors, "轮询总时间超时"]);
       }, masterTimeout);
     }
 
-    const poll = () => {
-      taskFn(retries - retriesRemain + 1)
-        .then((result) => {
-          clearTimeout(timeoutId);
-          resolve(result);
-        })
-        .catch((err: typeof CANCEL_TOKEN | unknown) => {
-          if (err === CANCEL_TOKEN) {
-            clearTimeout(timeoutId);
-            reject(rejections.concat("主动结束整个轮询"));
-          } else {
-            // 存储轮询失败信息
-            rejections.push(err);
+    async function poll(attempt: number) {
+      if (stopped) return;
+      try {
+        resolve(await taskFn(attempt));
+      } catch (err) {
+        if (stopped) return; // 已发出的请求可能在超时后才返回
+        if (err === CANCEL_TOKEN) {
+          reject([...errors, "主动结束整个轮询"]);
+          return;
+        }
+        errors.push(err);
+        if (attempt > retries) {
+          reject(errors);
+          return;
+        }
+        await progressCallback?.(retries - attempt + 1, err);
+        if (stopped) return;
+        retryTimer = setTimeout(() => poll(attempt + 1).catch(reject), retryInterval);
+      }
+    }
 
-            // 剩余重试次数减一
-            retriesRemain -= 1;
-
-            progressCallback?.(retriesRemain, err);
-
-            if (retriesRemain > 0) {
-              pollingSafe && new Promise((resolve2) => {
-                setTimeout(resolve2, retryInterval)
-              }).finally(() => {
-                poll()
-              });
-            } else {
-              clearTimeout(timeoutId);
-              reject(rejections);
-            }
-          }
-        });
-    };
-
-    poll();
-  });
+    poll(1).catch(reject);
+  }).finally(() => clearTimeout(timeout)); // 重试回调自己报错也要清掉总定时器
 };
 
 
@@ -3743,52 +3705,55 @@ function delay(ms: number) {
 
 - 实现：轮询获取分页接口的所有数据（必须加上请求次数上限）
 
+    >e.g. 导出1001条数据，每页1000条。第2页请求失败，只导出前1000条就提示成功，怎么知道少了1条？所以没取完就报错。若第1页正常返回`total: 0`，才是确实没数据。
+    >
+    >若翻页时刚好删了1条又新增1条，光看总数也发现不了。要保证导出的就是点按钮那一刻的数据，后端得按同一份快照、固定顺序分页。
+
     ```js
     async function pollingPaging(maxFetchTimes = 5) {
-      // 耦合写死了：后台接口请求的数据结构、后台接口返回的数据结构、本函数返回的数据结构
-      const data = {
-        list: [],
-        pagination: {
-          current: 1,
-          pageSize: 1000,
-          total: 0,
-        },
-      };
-      let fetchTimes = 0;
-      try {
-        while (fetchTimes < maxFetchTimes) {
-          fetchTimes++;
-
-          const res = await 后台接口({
-            current: data.pagination.current,
-            pageSize: data.pagination.pageSize,
-          });
-          data.list.push(...res.list);
-          data.pagination.total = res.pagination.total;
-
-          // 能够继续请求的情况
-          if (fetchTimes < maxFetchTimes && data.pagination.current * data.pagination.pageSize < res.pagination.total) {
-            data.pagination.current++;
-          } else {
-            break;
-          }
+      if (!Number.isInteger(maxFetchTimes) || maxFetchTimes < 1) {
+        throw new RangeError("请求次数上限必须是正整数");
+      }
+      const list = [];
+      const pageSize = 1000;
+      let total;
+      for (let current = 1; current <= maxFetchTimes; current++) {
+        // 哪一页失败就把错误传给调用方，避免把半份数据当成全量结果
+        const res = await 后台接口({ current, pageSize });
+        if (!Array.isArray(res.list)) throw new TypeError("分页结果必须是数组");
+        if (current === 1) {
+          total = res.pagination.total;
+          if (!Number.isSafeInteger(total) || total < 0) throw new Error("总条数不对");
+        } else if (res.pagination.total !== total) {
+          throw new Error("翻页时总条数变了，请重新获取");
         }
-      } catch (err) {
-        // 请求报错，回退请求次数相关的值
-        data.pagination.current--;
-        fetchTimes--;
-        console.error(err);
+        list.push(...res.list);
+        if (list.length === total) return { list, pagination: { current, pageSize, total } };
+        if (!res.list.length || list.length > total) throw new Error("分页数据和总条数对不上");
       }
-
-      // 已达到最大请求次数，但数据未获取完全
-      if (maxFetchTimes === 0 || (fetchTimes >= maxFetchTimes && data.pagination.current * data.pagination.pageSize < data.pagination.total)) {
-        console.error('已达到最大轮询限制({0})，无法再获取更多数据'.replace('{0}', maxFetchTimes));
-      }
-      return data;
+      throw new Error(`已请求 ${maxFetchTimes} 次，数据还没取完`);
     }
     ```
 
+    <details>
+    <summary>使用测试（第1页取完，刚好有人删了1条）</summary>
+
+    ```js
+    async function 后台接口({ current }) {
+      return current === 1
+        ? { list: Array.from({ length: 1000 }, (_, i) => i + 1), pagination: { total: 1001 } }
+        : { list: [], pagination: { total: 1000 } };
+    }
+    pollingPaging().then(
+      () => console.assert(false, '不能把第1页当成全部数据'),
+      err => console.assert(err.message.includes('总条数变了'))
+    );
+    ```
+    </details>
+
 ### *原生JS*节流函数
+>`atBegin` 为 `true` 时立即执行，间隔内的调用忽略。设为 `false` 时等间隔结束，使用这段时间里最后一次传入的参数。
+
 ```ts
 class Throttle<T extends any[]> {
   constructor(func: (...args: T) => void, delay: number = 300, atBegin: boolean = true) {
@@ -3801,30 +3766,32 @@ class Throttle<T extends any[]> {
   private atBegin: boolean;
   private func: (...args: T) => void;
 
-  private timer: number = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private latest?: T;
 
   // 刷新执行
   public flush: (...args: T) => void = (...args: T) => {
-    if (!this.timer) {
-      this.atBegin && this.func.apply(this, args);
-      this.timer = setTimeout(() => {
-        !this.atBegin && this.func.apply(this, args);
-        this.timer = 0;
-      }, this.delay);
-    }
+    if (!this.atBegin) this.latest = args;
+    if (this.timer !== undefined) return;
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      const last = this.latest;
+      this.latest = undefined;
+      if (last) this.func(...last);
+    }, this.delay);
+    if (this.atBegin) this.func(...args);
   };
 
   // 取消执行
   public cancel: () => void = () => {
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = 0;
-    }
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.latest = undefined;
   };
 
   // 判断是否节流中
   public isPending: () => boolean = () => {
-    return this.timer !== 0;
+    return this.timer !== undefined;
   };
 }
 
@@ -3837,6 +3804,8 @@ a.cancel()
 ```
 
 ### *原生JS*用`setTimeout`模拟`setInterval`
+>这里先安排下一次，再调用 `func`。若要等异步请求结束再开始计时，需在 `await func()` 之后安排下一次，并检查等待期间是否已经停止。
+
 ```js
 /**
  * 用setTimeout模拟setInterval
@@ -3862,10 +3831,11 @@ function SetInterval(func, ms) {
 
 
 /* 使用测试 */
+var count = 0;
 var a = new SetInterval(function () {
-  console.log(1);
+  console.log(++count);
 
-  if (...) {
+  if (count === 3) {
     a.stop();
   }
 }, 1000);
@@ -3898,10 +3868,11 @@ function RepeatRAF(func) {
 
 
 /* 使用测试 */
+var count = 0;
 var a = new RepeatRAF(function () {
-  console.log(1);
+  console.log(++count);
 
-  if (...) {
+  if (count === 3) {
     a.stop();
   }
 });
@@ -3910,17 +3881,19 @@ var a = new RepeatRAF(function () {
 ```
 
 ### *原生JS*`requestAnimationFrame`模拟`setTimeout`和`setInterval`
+>只有浏览器调度动画帧时才检查时间。后台标签页可能暂停执行，重新显示时也不会补齐错过的次数。
+
 1. 模拟`setTimeout`
 
     ```js
     function SetTimeout(func, ms) {
-      const start = Date.now();
+      const start = performance.now();
 
       let requestId;
 
       if (typeof func === "function") {
         requestId = requestAnimationFrame(function cb() {
-          if (Date.now() - start >= ms) {
+          if (performance.now() - start >= ms) {
             func();
           } else {
             requestId = requestAnimationFrame(cb);
@@ -3936,10 +3909,6 @@ var a = new RepeatRAF(function () {
     /* 使用测试 */
     var a = new SetTimeout(function () {
       console.log(1);
-
-      if (...) {
-        a.stop();
-      }
     }, 1000);
 
     // a.stop();
@@ -3948,7 +3917,7 @@ var a = new RepeatRAF(function () {
 
     ```js
     function SetInterval(func, ms) {
-      let start = Date.now();
+      let start = performance.now();
 
       let requestId;
 
@@ -3956,9 +3925,9 @@ var a = new RepeatRAF(function () {
         requestId = requestAnimationFrame(function cb() {
           requestId = requestAnimationFrame(cb);
 
-          if (Date.now() - start >= ms) {
+          if (performance.now() - start >= ms) {
             func();
-            start = Date.now();
+            start = performance.now();
           }
         });
       }
@@ -3969,10 +3938,11 @@ var a = new RepeatRAF(function () {
     }
 
     /* 使用测试 */
+    var count = 0;
     var a = new SetInterval(function () {
-      console.log(1);
+      console.log(++count);
 
-      if (...) {
+      if (count === 3) {
         a.stop();
       }
     }, 100);
@@ -3984,6 +3954,8 @@ var a = new RepeatRAF(function () {
 ## 算法思路
 
 ### *原生JS*判断对象是否为空
+>这里的「空」指没有自有可枚举的字符串键。要连同 Symbol 键和不可枚举属性一起检查，用 `Reflect.ownKeys(obj).length === 0`。`Map`、`Set` 看 `size`。
+
 ```js
 function isObjEmpty(obj) {
   if (obj !== Object(obj)) {  /* 参数不是对象 */
@@ -3992,7 +3964,7 @@ function isObjEmpty(obj) {
     return Object.keys(obj).length === 0;
   } else {                    /* 兼容性，ie9- */
     for (var one in obj) {
-      if (obj.hasOwnProperty(one)) {
+      if (Object.prototype.hasOwnProperty.call(obj, one)) {
         return false;
       }
     }
@@ -4002,27 +3974,19 @@ function isObjEmpty(obj) {
 ```
 
 ### 无缝轮播
-1. 要求：
+一共 `n` 项，中间显示 `i` 项，两侧各露出 `m` 项。横向轮播举个例子，纵向同理。
 
-    一共有`n`数量的项（**1**,**2**,**3**,...,**n**），中间展示内容有`i`数量的项，左右（或上下）分别展示待轮播有`m`数量的项（轮播到任何项都可以看见左右`m`数量的项），可以无缝向左右（或上下）轮播。
-2. 实现方式：
+1. **首尾各补 `m + i` 项**。把末尾 `n - (m + i) + 1` 到 `n` 项复制到最前，把开头 `1` 到 `m + i` 项复制到最后。
 
-    1. 方法1：
+    e.g. `n = 5`，`i = 1`，`m = 1`，排成 `4 5 | 1 2 3 4 5 | 1 2`。初始向左挪两项，对准原来的 `1`。
 
-        1. *原始项*前面复制*原始项*最后的 **n-(m+i)+1**项~**n**项 的一共`m+i`数量的项；*原始项*后面复制*原始项*最前的 **1**项~**m+i**项 的一共`m+i`数量的项。
-        2. 因为前后新增了项，滚动前的初始位置要向左（或上）移动`m+i`数量的项的距离。
-        3. 轮播到达*原始项*边缘：
-
-            1. 右（或下）轮播：当完全播放完原始最后一项时（最后`i`数量的项全部轮播完毕），把整个轮播内容向左（或上）移动整个*原始项*的距离。
-            2. 左（或上）轮播：当完全播放完原始最前一项时（最前`i`数量的项全部轮播完毕），把整个轮播内容向右（或下）移动整个*原始项*的距离。
-    2. 方法2：
-
-        不复制、移动整个DOM的方法。
-    3. 方法3：
-
-        改变单个项的堆叠层级。
+    往后播到末尾的副本 `1`，关掉过渡，瞬间切回原来的 `1`。反向播到开头的副本 `5`，就切回原来的 `5`。每次切换正好挪 `n` 项，两边画面一样。
+2. 也可以不复制，直接移动整个 DOM。
+3. 还可以改变单项的堆叠层级。
 
 ### 获取某一位的数字
+>以下假设 `num` 是非负安全整数，`index` 为非负整数，`radix` 是 2~36 的整数。超出实际位数时返回 0。
+
 1. 字符串化后获取那一位的字符
 
     ```js
@@ -4035,7 +3999,8 @@ function isObjEmpty(obj) {
      */
     function getIndexNumber(num, index = 0, radix = 10) {
       const str = num.toString(radix);
-      return parseInt(str[str.length - 1 - index], radix) || 0;
+      const digit = str[str.length - 1 - index];
+      return digit === undefined ? 0 : parseInt(digit, radix); // parseInt(undefined, 36) 会把 undefined 当作合法数字串
     }
     ```
 2. 算术
@@ -4056,9 +4021,9 @@ function isObjEmpty(obj) {
 <details>
 <summary>数学公式</summary>
 
-对于一个 $d$ 进制的数字 $x$，要获取其第 $k$ 位 $x_k$（k：0表示右边第一位、1表示右边第二位，以此类推）：
+从右往左，个位记为 $k=0$。取 $d$ 进制数 $x$ 的第 $k$ 位，先除以 $d^k$ 向下取整，再对 $d$ 取余。
 
-$x_k = \lfloor\frac{x}{d^k}\rfloor \bmod d$（ $\lfloor a \rfloor$表示对浮点数 $a$ 向下取整； $\bmod \space d$ 表示对 $d$ 取余）。
+$x_k = \lfloor\frac{x}{d^k}\rfloor \bmod d$。e.g. 十进制 `345` 取十位，先算 `floor(345 / 10) = 34`，再算 `34 % 10 = 4`。
 </details>
 
 - <details>
@@ -4115,20 +4080,12 @@ $x_k = \lfloor\frac{x}{d^k}\rfloor \bmod d$（ $\lfloor a \rfloor$表示对浮�
 
 ### 确保文件夹存在
 ```js
-const fs = require("fs");
-const path = require("path");
+const fs = require("node:fs");
 
-// 确保文件夹存在（不存在则创建，可判断多层文件夹）
+// 中间目录不存在时一并创建。目录已存在也算成功，同名文件或权限不足时抛错
 function validateFolder(pathWay) {
-  if (fs.existsSync(pathWay)) {
-    return true;
-  } else {
-    if (validateFolder(path.dirname(pathWay))) {
-      fs.mkdirSync(pathWay);
-      console.log(`创建 ${pathWay}`);
-      return true;
-    }
-  }
+  fs.mkdirSync(pathWay, { recursive: true });
+  return true;
 }
 ```
 
@@ -4136,6 +4093,8 @@ function validateFolder(pathWay) {
 ## 其他
 
 ### Office文件预览
+>该方式会把文件地址交给外部预览服务，只适合可公开访问的文档。不要传包含凭据、临时授权参数或内部资料的地址。
+
 ```js
 `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent('线上公开的word、ppt、excel文件地址')}`
 // https://www.microsoft.com/en-us/microsoft-365/blog/2013/04/10/office-web-viewer-view-office-documents-in-a-browser
@@ -4163,7 +4122,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
 
             next = parseInt(next, 10);
 
-            if (next !== -1 && $load.length >= 1) {
+            if (!isNaN(next) && next !== -1 && $load.length >= 1) {
                 if ($load.attr('data-status') === 'ready' && next !== 0) {
                     $load.attr('data-status', 'busy');
 
@@ -4185,7 +4144,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
                     }).always(function () {
                         $load.attr('data-status', 'ready');
 
-                        if (/* 某条件 */) {   /* 不再加载 */
+                        if (Number(newNext) === -1) {   /* 约定 -1 表示没有下一页 */
                             $(window).off('scroll' + '.' + scrollLoadObj.namespace);
                             /* $load.hide(); */
                         } else {
@@ -4222,7 +4181,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
                     clearTimeout(scrollSetTimeoutId);
 
                     scrollSetTimeoutId = setTimeout(function () {
-                        if ($load.offset().top <= $(window).scrollTop() + $(window).height()) {  /* 节点顶部在屏幕底部以上 */
+                        if ($load.length && $load.offset().top <= $(window).scrollTop() + $(window).height()) {  /* 节点顶部在屏幕底部以上 */
                             scrollLoadObj.loadMore($load.attr('data-next'));
                         }
                     }, 200);
@@ -4254,7 +4213,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
 
             next = parseInt(next, 10);
 
-            if (next !== -1 && $load.length >= 1) {
+            if (!isNaN(next) && next !== -1 && $load.length >= 1) {
                 if ($load.attr('data-status') === 'ready' && next !== 0) {
                     $load.attr('data-status', 'busy');
 
@@ -4276,7 +4235,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
                     }).always(function () {
                         $load.attr('data-status', 'ready');
 
-                        if (/* 某条件 */) {   /* 不再加载 */
+                        if (Number(newNext) === -1) {   /* 约定 -1 表示没有下一页 */
                             $(window).off('scroll' + '.' + scrollLoadObj.namespace);
                         } else {
                             scrollLoadObj.autoLoadMore(newNext);
@@ -4367,7 +4326,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
                         newImg = new Image();
 
                     if (srcReal) {
-                        newImg.src = srcReal;
+                        $this.removeClass(className); // 先移出候选列表，防止滚动时重复请求
 
                         newImg.onerror = function () {
                             if (srcError) {
@@ -4387,34 +4346,15 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
                             newImg = null;
                         };
 
-                        if (newImg.complete) {    /* 缓存加载 */
-                            $this.attr('src', srcReal)
-                                .removeAttr(dataSrc)
-                                .removeClass(className);
-
+                        newImg.onload = function () {
+                            $this.attr('src', srcReal).removeAttr(dataSrc);
+                            newImg.onload = newImg.onerror = null;
                             if (typeof func === 'function') {
                                 func.call(value, value);
                             }
-
-                            /* 防止内存泄露 */
-                            newImg.onerror = null;
-                            newImg = null;
-                        } else {
-                            newImg.onload = function () {   /* 新加载 */
-                                $this.attr('src', srcReal)
-                                    .removeAttr(dataSrc)
-                                    .removeClass(className);
-
-                                if (typeof func === 'function') {
-                                    func.call(value, value);
-                                }
-
-                                /* 防止内存泄露 */
-                                newImg.onload = null;
-                                newImg.onerror = null;
-                                newImg = null;
-                            };
-                        }
+                        };
+                        // complete 为 true 时也可能加载失败，统一由 load 和 error 判断
+                        newImg.src = srcReal;
                     } else {
                         if (srcError) {
                             $this.attr('src', srcError)
@@ -4468,6 +4408,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
             };
 
         this.stop = function () {    /* 解绑事件绑定 */
+            clearTimeout(_timeoutId);
             $(window).off('scroll' + '.' + _namespace);
         };
 
@@ -4672,6 +4613,8 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
 [CodePen demo](https://codepen.io/realgeoffrey/pen/xvRmov)
 
 #### jQuery弹出toast
+>下例把传入的内容当 HTML 解析，只传可信模板。要展示用户输入，用 `.text()` 写入纯文本。样式里的嵌套规则、`rem()` 换算按原项目的预处理器配置编译后再使用。
+
 1. jQuery
 
 ```html
@@ -4711,7 +4654,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
 
         var $toast = $('.j-pop-toast'),
             $text = $toast.children('p'),
-            self = arguments.callee,
+            self = alertToast,
             textArr = [],
             i, text;
 
@@ -4779,7 +4722,7 @@ data-status：是否正在加载（'ready'：不在加载中、可以进行加�
 
         var $toast = $('.j-pop-toast'),
             $text = $toast.children('p'),
-            self = arguments.callee,
+            self = alertToast,
             textArr = [],
             i, text;
 
@@ -5095,53 +5038,29 @@ beyongOneAct(
 [CodePen demo](https://codepen.io/realgeoffrey/pen/MNbZzB)
 
 #### jQuery获取`HTTP response header`信息
+>下面另发一次 `HEAD` 请求，只能读到这次响应允许脚本访问的头，不含 `Set-Cookie`。同步请求会阻塞页面，改用返回的 Promise 接结果。
+
 ```js
 /**
  * 获取HTTP response header信息
- * @param {String} [requestName] - 协议头字段名；若不传值，则返回完整HTTP头
- * @returns {String|Boolean} text - HTTP头信息 或 '' 或 false
+ * @param {String} [requestName] - 响应头字段名，不区分大小写
+ * @returns {Promise} 成功时得到字段值、null（未找到）或全部可读的响应头
  */
 function getResponseHeaders(requestName) {
-    var text = '';
-
-    $.ajax({
+    return $.ajax({
         type: 'HEAD',
-        url: window.location.href,
-        async: false,
-        complete: function (xhr, data) {
-            var responseHeaders, headerArr, i;
-
-            if (data !== 'error' && data !== 'timeout' && data !== 'parsererror') {
-                responseHeaders = xhr.getAllResponseHeaders();
-
-                if (requestName) {
-                    requestName += ': ';
-
-                    headerArr = responseHeaders.split(/[\r\n]+/);
-
-                    for (i = 0; i < headerArr.length; i++) {
-                        if (headerArr[i].indexOf(requestName) === 0) {
-                            text = headerArr[i].slice(requestName.length);
-
-                            break;
-                        }
-                    }
-                } else {
-                    text = responseHeaders;
-                }
-            } else {
-                text = false;
-
-                console.log('获取头信息错误: ' + data);
-            }
-        }
+        url: window.location.href
+    }).then(function (data, status, xhr) {
+        return requestName ? xhr.getResponseHeader(requestName) : xhr.getAllResponseHeaders();
     });
-
-    return text;
 }
+
+getResponseHeaders('Content-Type').done(console.log).fail(console.error);
 ```
 
 #### jQuery修复HTML标签`placeholder`属性无效
+>旧版浏览器的兼容写法。直接把提示写入 `value` 可能随表单一起提交，还会混淆同名的真实输入。现代浏览器直接设置 `placeholder`，并保留表单标签。
+
 ```js
 /**
  * 修复HTML标签`placeholder`属性无效

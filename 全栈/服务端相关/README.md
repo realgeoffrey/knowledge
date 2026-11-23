@@ -1,105 +1,101 @@
 # 服务端相关
 
 ## 目录
-1. [接口契约与分层](#接口契约与分层)
 1. [前端与服务端配合细节](#前端与服务端配合细节)
 1. [服务器日志查看](#服务器日志查看)
 1. [接口错误排查](#接口错误排查)
 1. [后端导出文件到浏览器（如：excel）](#后端导出文件到浏览器如excel)
 
 ---
-### 接口契约与分层
-
-会前端时，补的是请求离开页面之后：接口（路径、方法、字段、错误码、鉴权）、业务状态、落库与唯一性、外部依赖的失败与重试。语言只是写法不同；缺哪层补哪层，能把「写入→读出、鉴权拦截、本机以外能跑」一条路径跑通即可。
-
-1. 契约写清路径、方法、错误码、鉴权，并附请求/响应例子和字段可否为空（例子更容易暴露可空、枚举、重复提交分歧）。
-1. 校验分层：页面只做即时反馈（客户端不可信）；入口验格式、鉴权与越权；业务状态与权限在服务里；唯一性与引用完整性交给数据库。内部异常不要原样回给页面。
-1. 错误用稳定错误码 + 可展示文案：文案给人看，错误码给分支和日志。
-1. 会被超时重试或重复提交的创建要幂等（幂等键或唯一业务键）；按 id 的更新/删除通常本身可重试；无自动重试时，防重复点击加唯一约束即可。
-1. 可加可选字段；不改已有字段含义、不删调用方已依赖字段。同次上线可一次改；有旧调用方或滚动发布时，表结构先扩再迁再收（加新→双写→迁完再收旧）。
-1. 跨服务或进后台任务时，用同一关联 ID 串起来。
 
 ### 前端与服务端配合细节
 1. 开发方式
 
-    1. 并行（优先）：
-
-        1. 先与服务端对接预期API，服务端产出API文档；
-        2. 前端根据文档通过Mock方式开发（或服务端先提供Mock数据的API）；
-        3. 当服务端API开发完毕后再用真实API加入前端页面（仅关闭Mock即可）。
-    2. 串行：
-
-        服务端比前端提前一个版本，交付的内容包括API+文档。
-    3. 同人改前后端时：先定契约 → 后端接口（或最小可跑空壳）→ 前端对接 → 联调（CORS、Cookie/Token、代理、环境变量）。纯展示可先 mock，验收以真实接口为准；改字段时前后端一起改，并查所有其他引用。
+    1. **并行优先**　一起定接口，后端出文档。前端按文档 mock 或调用后端的 mock API，真实接口就绪就关 mock。
+    2. **串行**　后端提前一个版本交付 API 和文档。
+    3. **一个人写两端**　定契约 → 跑通后端最小接口 → 前端对接 → 联调 CORS、Cookie / Token、代理、环境变量。纯展示可先 mock，验收用真实接口。改字段要改两端，查全其他引用。
 2. 分页加载、滚动加载
 
     >[分页加载在线mock](./分页加载在线mock.md)
 
-    1. 分页加载：前端用「current(或offset、start、skip、cursor、after) + pageSize(或limit、per_page)」请求；服务端除列表数据外，宜返回 `total`(或hasNext)，供前端算总页数、渲染跳页。
-
-        - 带展开行或树形数据（如 `<el-table>` 含 `children`）时，`total` 通常仅统计 `父级行数`，~~子级~~不计入；与 `<el-pagination>` 的 `total` 对齐第一维数组即可。
-
-        > 有`total`才能做「跳到第 N 页」；没有`total`时，只能实现 上一页/下一页 或 游标分页。
-    2. 滚动加载：关键是「下一批从哪接着取」，一般用 **游标**（或等价的位置标记）。
-
-        - 游标由谁维护
-
-            1. 常规列表：前端（或客户端） 保存服务端回传的游标；下次请求带上 `游标 id`，响应再给出 下一枚游标 id。
-            2. 时效强或强个性化场景（如推荐流、已推送不再出现、点「不感兴趣」后过滤等）：服务端 用 Redis 等按用户或 session 记录进度；前端可反复请求同一接口（或仅带固定参数），分页由服务端实现。
+    1. **跳到第 N 页**　用页码或偏移量。首页是 1，每页 10 条，第 3 页就跳过 20 条，`offset = (current - 1) * pageSize`。
+        - `total` 是筛选后的总条数，能算总页数、判断越界。`hasNext` 只回答还有没有下一页。
+        - `<el-table>` 带展开行或 `children` 时，`<el-pagination>` 的 `total` 通常只算父行，跟第一层数组对齐。
+    2. **接着取下一批**　一般从已知游标续取。
+        - 普通列表由前端保存上次返回的游标，下次原样带回。换排序或筛选条件就重置列表和游标，给这轮查询一个新编号。旧请求晚回来，编号不符就丢弃，别把两个列表拼到一起。
+        - 推荐流要排除推过的内容或「不感兴趣」的项目，可让后端用 Redis 按用户或 session 记进度。若发出响应就推进进度，断网重试可能跳过一批。要支持重试，可让同一请求编号取回同一批结果。
 
     >- 若用分页加载的服务端接口实现滚动加载
     >
-    >    1. 则可能出现请求到重复数据（前面插入数据）或略过数据（前面删除数据）的情况。（游标的，若没有管理好数据流，则也会出现重复数据或略过数据情况）
+    >    1. 前面插入或删除一条，偏移量就可能错位，导致重读或漏读。按 `created_at, id` 等确定顺序，用这组键做游标就不怕偏移移动，但排序键本身变化仍会影响结果。
     >    2. <details>
     >
-    >        <summary>前端（或客户端）也可以模拟游标管理方式：暴露一个加载更多的无参数接口，在接口内部实现类似服务端的游标管理</summary>
+    >        <summary>前端也可以给页码分页封装一个无参数的「加载更多」方法，在方法内部维护进度</summary>
+    >
+    >        请求页码独立于已展示的条数。接口返回 `hasNext`，成功后才推进页码。失败时保留原页码，供用户重试。这里 `items` 是 ID 数组，`Set` 能直接去重。若返回对象，两个对象即使 ID 相同也可能是不同引用，要按 ID 合并。
     >
     >        ```js
-    >        let arr = []    // 数据
-    >        const size = 10 // 每页数量
-    >        const total = 111 // 总量
+    >        let arr = [] // 已展示的 ID
+    >        const size = 10
+    >        let nextPage = 1
+    >        let hasNext = true
+    >        let pending = null
     >
-    >        function loadMore () {
-    >          if (arr.length < total) {
-    >            console.log('页数：', Math.ceil(arr.length / size) + 1)
-    >            // 页码：Math.ceil(arr.length / size) + 1；每页数量：size
-    >            // 用发起异步请求获取数据，数据插入arr
-    >            arr = arr.concat(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)
-    >          } else {
-    >            // 已经加载所有内容
+    >        // 模拟页码接口。接入实际接口时替换该函数。
+    >        async function requestPage(page, pageSize) {
+    >          const total = 111
+    >          const start = (page - 1) * pageSize
+    >          const count = Math.max(0, Math.min(pageSize, total - start))
+    >          return {
+    >            items: Array.from({ length: count }, (_, i) => start + i + 1),
+    >            hasNext: start + count < total,
     >          }
-    >          return arr
     >        }
     >
-    >        loadMore()  // 加载更多直接调用，不用管理状态
+    >        async function loadMore() {
+    >          if (pending) return pending
+    >          if (!hasNext) return arr
+    >
+    >          pending = requestPage(nextPage, size)
+    >            .then(page => {
+    >              arr = [...new Set([...arr, ...page.items])]
+    >              hasNext = page.hasNext
+    >              nextPage += 1
+    >              return arr
+    >            })
+    >            .finally(() => { pending = null })
+    >          return pending
+    >        }
+    >
+    >        loadMore().then(console.log, console.error)
     >        ```
     >        </details>
 3. 服务端文档要求
 
-    API文档确定的字段，就算为空，也必须按照文档要求返回` `或`[]`或`{}`，不允许返回内容丢失字段。
+    API 文档要区分必填、可选和可为 `null`。必填字段必须出现；可选字段可以省略。空字符串 `""`、空数组 `[]`、空对象 `{}`、`null` 各有含义，按字段类型和契约返回。
 4. 扁平化的需要
 
-    不同接口、但类别相同的数据，都按照相同的结构约定数据格式（如：[normalizr](https://github.com/paularmstrong/normalizr)）。
+    不同接口返回同一类对象，尽量统一 ID 的类型和同名字段的含义（如：[normalizr](https://github.com/paularmstrong/normalizr)）。
 
     <details>
-    <summary>前端可以进行数据扁平化，把不同接口返回的数据都根据类别按照hash的方式存放在各自类别的store，并再保存一份数组记录展示顺序（把数据库的hash保存的方式移植到前端也用hash保存）。</summary>
+    <summary>前端扁平化存数据。按类别分 store，按 ID 存对象，另用数组记展示顺序。</summary>
 
-    e.g. 一个接口返回的数据包括articles、users数据，进行扁平化
+    e.g. 热门和最新列表都有同一篇文章。文章内容只存一份，两份列表各记自己的顺序。后面的请求只返回了部分字段，就合并已返回的字段。若接口返回完整快照，已删除的字段也要同步移除。
 
     ```js
     // articles的store（内聚）
-    const articles = {}  // articles的store
-    articles.all = {}  // 存放articles的元数据（元数据：完整的单项数据，用唯一的id进行hash索引）
-    articles.hot = {  // 存放articles的hot的展示顺序
-      sequence: [], // 元数据的id顺序
+    const articles = {}
+    articles.all = Object.create(null)  // 按 ID 存文章内容
+    articles.hot = {  // 热门列表
+      sequence: [], // 按展示顺序保存文章 ID
       hasMore: true // 是否继续请求
     }
-    articles.new = {  // 存放articles的new的展示顺序
-      sequence: [], // 元数据的id顺序
+    articles.new = {  // 最新列表
+      sequence: [], // 按展示顺序保存文章 ID
       hasMore: true // 是否继续请求
     }
     articles.flattenData = (data) => { // 扁平化数据：把单项数据全部保存在同一个地方
-      articles.all[data.id] = Object.assign({}, articles.all[data.id], data)
+      articles.all[data.id] = { ...articles.all[data.id], ...data }
     }
     articles.changeSequence = (data) => { // 写入某业务的展示顺序
       const list = articles[data.category]
@@ -107,22 +103,18 @@
       if (data.refresh) {
         list.sequence = data.sequence
       } else {
-        list.sequence = list.sequence.concat(data.sequence)
+        list.sequence = [...new Set(list.sequence.concat(data.sequence))] // 跨页重复 id 保留首次展示位置
       }
     }
 
 
-    // 相同省略：users的store
-
-
-    // 请求articles.hot的数据。返回的数据包含多种类别数据（articles、users）
+    // 返回的数据里有文章和用户，这里只演示文章
     function handleData (arr, category) {  // 处理数据
-      articles.changeSequence({  // 写入hot的展示顺序
+      articles.changeSequence({  // 写入对应列表的展示顺序
         category: category,
         refresh: false,
         sequence: arr.map((data) => {
-          articles.flattenData(data.articles)   // 把元数据合并至articles
-          // users.flattenData(data.users)   // 把元数据合并至users
+          articles.flattenData(data.articles)
 
           return data.articles.id  // 返回articles的id用于保存顺序
         })
@@ -159,87 +151,42 @@
     ]
     handleData(data3, 'new')
 
-    console.log('接口获得的数据都进行扁平化处理；在对应类别的store按照id存取数据，再保存一份存放顺序的数组')
+    console.log(articles.hot.sequence.length, articles.new.sequence.length) // 8 4
+    console.log(articles.all['5000'].data) // articles第五的覆盖内容
     ```
     </details>
-5. 接口请求失败，不能帮用户静默再次请求
+5. 接口请求失败：幂等操作遇到暂时性故障可退避、限次重试；其他写操作先确认结果
 
     1. 提示用户（针对必要展示的信息）
 
-        让用户认知网络错误（或其他错误）并且给用户操作重新加载的功能（如：跳转到网络出错或404页面）。
+        让用户知道失败原因并能重新加载。连接中断显示网络错误，资源不存在时才展示 404 状态。
 
         >需要请求数据的应用都需要设计404和网络错误等容错页面。
-    2. 静默失败（针对增量加载的信息，如：滚动加载）
+    2. 增量加载失败时保留已展示的数据和游标，在列表末尾给出重试入口。只有收到明确的末页标记才展示“没有更多”。
+6. 错误展示
 
-        不提示用户失败，当用户再次触发时再次请求（减少用户挫败感）。
-6. 错误展示：不能把服务端返回的（错误）信息直接发送给用户
+    字段错就标到输入框，版本冲突保留草稿，断网后能查写入状态。
 
-    >不管是否暴露错误细节，都应该优化错误日志，方便开发查找具体用户、锁定错误原因、自动告警。
+    前后端可约定 `application/problem+json`。`type` 稳定区分业务问题，`title`、`detail` 给用户看，`instance` 标识这一次。HTTP 状态码与报文一致，堆栈、SQL 只进有权限的日志。
+7. 交互很长，后端也没更熟悉需求或给不出整套联调数据时，前端怎么 mock？
 
-    1. 需要转换成用户能看得懂的语言
-
-        ><details>
-        ><summary>也不能把前端错误信息发送给用户。若必须发送给用户错误信息，也需要转换成用户能看得懂的语言。</summary>
-        >
-        >e.g.
-        >
-        >```js
-        >try {
-        >  asd
-        >} catch (e) {
-        >  alert(e)  // 不可以把不经过翻译的错误信息发送给用户
-        >}
-        >```
-        ></details>
-
-        在安全的范围内，提示用户失败的原因。
-    2. 为了安全，要隐藏真实的错误信息，只暴露笼统的文案
-
-        1. toC尽量少暴露错误信息，甚至仅展示`服务器开小差`
-        2. toB（尤其是toD）可以暴露错误码、错误码映射文案，甚至直接暴露代码错误信息
-7. 若`遇到较复杂/交互冗长的需求` && `后端开发没有比你更了解需求/没有给出能够完整链路联调的数据`时，则在充分理解需求后，由前端自行mock请求数据：
-
-    0. 分阶段、逐步澄清原始诉求和需求意图
-    1. 与后端确认主流程所需的接口数量，并初步约定参数
-
-        1. 接口契约：`method`、`path`、`query`、`request body`
-        1. 返回契约：`response body`
-    2. 前端请求层实现mock时的注意事项
-
-        1. 统一配置
-
-            1. 所有mock相关配置统一放在mock配置文件中，可支持用`环境变量、URL参数`控制；禁止把mock开关散落在页面组件里
-
-                如：mock总开关、请求耗时、请求错误概率、慢请求概率、超时概率
-            1. 请求耗时：模拟正常耗时、慢请求、超时
-
-                平时开发可设置固定耗时（如：500ms），再配置小概率触发的慢请求或超时。
-            1. 请求错误
-
-                通过开关、错误概率控制。统一配置只处理http请求错误；业务失败放到每个接口mock中实现。
-            1. 统一入口：页面仍调用真实请求方法；mock只替换网络层或service实现，避免切换真实接口时大改页面逻辑
-        1. 每个业务请求中实现（模拟真实环境）
-
-            1. 业务逻辑mock放到对应请求方法中
-            1. mock方法要打印出入参详细与出参详细
-
-                1. 入参详细：与真实请求一致的完整样例（`path` 参数、`query`、`request body`）
-                1. 出参详细：完整 `response body`（含业务成功/失败及关键字段）
-            1. 数据规模：（分页/滚动）覆盖 空列表、1条、刚好一页、超过一页，第一页、中间页、最后一页、无下一页
-            1. 字段边界，如：空值、长文本、特殊字符、XSS字符串、中文/英文混排、超大数字、小数精度、负数、0、时间跨天/跨月/跨年/时区
-            1. 业务状态：覆盖所有枚举值、状态流转前/中/后、不可操作状态/空状态
-            1. （特殊业务）不可使用的字段
-
-                接口会返回但页面逻辑不能依赖的字段，用特殊值标记，如`__MOCK_UNUSED_FIELD__`；如果页面展示或依赖该值，说明前端实现有错。
+    1. **先走主流程**　分阶段弄清需求，跟后端确认几个接口、各传什么。用合成数据给全 `method`、`path` 参数、`query`、`request body` 和成功、失败的 `response body`。共享日志去掉令牌、个人信息和生产请求正文。
+    2. **只换请求层**　页面照常调真实请求方法，mock 只换网络层或 service。开关集中到配置文件，开发、测试环境按需开启，生产环境别让 URL 参数切到 mock。通用配置管 HTTP 错误、耗时、慢请求和超时概率，业务失败写在对应接口里。
+    3. **能稳定复现**　平时可固定 500ms。回归时直接指定「第一次响应晚于第二次」或「写入后丢了响应」，别碰运气。
+    4. **按页面补数据**
+        - 分页试空列表、1 条、刚好一页、超过一页，覆盖首、中、末页和无下一页。
+        - 字段试空值、长文本、特殊字符、XSS 字符串、中英混排、超大数、小数精度、负数、0 和跨日、月、年、时区。
+        - 枚举全走一遍，检查状态变化前、中、后，含不可操作和空状态。
+        - 接口会返回、页面不该依赖的字段填 `__MOCK_UNUSED_FIELD__`。能看到这个值，或它影响了逻辑，就得查前端。
 
 ### 服务器日志查看
->可能在物理机、vps、容器（如：Docker、Kubernetes）中查看日志。
+>可在物理机、VPS、Docker 容器或 Kubernetes 集群中查看日志。
 
 1. HTTP Server日志
 
     1. nginx
 
-        1. `nginx -t`获得配置路径；
+        1. `nginx -t` 检查配置；`nginx -T` 同时输出主配置和包含的配置文件，按运行实例使用相同的 `-c` 参数；
         2. 根据配置文件查找日志存放地点（`access_log`、`error_log`）；
         3. 查看日志文件。
 2. 服务端应用程序日志
@@ -248,7 +195,7 @@
 
         1. `pm2 list`获得进程列表；
         2. `pm2 info 「进程id或name」`获取进程信息；
-        3. `pm2 log 「进程id或name」`查看进程日志。
+        3. `pm2 logs 「进程id或name」`查看进程日志。
     2. Docker
 
         1. `docker ps`获取容器信息；
@@ -281,14 +228,14 @@
 
 1. 前端查错
 
-    1. 跨域或其他浏览器策略问题会显示在控制台报错。
+    1. 控制台报 CORS 错误，先看 Network 里发了哪些请求。`OPTIONS` 预检没通过，浏览器不会发这次实际请求。实际请求已发出，只是脚本读不到响应时，服务端可能已写入。重试前先核对写入结果。
     2. 根据HTTP Response查询
 
         1. Headers
         2. Body
 
             1. 根据错误信息去匹配API文档给出的类型错误。
-            2. 注意那些nginx标记的错误，说明在nginx层被阻止。
+            2. nginx 标记可作为线索；结合代理和上游日志判断错误由哪一层产生。
 
                 ><details>
                 ><summary>e.g.</summary>
@@ -307,31 +254,33 @@
 
     >若有错误信息，则方便直接定位出错点；若没有错误信息，则需要顺着链路查询。
 
-    1. [查看服务器日志](https://github.com/realgeoffrey/knowledge/blob/master/全栈/服务端相关/README.md#服务器日志查看)
+    1. [查看服务器日志](#服务器日志查看)
     2. 进入服务器或容器内：
 
-        1. 宿主机`curl`容器监听端口，确认是否能从宿主机进入容器。
-        2. 进入容器内，`curl`依赖的API，确认是否宿主机内能正常访问API。
+        1. 在宿主机 `curl` 已发布的宿主机端口，确认端口映射和容器服务是否可达。
+        2. 进入容器内，`curl` 依赖的 API，确认从该容器的网络环境能否访问。
         3. 在宿主机或容器内通用查询：
 
-            1. [查看端口占用、网络链接，查看进程](https://github.com/realgeoffrey/knowledge/blob/master/工具使用/命令行备忘/README.md#查看端口占用网络链接查看进程)
-            2. [查看磁盘空间占用](https://github.com/realgeoffrey/knowledge/blob/master/工具使用/命令行备忘/README.md#查看磁盘空间占用)
+            1. [查看端口、网络连接和进程](../../工具使用/命令行备忘/README.md#查看端口网络连接和进程)
+            2. [查看磁盘空间占用](../../工具使用/命令行备忘/README.md#查看磁盘空间占用)
 
-    - （一些log监控器提示的错误可能会缺失细节信息，）可以去服务器手动执行相同命令现场复现原始错误信息。
+    - 日志平台截断了异常，就按请求 ID、实例和时间段查原始日志。要复现扣款、发消息等有副作用的操作，用隔离环境和测试数据。
 
 ### 后端导出文件到浏览器（如：excel）
-1. ~~方案一~~：
+1. 后端边生成边下载
 
-    后端生成文件，以流的形式给到浏览器（异步处理、内存充足、流式传递）。
+    后端分批读取数据，边生成边写入 HTTP 响应，设置正确的 `Content-Type` 和 `Content-Disposition: attachment`。
 
-    >业务体量小、轻量服务才会使用，因为占用服务器资源，也需要处理流传递的一些前后端问题。
-2. 方案二：
+    >逐批处理可控制服务端内存。大文件要确认生成库支持流式写入，并考虑慢客户端下载时的背压、代理缓冲与超时。前端若用 `await response.blob()`，要等响应体全部读完才拿到文件。能直接下载时，可让浏览器处理附件。
 
-    后端利用 对象存储OSS（Object Storage Service） 等云存储服务，后端上传成功后，返回下载链接给前端。
+    >文件名有中文，用 `filename` 给出英文备用名，`filename*` 传 UTF-8 编码后的文件名，如 `Content-Disposition: attachment; filename="orders.xlsx"; filename*=UTF-8''%E8%AE%A2%E5%8D%95.xlsx`。跨域用脚本读取这个头时，服务端还要通过 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`。
+2. 生成后放到对象存储
 
-    >优势：能够提前进行文件生成，有留底文件，相同资源生成一次即可，CDN、缓存，云存储 而不是 自己服务器处理、减少服务端压力。缺点：配置和使用第三方云服务的成本。
-3. 方案三：
+    按权限生成报表，上传到 OSS（Object Storage Service）等对象存储的私有空间。下载时再核权限，返回短期签名链接。链接转发后，别人也能在有效期内下载。每次都要验身份，就让后端鉴权后再传文件。
 
-    前端请求到JSON数据后再在浏览器产生文件并填入数据。
+    >可以提前生成、留底，直接从云存储下载能减轻服务端压力，但有费用。复用前核对租户、数据权限和筛选条件。两位店长选同一天，也不能共用跨店报表。敏感报表别进 CDN 共享缓存。
+3. 浏览器生成文件
 
-    >优势：简单，前端灵活控制导出格式，减少后端工作量。缺点：建议仅针对较少的数据，实时性、每次都需要请求JSON后由浏览器生成（受浏览器性能限制），受后端接口波动而影响速度。
+    前端取回 JSON，在浏览器里生成文件。
+
+    >数据少时，前端自己定格式，后端省事。每次都得重新取 JSON 再生成，速度看接口和浏览器性能。

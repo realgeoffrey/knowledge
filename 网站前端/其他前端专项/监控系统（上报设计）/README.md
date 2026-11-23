@@ -1,95 +1,83 @@
 ### 监控系统（上报设计）
->开源监控系统（支持各种开发语言和系统、支持完备的前端监控）：[sentry](https://docs.sentry.io/)
+>开源监控系统 [sentry](https://docs.sentry.io/) 支持前端等多种环境。
 
-- 确定上报口径（尤其是针对性能相关判断口径、标准）
-- 异常告警通知机制
-- 日志规范化
+- 先统一上报口径，尤其是性能指标的起止点和单位。
+- 约定异常怎么告警、通知谁。
+- 统一日志格式。
 
-    - [前端日志输出规范（Native）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/其他前端专项/前端日志输出规范（Native）/README.md)
-- 堆栈聚合策略，数据抽样，数据清洗（重复，缺失，超出正常范围）
+    - [前端日志输出规范（Native）](../前端日志输出规范（Native）/README.md)
+- 按版本和堆栈聚合相似错误。原始次数、受影响的访问次数、保留的样本数分开记。
 
-    >报错可能出现：突发、类似、重复、时间聚集。上报信息可能不完整（无法分析）、可能有极大值极小值情况（污染整体数据）。
+    >e.g. 一次打开页面连续报错 20 次，另 99 次打开都正常。错误数是 20，出错的访问占 1%。抽样只留了一条堆栈，也别把错误数算成 1。
 
 1. 前端
 
     1. 上报内容
 
-        1. 性能分析，利用[`PerformanceNavigationTiming`](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceNavigationTiming)获取页面加载完成时间数据
+        1. 性能分析
 
-            - 若是客户端性能数据，则统一性能口径后在关键链路埋点上报。
-            - 帧数（`requestAnimationFrame`）。
-            - 自定义需要监测性能、测速的上报。
-
-            >[首屏渲染完成判断](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/其他前端专项/首屏渲染完成判断/README.md)
+            - 文档导航看 `PerformanceNavigationTiming` 的 `responseStart`、`loadEventEnd` 等。业务路由、首屏内容、宿主启动各算各的。[浏览器性能 API 示例](../../前端内容/标准库文档.md#performance) · [首屏渲染完成判断](../首屏渲染完成判断/README.md)
+            - 每份文档按同一口径初始化一次 `web-vitals` 的 `onLCP`、`onINP`、`onCLS`。多次进后台或开启 `reportAllChanges`，同一指标可能上报多次。服务端按指标名和 `metric.id` 留最新的完整 `value`，怕乱序就加递增序号。从后退缓存恢复会生成新实例。按版本、路由、设备分组算 p75，标明有效样本数。**没交互就没 INP，别填 0。** [web-vitals 作者文档](https://github.com/GoogleChrome/web-vitals)
+            - SPA 单次切页可在支持的浏览器用 web-vitals v6 的 `{ reportSoftNavs: true }`。按 `navigationId`、`navigationURL` 归属，延迟上报时 `location.href` 可能已经是下一页。文档和分段数据分开存。对比升级前后，注明口径、浏览器覆盖率和没识别的路由占比。[Chrome 软导航采集示例](https://developer.chrome.com/docs/web-platform/soft-navigations)
+            - `requestAnimationFrame` 间隔能看前台调度抖动，读数受后台节流、屏幕刷新率影响。查掉帧录 Performance 的 Frames 轨道，查慢交互拆开看输入、处理、呈现。[Performance 面板](https://developer.chrome.com/docs/devtools/performance/reference)
         2. 用户行为
-
-            >用户习惯、行为模式。
-
             1. PV、UV、访问时段、访问时长
 
-                - SPA需要处理监听`hashchange`（hash）或`popstate`（history）事件
-            2. 设备、浏览器语言、浏览器、活跃时间段、页面版本号等的用户特征（多维度）
+                - SPA 切页成功记一次 PV。自己监听时，片段变化看 `hashchange`，前进后退看 `popstate`。`pushState`、`replaceState` 本身都不触发这两个事件，要在实际切页处记录、去重。
+            2. 记录设备、浏览器及语言、活跃时段、页面版本等特征。
 
-                - 数据隐私和安全：信息脱敏（合规），通信安全。
-            3. 染色（标记）某uid：获取某uid所有上报信息
+                - 按要求脱敏，保证传输安全。
+            3. 按会话或操作分配临时标识，串起相关上报。
 
-                1. 用户的行为追踪：某uid，进入网站后的一系列操作或者跳转行为；
-
-                    1. 页面间链路保存，顺序进行了哪些操作
-                    2. 热力图
-                2. [rrweb](https://github.com/rrweb-io/rrweb)录屏
+                1. 看操作顺序、跨页跳转和热力图。
+                2. [rrweb](https://github.com/rrweb-io/rrweb) 记录 DOM 和变化，供回放。采集前屏蔽敏感区域和输入内容，联调时也查一下实际发出的数据。
             4. 业务曝光、点击上报。
 
-            - 用户关键链路操作保存
+            - 关键操作怎么串起来？
 
-                >（类似后端微服务的全链路监控，）把用户关键操作链路保留，压缩缓存起来，在其他上报时带上。可以利用本地缓存技术，如：sessionStorage。跨页面考虑在跳转url上带链路信息。e.g. 用户来源的活动页、点击跳转新页面按钮、点击付费等营收相关按钮。
+                >e.g. 从哪个活动页来 → 点哪个按钮跳转 → 有没有点付费。同一标签页内的同源页面可用 `sessionStorage` 暂存操作标识，完成或超时后清理。关联服务端请求时，保留对应的 [trace ID](../../../工具使用/OpenTelemetry/README.md)。
         3. 错误上报
 
-            1. JS代码运行错误
+            1. JS 运行错误
 
-                - 兜底上报（浏览器的window监听`error`，`unhandledrejection`，Node.js的`process.on('uncaughtException', err => {})`、`process.on('unhandledRejection', err => {})`）
-                - React的错误边界
-                - 异步错误（异步代码内`try-catch`）
+                - 浏览器在 `window` 监听 `error`、`unhandledrejection`。Node.js 只记录致命异常、保留默认退出行为，用 `uncaughtExceptionMonitor`。
+                - React 错误边界展示备用界面时顺便上报。异步操作在 `await` 处捕获异常，或给 Promise 加 `.catch()`，别只在启动异步操作的地方套 `try-catch`。
             2. 静态资源加载错误
 
-                资源DOM的`error`事件 或 统一到window监听`error`的捕获事件。
-            3. 接口请求的 报错、状态码、响应时间
+                在资源元素监听 `error`，或在 window 捕获阶段统一监听。
+            3. 接口错误和响应时间
 
-                封装或劫持 接口请求进行上报细节处理。
+                统一封装请求，分开记网络失败、HTTP 错误和业务失败。e.g. `fetch` 收到 `404` 仍可能正常返回 `Response`，要查 `response.ok`。返回 `200`，还要看业务结果。
 
-            - 合并相似错误信息，过滤异常数据
-
-            >[白屏问题](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/其他前端专项/白屏问题/README.md)
+            >[白屏问题](../白屏问题/README.md)
         4. 资源监控
 
-            >页面静态资源：js、css、图片、字体、video、audio。
+            记录 JS、CSS、图片、字体、视频、音频的类型、大小、加载耗时和成败。
 
-            监控页面加载的静态资源的 加载时间、成功与否、资源大小、类型等信息，以便进行性能分析和优化。
-
-            >[`performance.getEntriesByType("resource")`](https://developer.mozilla.org/en-US/docs/Web/API/Performance/getEntriesByType)获得所有静态资源的`PerformanceResourceTiming`实例，根据每个`PerformanceResourceTiming`实例属性判断 各种绝对时间、加载成功/加载失败、资源大小、类型 等信息。
+            >[`performance.getEntriesByType("resource")`](https://developer.mozilla.org/en-US/docs/Web/API/Performance/getEntriesByType) 取缓冲区已有的计时条目，时间相对 `performance.timeOrigin`。跨源字段可能受 `Timing-Allow-Origin` 限制。资源能不能用，还得看元素的 `load`、`error` 或请求结果。
     2. 实现细节
 
-        1. 上报方式：[`XMLHttpRequest`、`fetch`、`navigator.sendBeacon`、`<img src>`](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/基础知识.md#浏览器发起网络请求方式)
-        2. 减少对业务影响（不能影响客户端原有的 性能、首屏渲染时间）
+        1. 上报方式：[`XMLHttpRequest`、`fetch`、`navigator.sendBeacon`、`<img src>`](../../前端内容/基础知识.md#浏览器发起网络请求方式)
+        2. 别让监控拖慢业务和首屏。
 
             1. 加载时机
 
-                - 页面最先挂载 上报用的空函数（空函数：仅保存调用的参数）；监控SDK异步加载后重写空函数，处理之前调用的参数。
+                1. 在入口脚本前先监听脚本异常、资源加载错误等容易错过的事件。需要记录的路由和请求也要在首次调用前接入。
+                2. 先把必要字段存进有长度上限的队列。SDK 异步加载完再处理积压、聚合和发送。晚装的监听器收不到已经触发的 `error`。
+            2. 前台按数量或时间分批发。`visibilitychange` 进入 `hidden` 时再发余下的。每条事件用固定 ID，接收端去重。`sendBeacon()` 返回 `true` 只代表浏览器接受入队。客户端记入队失败数，接收端核对实收量。[Beacon](https://www.w3.org/TR/beacon/)
 
-                1. 先加载 最小化 需要立即监听的 逻辑。e.g. 路由变化、请求监听。
-                2. 其他延后异步加载。e.g. 静态资源监控、性能上报。
-            2. 上报时机：日志池，缓存后统一合并上报；`requestIdleCallback`；频控；根据网络情况、根据APP内存占用情况。
+                联调时打开 Network 的 Preserve log，切到别的标签页再回来，再切走一次。看首次隐藏有没有发出、第二次是否只发新事件。用事件 ID 核对接收日志。再测离线和接收失败，确认看板说明缺数怎么算。
 
-            - SDK容错，出现SDK异常不影响客户端功能（`try-catch`包裹SDK？）。
+            - SDK 出错别影响业务。上报接口从请求监控里排除，免得上报失败又触发上报。
             - 减少上报数据类型，压缩上报数据。
         3. 插件化，功能可拔插，按需加载。
         4. 离线日志
 
-            日志考虑在用户APP端本地保存一份，在必要时引导用户上传分析 或 网络恢复时补上报（方便专注分析当前用户日志；兜底弱网或其他上传失败的场景）。
+            App 本地保留一份日志。弱网失败等网络恢复再补报，排查单个用户的问题时也可引导上传。
 2. 后端
 
-    1. 监控、告警：接口稳定性，错误码、耗时、QPS 的变化。自动扩缩容。
-    2. 微服务的 全链路监控（问题链路排障，服务间调用关系）
+    1. 监控接口错误率、耗时和 QPS。告警写清统计窗口、最小样本数和阈值，附上受影响的版本、路由和时间段。
+    2. 微服务的[全链路监控](../../../工具使用/OpenTelemetry/README.md)。顺着一次请求看耗时花在哪个服务、哪次调用。
 
         ><https://github.com/open-telemetry/docs-cn>
 
@@ -97,11 +85,11 @@
 
     1. 数据采集
     2. 日志上报
-    3. 数据整理、储存、可视化、配置，用户数据追踪系统
+    3. 数据整理、存储、可视化
 
-        1. 指标：用于衡量事物发展程度的单位或方法，度量。需要经过加和、平均等汇总计算方式得到，并且是需要在一定的前提条件（维度）进行汇总计算。e.g. 时长、xx率、计数。
-        2. 维度：是事物或现象的某种特征，是对数据进行分组和分类的属性或特征。e.g. 用户维度（性别、年龄、等）、地理维度、时间维度、渠道维度、页面类别。
+        1. **指标**算什么？e.g. 时长、比率、次数。多个分组算总错误率，用总失败数除以总请求数，别直接平均各组的错误率。
+        2. **维度**按什么分组？e.g. 版本、路由、时间、渠道、设备类型。
 
-        >ElasticSearch、Kibana
+        >Elasticsearch、Kibana
 
->①先通过统计的数据找到问题页面，②再通过日志详情查找具体问题堆栈关键字，③配合真机模拟调试分析出问题原因，④最终推动上下游人员共同修复问题。
+>先从统计里找到出问题的页面，再查日志里的堆栈和关键字。真机复现，定位原因后和上下游一起修。

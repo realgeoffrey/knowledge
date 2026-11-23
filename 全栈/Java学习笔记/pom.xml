@@ -1,19 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Maven POM 速查示例：Maven 3.9.x / POM 4.0.0；未注释部分为最小构建，注释块按场景启用。
-    POM 管依赖、插件、模块；账号 / 代理 / 镜像放 settings.xml。示例版本不代表最新。
-    检查：mvn validate；help:effective-pom -Dverbose；dependency:tree
+    此 POM 4.0.0 示例适用 Maven 3.x 最新稳定版。按需取消注释。版本仅供参考。
+    POM 管理依赖、插件和模块，凭证、代理和镜像放在 settings.xml。
+    mvn validate 校验项目，mvn help:effective-pom -Dverbose 查看生效配置及来源，mvn dependency:tree 查看依赖树。
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <!-- POM 模型版本，不是 Maven / Java 版本。 -->
+    <!-- 此项指定 POM 模型版本，与 Maven、Java 的版本无关。 -->
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-        parent：只能一个；可继承属性、依赖管理、插件配置；groupId/version 可省略继承。
-        relativePath 默认 ../pom.xml；空元素关闭相对查找。无显式 parent 仍继承 Super POM。
-        父 POM 的 dependencies 会继承；dependencyManagement 只提供管理规则。
+        直接父 POM 只能有一个。子项目可继承属性、依赖管理和插件配置。省略 groupId 或 version 会沿用父项目的值。
+        relativePath 默认是 ../pom.xml，设为空元素可关闭相对查找。省略 parent 仍继承 Super POM。
     -->
     <!--
     <parent>
@@ -24,16 +23,19 @@
     </parent>
     -->
 
-    <!-- GAV；SNAPSHOT 可变，release 应不可变。多模块可用 ${revision}（CI Friendly；Maven 3.x 常需 flatten 再 install/deploy）。 -->
+    <!--
+        制品坐标 groupId:artifactId:version 简称 GAV。SNAPSHOT 可更新，正式版发布后应保持不变。
+        多模块可用 CI Friendly 占位符 ${revision} 统一版本。Maven 3.x 通常要先用 flatten 解析版本，再 install 或 deploy。
+    -->
     <groupId>com.example</groupId>
     <artifactId>java-study-notes</artifactId>
     <version>1.0-SNAPSHOT</version>
-    <!-- packaging 默认 jar，决定默认插件绑定；常见 war、pom、maven-plugin。 -->
+    <!-- packaging 决定默认绑定的插件目标。默认为 jar，也可用 war、pom 或 maven-plugin。 -->
     <packaging>jar</packaging>
     <name>java-study-notes</name>
     <description>Maven configuration examples for Java study notes.</description>
 
-    <!-- 项目元信息：按发布要求填写，不参与依赖仲裁。 -->
+    <!-- 项目资料按发布要求填写，不参与依赖仲裁。 -->
     <!--
     <url>https://example.com/java-study-notes</url>
     <inceptionYear>2026</inceptionYear>
@@ -69,7 +71,7 @@
     </mailingLists>
     -->
 
-    <!-- modules 只聚合构建；启用时 packaging 改为 pom。 -->
+    <!-- 用 modules 聚合构建时，将 packaging 改为 pom。继承关系由 parent 决定。 -->
     <!--
     <modules>
         <module>common</module>
@@ -77,7 +79,7 @@
     </modules>
     -->
 
-    <!-- SCM / 缺陷 / CI 元信息；connection 读、developerConnection 写。 -->
+    <!-- 这里记录源码、问题跟踪和 CI 信息。connection 供读取，developerConnection 供写入。 -->
     <!--
     <scm>
         <connection>scm:git:https://example.com/team/repo.git</connection>
@@ -94,8 +96,8 @@
     -->
 
     <!--
-        distributionManagement：deploy 上传目标（非下载源）；认证按 id 取 settings/servers。
-        快照优先 snapshotRepository；site 供 site:deploy，mvn site 只生成站点。
+        deploy 按目标 id 从 settings.xml 的 servers 取凭证。快照优先用 snapshotRepository。
+        mvn site 生成站点，mvn site:deploy 上传到 site 指定的位置。
     -->
     <!--
     <distributionManagement>
@@ -115,24 +117,22 @@
     -->
 
     <!--
-        properties：${名称} 引用；内置如 ${project.version}、${env.CI}。-D 可覆盖同名项。
-        ${java.version} 不是编译目标；用 maven.compiler.release（JDK 9+ 约束语法/字节码/API）。
+        用 ${名称} 引用属性，-D 可覆盖同名项。${project.version} 和 ${env.CI} 分别读取项目版本和环境变量。
+        maven.compiler.release 在 JDK 9+ 上同时限定语法、字节码和平台 API。
     -->
     <properties>
         <maven.compiler.release>8</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <!-- 固定归档时间利于可复现构建；还需固定 JDK、依赖、插件。 -->
+        <!-- 固定归档时间戳、JDK、依赖和插件版本有助于复现构建。 -->
         <!-- <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp> -->
     </properties>
 
     <!--
-        dependencyManagement：统一版本/scope/exclusions，不进业务 classpath、不引入成员依赖；
-        import BOM 仍会解析/下载该 BOM POM；不管插件自身依赖。
-        BOM：type=pom + scope=import；当前 POM 显式管理优先，多 BOM 通常先导入者优先。
-        坐标 groupId:artifactId:version[:type][:classifier]（type/classifier 默认可省，type 默认 jar）。
-        项目 packaging ≠ 依赖 type。业务依赖慎用版本区间。匹配键 GA + type + classifier（不含 version）。
-        classifier：同 GAV 的制品变体后缀（sources / javadoc / tests 等）；默认无，主 jar 与 -sources 各算一条。
+        dependencyManagement 统一管理版本、scope 和 exclusions，不向类路径添加依赖。父 POM 的 dependencies 则会传给子项目。
+        以 type=pom、scope=import 导入 BOM 时，Maven 只解析或下载其 POM。当前 POM 显式管理的规则优先，多个 BOM 通常以先导入者为准。
+        匹配依赖时用 groupId、artifactId、type 和 classifier，忽略 version。type 默认是 jar，项目打包方式另由 packaging 指定。业务依赖慎用版本区间。
+        classifier 区分同一 GAV 的制品变体，如 sources、javadoc、tests。主 JAR 没有 classifier，与源码包算两项依赖。
     -->
     <!--
     <dependencyManagement>
@@ -149,13 +149,12 @@
     -->
 
     <!--
-        dependencies：直接依赖 + 传递解析；代码直接用的库应显式声明。
-        scope：compile 默认；provided/test 不向下游传递；system 应避免；import 仅 BOM。
-        optional：下游需自行声明；exclusions 只切当前路径。
-        版本仲裁：显式 > 管理 > 路径最近、同深度先声明（不是取最大版本）。
+        显式声明代码直接使用的库，Maven 会解析传递依赖。scope 默认是 compile，provided 和 test 不传给下游。慎用 system，import 仅用于 BOM。
+        optional 依赖由下游自行声明，exclusions 只排除当前路径上的依赖。
+        版本先看直接声明，再看依赖管理。仍有冲突时取路径最近者，同深度取先声明者。
     -->
     <dependencies>
-        <!-- 须同时启用上方 JUnit BOM；测试插件见 build/plugins。 -->
+        <!-- 版本取自上方 JUnit BOM，需同时启用。测试插件见 build/plugins。 -->
         <!--
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -180,8 +179,8 @@
     </dependencies>
 
     <!--
-        repositories：依赖下载；Super POM 已有 central。releases/snapshots + updatePolicy/checksumPolicy。
-        机器差异与认证放 settings；-U 查更新快照/缺失 release，不升级固定版本。
+        Super POM 自带依赖仓库 central。可为 releases 和 snapshots 分别设置更新和校验策略（updatePolicy、checksumPolicy）。
+        本机配置和凭证放在 settings.xml。-U 检查快照更新并重查缺失的正式版，不会升级固定版本。
     -->
     <!--
     <repositories>
@@ -197,7 +196,7 @@
         </repository>
     </repositories>
     -->
-    <!-- pluginRepositories：插件下载，结构同 repositories。 -->
+    <!-- 插件下载仓库的写法与 repositories 相同。 -->
     <!--
     <pluginRepositories>
         <pluginRepository>
@@ -209,12 +208,12 @@
     -->
 
     <!--
-        默认目录：src/main|test/{java,resources} → target/{classes,test-classes}。
-        package 只打包；install → 本地仓库；deploy → 远程（不是启动应用）。
-        一分包：maven-jar-plugin 普通瘦包（无依赖）；二分包：spring-boot-maven-plugin:repackage 可执行胖包。
+        src/main 和 src/test 下的 java、resources 分别输出到 target/classes、target/test-classes。
+        package 经过编译、测试后打包，install 将制品写入本地仓库，deploy 再发布到远程仓库。
+        本例用 maven-jar-plugin 将项目的类和资源打成普通 JAR。Spring Boot 可用 spring-boot-maven-plugin 的 repackage 将依赖和启动器打入可执行 JAR。
     -->
     <build>
-        <!-- finalName 只改文件名不改坐标；defaultGoal 在 mvn 无目标时生效。 -->
+        <!-- finalName 改变产物文件名，坐标不变。直接运行 mvn 时使用 defaultGoal。 -->
         <!--
         <defaultGoal>verify</defaultGoal>
         <directory>target</directory>
@@ -225,7 +224,7 @@
         <testOutputDirectory>target/test-classes</testOutputDirectory>
         -->
 
-        <!-- resources：filtering 默认 false；勿对二进制过滤；注意与 Spring ${} 冲突。 -->
+        <!-- filtering 默认关闭。仅过滤文本文件，避开二进制文件和 Spring 的 ${} 占位符。 -->
         <!--
         <resources>
             <resource>
@@ -239,10 +238,11 @@
                 <includes><include>build-info.properties</include></includes>
             </resource>
         </resources>
-        <filters><filter>src/main/filters/build.properties</filter></filters>
         -->
+        <!-- 上方 resources 即可替换 ${project.version} 等项目属性。使用独立属性文件时，先创建文件，再启用 filters。 -->
+        <!-- <filters><filter>src/main/filters/build.properties</filter></filters> -->
 
-        <!-- extensions：构建扩展；启动期核心扩展用 .mvn/extensions.xml。 -->
+        <!-- 此处声明构建扩展。启动时加载的核心扩展写在 .mvn/extensions.xml。 -->
         <!--
         <extensions>
             <extension>
@@ -253,7 +253,7 @@
         </extensions>
         -->
 
-        <!-- pluginManagement：版本/默认配置；经 plugins 或生命周期绑定后才执行。 -->
+        <!-- 此处设置插件版本和默认配置。插件经 plugins 或生命周期绑定后才执行。 -->
         <pluginManagement>
             <plugins>
                 <plugin>
@@ -265,9 +265,9 @@
         </pluginManagement>
 
         <!--
-            plugins：configuration + executions（phase + goals）；同插件多次执行用多个 execution。
-            inherited=false 阻止继承；插件 dependencies 独立于项目依赖管理。
-            运行 JDK 看 mvn -v；独立编译/测试 JDK 用 Toolchains，不是只改 release。
+            configuration 设置插件参数。每个 execution 用 phase 和 goals 绑定阶段与目标，可声明多个 execution。
+            inherited=false 可阻止继承。项目的依赖管理不约束插件自身的依赖。
+            用 mvn -v 查看运行 Maven 的 JDK。编译或测试需另选 JDK 时用 Toolchains。
         -->
         <plugins>
             <plugin>
@@ -275,7 +275,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
             </plugin>
 
-            <!-- Surefire 默认绑 test；配合上方 JUnit 依赖。 -->
+            <!-- Surefire 默认在 test 阶段运行单元测试。 -->
             <!--
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -285,9 +285,9 @@
             -->
 
             <!--
-                Failsafe：绑 integration-test + verify；用 mvn verify。
-                -DskipTests 只跳 Surefire（Failsafe 3.6.0+ 不认）；-DskipITs 跳 Failsafe；
-                -Dmaven.test.skip=true 连测试编译一起跳。
+                运行 mvn verify，Failsafe 会在 integration-test 阶段执行集成测试，在 verify 阶段检查结果。
+                -DskipTests 跳过 Surefire 单测，Failsafe 3.5.x 也读取它。3.6.x 默认只用 -DskipITs 跳过集成测试。
+                -Dmaven.test.skip=true 一并跳过测试编译和执行。
             -->
             <!--
             <plugin>
@@ -303,7 +303,7 @@
             </plugin>
             -->
 
-            <!-- 普通项目用 Enforcer 限制环境；也可加 dependencyConvergence / requireUpperBoundDeps。 -->
+            <!-- Enforcer 可检查构建 JDK，也可用 dependencyConvergence 或 requireUpperBoundDeps 约束依赖版本。 -->
             <!--
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -316,7 +316,6 @@
                         <goals><goal>enforce</goal></goals>
                         <configuration>
                             <rules>
-                                <requireMavenVersion><version>[3.9,)</version></requireMavenVersion>
                                 <requireJavaVersion><version>[1.8,)</version></requireJavaVersion>
                             </rules>
                         </configuration>
@@ -327,7 +326,7 @@
         </plugins>
     </build>
 
-    <!-- reporting 用于 mvn site；与 build/plugins 分工不同。 -->
+    <!-- mvn site 用 reporting 生成报告。构建插件在 build/plugins 配置。 -->
     <!--
     <reporting>
         <outputDirectory>${project.build.directory}/site</outputDirectory>
@@ -345,8 +344,8 @@
     -->
 
     <!--
-        profiles：-P 或 property/jdk/os/file 激活（多条件 AND）。Maven profile ≠ Spring profile。
-        同 POM 其他 profile 已激活时，activeByDefault 通常停用。
+        用 -P 启用 profile，也可按 property、jdk、os、file 激活，多项条件须全部满足。
+        同一 POM 有其他 profile 被激活时，activeByDefault 通常停用。Maven profile 调整构建，Spring profile 调整应用配置。
     -->
     <!--
     <profiles>

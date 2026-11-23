@@ -4,19 +4,41 @@
 
 1. [AI笔记](./AI笔记/README.md)
 
-    1. [FDE项目流程](./AI笔记/FDE项目流程)
+    1. [FDE项目流程](./AI笔记/FDE项目流程/README.md)
 
-    >[我用的AI工具](./AI笔记/我用的AI工具.md)
+    >- <details>
+    >
+    >    <summary>其他</summary>
+    >
+    >    1. [概念速通（邪修）](./AI笔记/概念速通（邪修）/README.md)
+    >    1. [我用的AI工具](./AI笔记/我用的AI工具.md)
+    >    1. [FDE注意事项](./AI笔记/FDE注意事项/README.md)
+    >    1. [AI设计](./AI笔记/AI设计.md)
+    >    1. [AI视频](./AI笔记/AI视频/README.md)
+    >    - todo
+    >
+    >        1. [dsh](./AI笔记/dsh.md)
+    >        1. [AI应用学习清单与词汇速查](./AI笔记/AI应用学习清单与词汇速查.md)
+    >
+    ></details>
+
 1. [全栈](./全栈/README.md)
 
     1. [Java学习笔记](./全栈/Java学习笔记/README.md)
-    1. [数据库使用](./全栈/数据库使用/README.md)
-    1. [服务端相关](./全栈/服务端相关/README.md)
-    1. [Python学习笔记](./全栈/Python学习笔记/README.md)
-    1. [Rust学习笔记](./全栈/Rust学习笔记/README.md)
-    1. [单元测试与测试规范要点](./全栈/单元测试与测试规范要点/README.md)
 
-    >[装饰器（注解）对比](./全栈/装饰器（注解）对比/README.md)
+    >- <details>
+    >
+    >    <summary>其他</summary>
+    >
+    >    1. [Spring Boot 实战](./全栈/Java学习笔记/demo/README.md)
+    >    1. [数据库使用](./全栈/数据库使用/README.md)
+    >    1. [服务端相关](./全栈/服务端相关/README.md)
+    >    1. [Python学习笔记](./全栈/Python学习笔记/README.md)
+    >    1. [Rust学习笔记](./全栈/Rust学习笔记/README.md)
+    >    1. [单元测试与测试规范要点](./全栈/单元测试与测试规范要点/README.md)
+    >    1. [Web服务器](./全栈/服务端相关/Web服务器.md)
+    >    1. [装饰器（注解）对比](./全栈/装饰器（注解）对比/README.md)
+    ></details>
 
 1. 前端
 
@@ -52,9 +74,7 @@
 
             1. [Hybrid前端开发](./网站前端/Hybrid前端开发/README.md)
             1. [Hippy学习笔记](./网站前端/Hippy学习笔记/README.md)
-        1. [Typescript学习笔记](./网站前端/Typescript学习笔记/README.md)
-
-
+        1. [TypeScript学习笔记](./网站前端/Typescript学习笔记/README.md)
 
     1. <details>
 
@@ -110,73 +130,79 @@
     >    1. `arr`：数组实例
     >1. 浏览器针对的系统环境
     >
-    >    1. `PC`：针对桌面端制作的网页（系统包括：macOS、Windows）。
-    >    1. `WAP`：针对移动端（手机浏览器或Hybrid App）制作的页面（系统包括：iOS、Android）。
-    >1. 默认仅针对浏览器的JS运行时环境（JavaScript runtime environment）
+    >    1. `PC` 指桌面端网页，例子主要用 macOS、Windows。
+    >    1. `WAP` 在这些笔记里沿用旧称，指手机浏览器或 Hybrid App 里的移动端页面，例子主要用 iOS、Android。
+    >1. 前端 JS 示例没特别说明时，默认在浏览器运行。
     >
     >    其他JS运行时环境：Node.js、[Deno](https://github.com/denoland/deno)、[Bun](https://github.com/oven-sh/bun)。
     >1. 原型链（`[[Prototype]]`）
     >
-    >    （非标准）`对象.__proto__`等价于：`Object.getPrototypeOf(对象)/Object.setPrototypeOf(对象, 原型对象)`
+    >    读原型用 `Object.getPrototypeOf(对象)`，设置原型用 `Object.setPrototypeOf(对象, 原型对象)`。旧代码里的 `对象.__proto__` 依赖继承的访问器，对象有同名自有属性或原型为 `null` 时，不能靠它判断原型。
     >1. 父子级含义
     >
-    >    广义上可能包含祖先级、孙辈级之间关系，不仅仅是一层父子间关系。
+    >    口头说「父子级」有时泛指祖先和后代。看 DOM API、CSS 选择器时要区分直接子元素和所有后代。e.g. `ul > li` 只选直接子元素，`ul li` 也会选到嵌套列表里的项。
     ></details>
-1. [程序员的自我修养](./网站前端/程序员的自我修养/README.md)
-1. <details>
+- <details>
 
-    <summary><a href="./网站前端/数据结构与算法/README.md">数据结构与算法</a></summary>
+    <summary>其他</summary>
 
-    1. [LeetCode记录](./网站前端/数据结构与算法/LeetCode记录/README.md)
-    1. [JS手写代码](./网站前端/JS方法积累/手写代码/README.md)
+    1. [程序员的自我修养](./网站前端/程序员的自我修养/README.md)
+    1. <details>
+
+        <summary><a href="./网站前端/数据结构与算法/README.md">数据结构与算法</a></summary>
+
+        1. [LeetCode记录](./网站前端/数据结构与算法/LeetCode记录/README.md)
+        1. [JS手写代码](./网站前端/JS方法积累/手写代码/README.md)
+        </details>
+
+    1. 工具使用
+
+        1. [Git心得](./工具使用/Git心得/README.md)
+        1. 命令行学习
+
+            1. [Bash学习笔记](./工具使用/Bash学习笔记/README.md)
+            1. [命令行备忘](./工具使用/命令行备忘/README.md)
+            1. [Cron表达式](./工具使用/Cron表达式/README.md)
+        1. [IDEs设置](./工具使用/IDEs设置/README.md)
+        1. [科学上网](./工具使用/科学上网/README.md)
+        1. [cloudflared使用](./工具使用/cloudflared使用/README.md)
+
+    ><details>
+    ><summary>废弃内容</summary>
+    >
+    >1. AI笔记
+    >
+    >    1. [MCP笔记](./AI笔记/MCP笔记.md)
+    >    1. [openclaw笔记](./AI笔记/openclaw笔记.md)
+    >1. [Node.js脚手架（TypeScript+pm2或nodemon+--inspect）](./网站前端/Node.js脚手架（TypeScript+pm2或nodemon+--inspect）/README.md)
+    >1. [兼容至ie6](./网站前端/兼容至ie6/README.md)
+    >1. [JS废弃代码](./网站前端/JS方法积累/废弃代码/README.md)
+    >1. [原生JS宽高](./网站前端/JS学习笔记/原生JS宽高.md)
+    >1. [gulp使用](./网站前端/gulp使用/README.md)
+    >1. 初始化模板
+    >
+    >    1. [cssReset.scss](./网站前端/初始化模板/cssReset.scss)
+    >    1. [init.html](./网站前端/初始化模板/init.html)
+    >1. [SCSS使用](./网站前端/SCSS使用/README.md)
+    >1. 容器管理
+    >
+    >    1. [Docker使用](./工具使用/Docker使用/README.md)
+    >    1. [Kubernetes使用](./工具使用/Kubernetes使用/README.md)
+    >1. 代理、抓包工具
+    >
+    >    1. 针对仅应用层
+    >
+    >        1. [whistle使用](./工具使用/whistle使用/README.md)
+    >        1. [Charles使用](./工具使用/Charles使用/README.md)
+    >    1. 针对整个网络通信
+    >
+    >        1. Wireshark、tcpdump
+    >1. [Google搜索技巧](./工具使用/Google搜索技巧/README.md)
+    >1. [OpenTelemetry](./工具使用/OpenTelemetry/README.md)
+    >1. [/环境安装、配置](./环境安装、配置/README.md)
+    >1. [/其他知识](./其他知识/README.md)
+    ></details>
     </details>
-
-1. 工具使用
-
-    1. [Git心得](./工具使用/Git心得/README.md)
-    1. 命令行学习
-
-        1. [Bash学习笔记](./工具使用/Bash学习笔记/README.md)
-        1. [命令行备忘](./工具使用/命令行备忘/README.md)
-        1. [Cron表达式](./工具使用/Cron表达式/README.md)
-    1. [IDEs设置](./工具使用/IDEs设置/README.md)
-    1. [科学上网](./工具使用/科学上网/README.md)
-
-><details>
-><summary>废弃内容</summary>
->
->1. AI笔记
->
->    1. [AI繁多的词汇](./AI笔记/AI繁多的词汇.md)
->    1. [MCP笔记](./AI笔记/MCP笔记.md)
->    1. [openclaw笔记](./AI笔记/openclaw笔记.md)
->1. [Node.js脚手架（TypeScript+pm2或nodemon+--inspect）](./网站前端/Node.js脚手架（TypeScript+pm2或nodemon+--inspect）/README.md)
->1. [兼容至ie6](./网站前端/兼容至ie6/README.md)
->1. [JS废弃代码](./网站前端/JS方法积累/废弃代码/README.md)
->1. [原生JS宽高](./网站前端/JS学习笔记/原生JS宽高.md)
->1. [gulp使用](./网站前端/gulp使用/README.md)
->1. 初始化模板
->
->    1. [cssReset.scss](./网站前端/初始化模板/cssReset.scss)
->    1. [init.html](./网站前端/初始化模板/init.html)
->1. [SCSS使用](./网站前端/SCSS使用/README.md)
->1. [/环境安装、配置](./环境安装、配置/README.md)
->1. 容器管理
->
->    1. [Docker使用](./工具使用/Docker使用/README.md)
->    1. [Kubernetes使用](./工具使用/Kubernetes使用/README.md)
->1. 代理、抓包工具
->
->    1. 针对仅应用层
->
->        1. [whistle使用](./工具使用/whistle使用/README.md)
->        1. [Charles使用](./工具使用/Charles使用/README.md)
->    1. 针对整个网络通信
->
->        1. Wireshark、tcpdump
->1. [Google搜索技巧](./工具使用/Google搜索技巧/README.md)
->1. [OpenTelemetry](./工具使用/OpenTelemetry/README.md)
-></details>
 
 ---
 <details>
