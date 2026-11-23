@@ -1,43 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Maven settings 速查：Maven 3.9.x / Settings 1.2.0；可选均已注释，按场景启用。
-    用户级 ~/.m2/settings.xml；全局 ${maven.home}/conf/settings.xml；冲突以用户级为准。
-    -s / -gs 可指定；放在项目目录不会自动加载。
-    POM 管项目构建；settings 管本地仓、镜像、认证、代理与本机差异。
-    ${} 只认系统属性与 ${env.变量}；激活的 settings profile properties 可被 POM 引用。
-    检查：mvn -s <本文件路径> help:effective-settings；help:active-profiles
+    此 Settings 1.2.0 示例适用 Maven 3.x 最新稳定版。按需取消配置注释。
+    Maven 合并全局配置 ${maven.home}/conf/settings.xml 和用户配置 ~/.m2/settings.xml，冲突时以用户配置为准。
+    -s 指定用户配置，-gs 指定全局配置。放在项目目录中的 settings.xml 也需显式指定。
+    POM 描述项目构建，settings.xml 保存本机使用的仓库、镜像、代理和凭证。
+    这里的 ${} 可引用系统属性或 ${env.变量}。已激活的 settings profile 中定义的属性可在 POM 中引用。
+    用 mvn -s <本文件路径> help:effective-settings 查看生效配置，改用 help:active-profiles 可查看生效的 profile。
 
-    ── <id> 关系（多数互不对齐；proxy.id ≠ mirror.id）────────────────
-      proxy.id        出网 HTTP 代理条目名；不对齐任何 mirror / repository
-      server.id       认证 → 对齐实际生效目标：
-                        走镜像 = mirror.id；直连 = repository.id；发布 = distributionManagement 目标 id
-      mirror.id       镜像自己的名字；走镜像时对 servers
-      mirrorOf        （非 id）匹配被劫持的 repository / pluginRepository 的 id
-                      （不是 URL、不是 mirror.id、不是 profile.id）
-      profile.id      本机开关（-P / activeProfiles）；不参与 mirrorOf
-      repository.id   仓库逻辑名；被 mirrorOf 匹配；直连时对 servers
-
-      本文件示例分层：
-        profile.id=company-repo
-          └── repository.id=company-direct  ← mirrorOf 对象；直连时对 servers
-        mirror.id=company-mirror            ← 走镜像时对 servers
-        mirrorOf=central|*|…                ← 被替换的仓库 id
-        proxy.id=company-proxy              ← 独立，与上列全无对应
-
-      要点：proxy 管出网、mirror 管下载改道，可同时开。mirrorOf=* 时声明的直连 URL
-      仍被镜像替换，认证按实际目标（通常 mirror.id）找 servers；真直连用 *,!repoId。
-      deploy 走 distributionManagement，不被 mirror 改写。
+    本例中，profile.id（company-repo）决定启用哪套配置。启用后，Maven 按其中的仓库 id（company-direct）匹配镜像。
+    镜像选择见 mirrors，凭证按实际连接目标在 servers 中配置。
 -->
 <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
-          xmlns:xsi="http://maven.apache.org/2001/XMLSchema-instance"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
-    <!-- 本地仓库默认如下；-Dmaven.repo.local= 可临时覆盖。 -->
+    <!-- 以下是默认本地仓库，可用 -Dmaven.repo.local=路径 临时指定其他目录。 -->
     <!-- <localRepository>${user.home}/.m2/repository</localRepository> -->
-    <!-- interactiveMode 默认 true（CI 用 -B）；offline 默认 false（-o）。 -->
+    <!-- interactiveMode 默认开启，CI 可用 -B 进入批处理模式。offline 默认关闭，用 -o 启用。 -->
     <!-- <interactiveMode>true</interactiveMode> -->
     <!-- <offline>false</offline> -->
 
-    <!-- proxies：出网代理，不是仓库账号；与 mirrors 正交，id 互不对齐。nonProxyHosts 用 |，支持 *。 -->
+    <!-- 出网代理可与镜像同时使用。proxy.id（company-proxy）独立于仓库和镜像 id。nonProxyHosts 用 | 分隔免代理主机，支持 * 通配符。 -->
     <proxies>
         <!--
         <proxy>
@@ -54,8 +36,8 @@
     </proxies>
 
     <!--
-        servers：只认证，不写仓库 URL；密码/token 用 ${env.变量} 或加密（mvn -emp / -ep）。
-        id 对齐见文件头「<id> 关系」。
+        Maven 按实际连接目标的 id 查找 server。走镜像时填 mirror.id，直连时填 repository.id，发布时填 distributionManagement 中的目标 id。
+        servers 还可设置传输参数和部署文件权限。密码或令牌可取自 ${env.变量}。Maven 3 用 mvn -emp 加密主密码，用 mvn -ep 加密服务器密码。
     -->
     <servers>
         <!--
@@ -75,7 +57,7 @@
             <password>${env.REPO_TOKEN}</password>
         </server>
         -->
-        <!-- SSH：privateKey 填路径，勿同时设 password。 -->
+        <!-- 用 SSH 密钥认证时，在 privateKey 填写密钥路径，省略 password。 -->
         <!--
         <server>
             <id>company-ssh</id>
@@ -87,25 +69,20 @@
     </servers>
 
     <!--
-        mirrors：只换下载源，不改 deploy。匹配与认证见文件头「<id> 关系」。
-        mirrorOf 常用：central | * | external:* | *,!repoId | repo1,repo2
-          central     只换 Super POM 默认中央仓（不必写 profile；按 id 字符串，非域名——
-                      别的 URL 若也叫 central 一样被劫持）
-          *           全部远程仓（含 company-direct）都走镜像；入口须能提供全部制品（私服仓库组）
-          *,!repoId   除 repoId 外走镜像（该仓直连，认证用 servers.id=repoId）
-          external:*  只镜像非 file、非本机（localhost / 127.0.0.1）的外部仓
-        按 <mirrors> 声明顺序取首个命中（精确 id 写在 * 前）；失败不回退原仓。
-        缺制品靠私服代理回源（不是 Maven 绕开 mirror）。Maven 3.8.1+ 默认阻止外部 HTTP。
-
-        下列 Super POM 默认仓（Maven 3.9.x）仅说明用，勿取消注释进 settings；
-        mirrorOf=central 针对这里的 id=central（依赖仓与插件仓各一份，id 相同）。
+        mirrorOf 按依赖仓库或插件仓库的 id 匹配下载请求。发布仍使用 distributionManagement 指定的地址。
+          central 匹配 Super POM 中同名的依赖仓库和插件仓库，其默认 URL ${maven.repo.central} 为 https://repo.maven.apache.org/maven2。
+          * 匹配所有远程仓库，即使另行声明了仓库 URL 也走镜像。该镜像应能提供全部所需制品，例如私服的仓库组。
+          *,!repoId 让 repoId 直连，其余仓库走镜像。多个仓库 id 用逗号分隔，如 repo1,repo2。
+          external:* 匹配外部仓库，排除 file 仓库及 localhost、127.0.0.1 上的仓库。
+        Maven 优先采用 mirrorOf 与仓库 id 完全相同的镜像，否则按声明顺序选首个匹配项。
+        缺少制品时需由私服从上游获取，Maven 不会回退到原仓库。Maven 默认阻止外部 HTTP 仓库。
     -->
     <!--
     <repositories>（Super POM 默认，仅说明用）
         <repository>
             <id>central</id>
             <name>Central Repository</name>
-            <url>https://repo.maven.apache.org/maven2</url>
+            <url>${maven.repo.central}</url>
             <layout>default</layout>
             <snapshots><enabled>false</enabled></snapshots>
         </repository>
@@ -114,14 +91,14 @@
         <pluginRepository>
             <id>central</id>
             <name>Central Repository</name>
-            <url>https://repo.maven.apache.org/maven2</url>
+            <url>${maven.repo.central}</url>
             <layout>default</layout>
             <snapshots><enabled>false</enabled></snapshots>
         </pluginRepository>
     </pluginRepositories>
     -->
     <mirrors>
-        <!-- 下列示例择一启用（勿同时开 central + *）。 -->
+        <!-- 两个镜像同时启用时，central 走 aliyun-central，company-direct 直连，其余仓库走 company-mirror。直连凭证使用 company-direct 作为 server.id。 -->
         <!--
         <mirror>
             <id>aliyun-central</id>
@@ -133,7 +110,7 @@
             <id>company-mirror</id>
             <name>Company Repository Group</name>
             <url>https://repo.example.com/repository/maven-public/</url>
-            <mirrorOf>*</mirrorOf>
+            <mirrorOf>*,!company-direct</mirrorOf>
             <mirrorOfLayouts>*</mirrorOfLayouts>
             <blocked>false</blocked>
         </mirror>
@@ -141,12 +118,10 @@
     </mirrors>
 
     <!--
-        settings profile：仅 id / activation / properties / repositories / pluginRepositories。
-        -P、property、jdk、os、file 或 activeProfiles 激活；多条件 AND。
-        activeByDefault 遇同容器其他已激活 profile 会退让。
-        profile.id 只是开关；repository.id 才参与 mirrorOf / 直连认证（见文件头）。
-        激活后 repositories 并入解析候选（与 Super POM central 并列）；被 mirrorOf=* 命中仍走镜像。
-        repositories=依赖下载，pluginRepositories=插件下载；central 默认关快照。
+        settings profile 只支持 id、activation、properties、repositories 和 pluginRepositories。
+        可用 -P 或 activeProfiles 显式启用，也可按 property、jdk、os、file 激活。多项条件须全部满足。
+        同一 POM 有其他 profile 被激活时，默认启用的 profile 会停用。在 settings.xml 中，两者可以并存。需要二选一时应设互斥条件。
+        启用后，repositories 中的仓库与 central 一起用于下载依赖，pluginRepositories 用于下载插件。central 默认禁用快照。
     -->
     <profiles>
         <!--
@@ -187,7 +162,7 @@
         <!-- <activeProfile>company-repo</activeProfile> -->
     </activeProfiles>
 
-    <!-- 插件前缀搜索组；内置 org.apache.maven.plugins / org.codehaus.mojo。 -->
+    <!-- 按前缀调用插件时，Maven 默认搜索 org.apache.maven.plugins 和 org.codehaus.mojo，可在此添加其他组。 -->
     <pluginGroups>
         <!-- <pluginGroup>com.example.maven.plugins</pluginGroup> -->
     </pluginGroups>

@@ -35,12 +35,12 @@
     - 保持可读性：不要把核心业务流程藏进装饰器。
 
 ## JS 装饰器
-1. JavaScript 装饰器：当前文档记录为 TC39 提案语义，不等同于已经进入所有 JS 运行时的稳定标准；项目里通常通过 TypeScript、Babel 或框架编译链使用。
+1. 本节按 TC39 Stage 3 类装饰器提案讨论。阅读现有项目时，先看实际负责生成 JS 的编译器及装饰器配置；同样的 `@logged` 在旧版编译链上可能收到另一组参数。[TC39 Decorators](https://github.com/tc39/proposal-decorators)
 1. 执行/处理时机：TS/Babel 场景通常编译到 JS 后运行；语义上是在类定义求值期间调用。
 1. 行为能力：
 
-    - 可以替换被装饰值，但通常只能替换为语义匹配的值，如方法替换为方法、类替换为类。
-    - 可以读取 `context.kind`、`context.name`、`context.static`、`context.private` 等上下文信息。
+    - 方法装饰器可以返回替换方法。字段装饰器收到的第一个参数是 `undefined`，可以返回一个函数，在字段初始化时接收并转换初始值。
+    - 可以读取 `context.kind`、`context.name`。类成员的上下文还提供 `context.static` 和 `context.private`。
     - 可以用 `context.addInitializer()` 注入初始化逻辑。
     - 可以用装饰器工厂传参，如 `@logged('prefix')`。
 
@@ -58,7 +58,7 @@
 ## TS 装饰器
 1. TypeScript 装饰器需要区分两套语义：
 
-    1. 新版装饰器：TS 5+ 不需要 `experimentalDecorators`；典型签名是 `(value, context) => value?`；不支持参数装饰器；不兼容 `emitDecoratorMetadata`。
+    1. 新版装饰器：TS 5.0 起无需开启 `experimentalDecorators`。装饰器接收 `(value, context)`，返回值取决于装饰目标。不支持参数装饰器，也不兼容 `emitDecoratorMetadata`。[TypeScript 5.0 文档](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#decorators)
     1. 旧版实验装饰器：通过 `experimentalDecorators: true` 开启；典型签名是 `target`、`propertyKey`、`descriptor` 等；支持参数装饰器；可配合 `emitDecoratorMetadata`、`reflect-metadata`。
 
 1. 作用对象：
@@ -67,10 +67,10 @@
     - 旧版 TS：类和类成员之外，还常见参数装饰器，尤其在依赖注入框架里。
 
 1. 执行/处理时机：TS/Babel 场景通常编译到 JS 后运行；语义上是在类定义求值期间调用。
-1. 行为能力：
+1. 新版装饰器的行为能力：
 
-    - 可以替换被装饰值，但通常只能替换为语义匹配的值，如方法替换为方法、类替换为类。
-    - 可以读取 `context.kind`、`context.name`、`context.static`、`context.private` 等上下文信息。
+    - 方法可以返回替换方法，字段可以返回初始值转换函数。
+    - 可以读取 `context.kind`、`context.name`。类成员的上下文还提供 `context.static` 和 `context.private`。
     - 可以用 `context.addInitializer()` 注入初始化逻辑。
     - 可以用装饰器工厂传参，如 `@logged('prefix')`。
 
@@ -89,20 +89,23 @@
     }
 
     class Service {
+      private total = 0;
+
       @logged
-      save() {}
+      save(amount: number) {
+        this.total += amount;
+        return this.total;
+      }
+
+      submit() { return this.save(2); }
     }
+
+    console.log(new Service().submit());
     ```
 
-1. 多个装饰器：
+    在独立空目录保存为 `demo.ts`。用项目里的 TS 5.x 编译器运行 `tsc --target es2022 --strict demo.ts && node demo.js`，依次输出 `enter save`、`2`。这次经过同一实例的 `this.save` 也会打印日志，因为类上的方法已被替换。包装器通过 `method.call(this, ...args)` 保留接收者、参数和返回值。用同一份源码加 `--experimentalDecorators --noEmit` 重新检查，会在 `@logged` 处得到签名错误，旧模式的方法装饰器收到的是原型、键和描述符。[TypeScript 5.0 装饰器](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#decorators)
 
-    ```ts
-    @a
-    @b
-    method() {}
-    ```
-
-    同一元素上，装饰器表达式通常先自上而下求值，装饰器函数再按相反顺序应用；写装饰器时不要依赖难读的副作用顺序。
+1. 迁移使用依赖注入的类时，先查框架如何找构造器依赖。旧项目可能用参数装饰器或读取 `Reflect.getMetadata("design:paramtypes", Service)`。TS 5.2 起，新模式的装饰器可以把**自己写入的值**留在 `context.metadata`，在类上通过 `Symbol.metadata` 取得；运行环境缺少这个 symbol 时要在类求值前补齐。它不会自动生成构造器类型列表。依赖这些数据的容器需要保留旧编译配置，或按框架支持的方式显式传入依赖标识。迁移测试应真正从容器解析服务并调用方法。[TypeScript 5.2 装饰器元数据](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-2.html#decorator-metadata)
 
 1. 注意点：
 
@@ -113,7 +116,7 @@
 ## Java 注解
 1. 语法：`@Annotation`、`@Annotation(value)`、`@Annotation(key = value)`。
 1. 作用对象：类、字段、方法、参数、构造器、类型使用等。
-1. 执行/处理时机：由保留策略决定，可以是源码、编译期或运行期。
+1. 处理时机取决于读取方。例如编译器检查 `@Override`，框架可在运行时用反射读取注解。保留策略决定注解在哪些阶段可见。
 1. 行为能力：注解本身不改变业务逻辑；真正读取和执行规则的是编译器、注解处理器、框架或反射代码。
 1. 常见用法：
 
@@ -135,6 +138,15 @@
 
     `@Override` 不包装方法，只让编译器检查“确实覆盖了父类/接口方法”。
 
+1. Spring 默认代理模式下，可以用与上面 TS 示例相同的调用路径验证 `@Transactional`。假设开启事务管理，调用者未开启事务，`submit()` 没有注解，只有同一 Bean 的公共方法 `save()` 标了 `@Transactional`。在 `save()` 内返回 `TransactionSynchronizationManager.isActualTransactionActive()`，从容器取 Bean 执行以下两条路径。[Spring 声明式事务](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html)
+
+    | 调用路径 | 预期结果 | 原因 |
+    | --- | --- | --- |
+    | 测试 → 注入的 Bean → `save()` | `true` | 调用经过代理，事务拦截器开启事务 |
+    | 测试 → 注入的 Bean → `submit()` → `this.save()` | `false` | 进入目标对象后直接自调用，绕过事务拦截器 |
+
+    如果入口 `submit()` 已经开启事务，两条路径都可能返回 `true`。这时内层仍沿用外层事务，即使内层声明了 `REQUIRES_NEW` 也不会因此新开事务。需要独立提交时，可把 `save()` 放到另一个注入的 Bean，由外层调用其代理；用“内层写入成功、外层随后回滚”检验内层数据是否保留。
+
 1. 自定义注解：
 
     ```java
@@ -154,9 +166,9 @@
 1. 元注解：
 
     - `@Target`：限定注解使用位置，如 `TYPE`、`FIELD`、`METHOD`、`PARAMETER`、`CONSTRUCTOR`、`TYPE_USE`。
-    - `@Retention`：限定保留阶段，`SOURCE`、`CLASS`、`RUNTIME`。
+    - `@Retention`：`SOURCE` 在编译后丢弃；默认的 `CLASS` 写入类文件；`RUNTIME` 还支持运行时反射读取。
     - `@Documented`：进入 Javadoc。
-    - `@Inherited`：类级注解可被子类继承，不适用于方法/字段。
+    - `@Inherited`：查询类上的注解时可沿父类向上查找，不包括已实现的接口，也不适用于方法或字段。
     - `@Repeatable`：允许同一位置重复使用同类注解。
 
 1. 注解元素规则：
@@ -190,31 +202,44 @@
     run = log(run)
     ```
 
-1. 多个装饰器从**下到上**包裹：
+1. 多个装饰器分两步。装饰器表达式从**上到下**求值，再把求值得到的装饰器从**下到上**应用到函数。[Python 函数定义](https://docs.python.org/3.13/reference/compound_stmts.html#function-definitions)
 
     ```py
-    @a
-    @b
+    def mark(name):
+        print(f"evaluate {name}")
+
+        def decorate(fn):
+            print(f"apply {name}")
+            return fn
+
+        return decorate
+
+    @mark("a")
+    @mark("b")
     def f():
         pass
 
-    # 近似等价于：
-    f = a(b(f))
+    # 定义 f 时输出：evaluate a → evaluate b → apply b → apply a
     ```
 
-1. 装饰器工厂：`@decorator(args)` 会先调用工厂，返回真正的装饰器。
+1. 装饰器工厂：`@decorator(args)` 会先调用工厂，返回真正的装饰器。下面仅对可安全重试的同步操作处理超时，`times` 包含首次调用。
 
     ```py
+    from functools import wraps
+
     def retry(times):
+        if times < 1:
+            raise ValueError("times must be at least 1")
+
         def deco(fn):
+            @wraps(fn)
             def wrapper(*args, **kwargs):
-                last_error = None
-                for _ in range(max(1, times)):
+                for attempt in range(1, times + 1):
                     try:
                         return fn(*args, **kwargs)
-                    except Exception as err:
-                        last_error = err
-                raise last_error
+                    except TimeoutError:
+                        if attempt == times:
+                            raise
             return wrapper
         return deco
     ```
@@ -222,6 +247,7 @@
 1. 注意点：
 
     - 包装函数会改变 `__name__`、`__doc__` 等元信息，通常用 `functools.wraps(fn)` 保留。
+    - 给 `async def` 函数写重试装饰器时，包装器也用 `async def`，并在 `try` 里写 `return await fn(*args, **kwargs)`。调用协程函数只得到协程对象，协程里的超时异常会在 `await` 时传播到包装器。[Python 协程](https://docs.python.org/3.13/library/asyncio-task.html#coroutines)
     - 装饰器可以有副作用，如注册路由、写入全局表、修改类属性。
     - 类型标注可用 `ParamSpec`、`TypeVar` 保留参数和返回类型，但运行期不自动校验类型。
 

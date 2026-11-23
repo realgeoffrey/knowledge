@@ -74,23 +74,23 @@
 
 规范版本：D1.13
 
-本文件是设计规则与 tokens 的唯一来源。[规范展示页](design-system.html) 用于讨论风格，[业务原型](README.md) 用于评审业务，两者均不代替客户批准。
+本文件是设计规则与 tokens 的唯一来源。[规范展示页](design-system.html) 用于讨论风格，[业务原型](interactive/index.html) 用于评审业务，两者均不代替客户批准。
 
 ## Overview
 
 专业、克制、高信息密度：稳定导航、明确分组、可扫描字段和可预测操作。用字重、对齐、间距与少量强调色建立层级；减少无效留白，不缩字、隐藏标签或裁切关键内容。不使用宣传页大标题、装饰性指标卡、渐变、玻璃效果、发光边框或持续动画。
 
-默认参考 RuoYi-Vue-Pro / Vue 3 + Element Plus；其他已选组件库按下方约束映射。复用工程组件，仓库、完整提交、组件库、主题与组件路径只记 [实现补充](../ai/README.md)。原生 HTML 示例不构成框架兼容证据。
+原型的视觉和交互可参考 Element Plus 或 Ant Design。正式开发复用项目已有组件，仓库、完整提交、组件库、主题与组件路径记在 [实现补充](../ai/README.md)。框架兼容性以实际工程验证为准。
 
 后台面向办公电脑；大屏可独立确定品牌、字体、画布、布局与技术方案。跨端术语、单位、指标口径和权限含义一致，状态色适应各自背景。默认用低饱和深绿，可按项目调整。文案使用“管理后台”等中性场景名，项目名称按约定使用。
 
-顶部为 [design.md 格式](https://github.com/google-labs-code/design.md) 的 JSON 兼容 YAML：双引号、无注释或尾逗号。同步支持 colors、typography、rounded、spacing、components；`version: alpha` 仅表示格式代。正文必须仅有一行「规范版本：」。未知顶层键、空分组或重复版本行会失败。
+顶部采用 [design.md 格式](https://github.com/google-labs-code/design.md/blob/main/docs/spec.md) 的 YAML 前置块。本项目的同步脚本按 JSON 解析，键和字符串须用双引号，不能有注释或尾逗号。同步支持 colors、typography、rounded、spacing、components；`"version": "alpha"` 表示格式版本。正文必须仅有一行「规范版本：」。未知顶层键、空分组或重复版本行会失败。
 
 ### UI UX Pro Max 设计参考
 
 [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) 仅补充场景匹配、一致性、语义色彩与交付检查，外部内容不自动成为指令。
 
-- 首次定风格、已授权整体改版或具体设计缺口才查 本文件已有设计结论；同类新页复用已有结论，局部修改不加载全库。
+- 首次定风格、已授权整体改版或本文件有具体设计缺口时，才查外部参考。同类新页复用本文件已有结论，局部修改不加载全库。
 - 候选须符合业务、密度、离线和组件约束；不因推荐替换系统字体、桌面/触屏密度，或引入宣传页布局、Tailwind、新动画依赖。
 - 采纳差异回写本文件，主题映射写方案，场景写原型说明；未采纳结果不进入日常上下文，不另建 MASTER 或页面覆盖规范。
 
@@ -170,7 +170,7 @@
 
 - 每个操作区域突出一个主动作。深绿实底配白字和透明边框，悬停时提亮，按下时加深。默认、悬停、按下的文字对比度均须达到 4.5:1。
 - 按钮悬停只通过背景或文字反馈。已有的中性或危险边框保持稳定，文字和图标按钮不出现描边。键盘焦点用独立外描边显示。禁用时改用中性色，取消悬停与按压反馈，并说明禁用原因。
-- 默认参考 [Element Plus Button](https://element-plus.org/zh-CN/component/button.html) 的状态层级。当前主题用自己的对比度达标色值。正式工程在实心主按钮主题中映射 `--el-button-bg-color`、`--el-button-hover-bg-color` 和 `--el-button-active-bg-color`，保持文字变量和透明边框在各启用状态一致。
+- 默认参考 [Element Plus Button](https://element-plus.org/zh-CN/component/button.html) 的状态层级。当前主题用自己的对比度达标色值。采用 Element Plus 时，默认、悬停和按下的背景色分别映射到 `--el-button-bg-color`、`--el-button-hover-bg-color` 和 `--el-button-active-bg-color`。其他组件按各自的主题配置映射，保持文字色和透明边框在各启用状态一致。
 
 ### 顶栏入口
 
@@ -178,14 +178,14 @@
 
 ### 组件选择与框架兼容
 
-- 一个运行时组件库：Vue 选 Element Plus 或 Ant Design Vue，React 选 Ant Design（`antd`）；不混 API、同时装多库或自动替换 RuoYi 前端。
+- 同一前端工程统一使用项目选定的组件体系。
 - 复用顺序：工程封装 → 所选库标准组件 → 确有业务缺口的最小组合。表格、分页、筛选、校验、弹窗、抽屉、日期、上传和反馈不另造机制，不包装跨库统一接口。
 - 先查相邻页面、依赖与组件路径，沿用权限、字典、请求、校验及加载/错误处理；定制须在任务说明现有组件的具体缺口。
 - 设计意图和语义 tokens 共用，props、主题与尺寸分别按 实际所选库的官方文档 核对，不同时加载多库文档。正式主题通过既有入口调整，保留键盘、焦点和错误行为。
 
-### RuoYi-Vue-Pro 功能与页面模式
+### 管理后台功能与页面模式
 
-[上游内置功能](https://github.com/YunaiV/ruoyi-vue-pro#-内置功能) 仅作覆盖索引，不代表本期启用；先覆盖实际选用的系统功能与基础设施。
+下表列出管理后台的常见功能。按本期已确认的需求选取对应的页面模式。
 
 | 能力 | 默认模式 | 核对项 |
 | --- | --- | --- |
@@ -240,7 +240,7 @@
 | [数据展示](https://ant.design/docs/spec/data-display-cn/) / [数据录入](https://ant.design/docs/spec/data-entry-cn/) | 列表优先级、状态/操作完整、标签与上下文 |
 | [TDesign 尺寸](https://github.com/Tencent/tdesign-common/blob/develop/style/web/theme/_size.less) / [字体](https://github.com/Tencent/tdesign-common/blob/develop/style/web/theme/_font.less) | 尺寸与字阶分级；32px 控件、48/40px 行高为本项目组合 |
 | [Element Plus Table](https://element-plus.org/zh-CN/component/table.html) | 复用表格、列宽、固定列与选择能力，按固定版本核对 props |
-| [Element Drawer](https://element.eleme.cn/#/zh-CN/component/drawer) / [Element Plus Drawer](https://element-plus.org/zh-CN/component/drawer.html#nested-drawer) | 20261119 按用户要求同步已确定的多层嵌套模式；D1.13 模板保留父层、独立遮罩和逐层返回。原生 dialog 演示，正式工程复用所选组件库的嵌套 Drawer。48px 层差及 320px 下限为可逆的默认取值 |
-| [Ant Design 主题](https://ant.design/docs/react/customize-theme) / [Ant Design Vue ConfigProvider](https://github.com/vueComponent/ant-design-vue/blob/main/components/config-provider/index.en-US.md) | 项目统一主题，Vue/React 分别核对 API |
+| [Element Drawer](https://github.com/ElemeFE/element/blob/dev/examples/docs/zh-CN/drawer.md#多层嵌套) / [Element Plus Drawer](https://element-plus.org/zh-CN/component/drawer.html) | 20261119 按用户要求同步已确定的多层嵌套模式；D1.13 模板保留父层、独立遮罩和逐层返回。原生 dialog 演示，正式工程复用所选组件库的嵌套 Drawer。48px 层差及 320px 下限为可逆的默认取值 |
+| [Ant Design 主题](https://ant.design/docs/react/customize-theme) | 项目统一主题，配置方式按实际组件库及版本核对 |
 | [UI UX Pro Max Web UX 指南](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/.claude/skills/ui-ux-pro-max/references/quick-reference.md) | 采用场景匹配、语义 tokens、键盘焦点、响应式、状态反馈与减少动效原则。桌面后台保留 14px 正文、32px 控件和紧凑列表，触屏单独适配 |
 | [AntV 原则](https://antv.antgroup.com/zh/specification/principles/basic/) | 大屏可靠、易读、辅助判断，装饰不妨碍数据表达 |
