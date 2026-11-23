@@ -1,36 +1,11 @@
 ### 前端自动化测试
->1. 前端页面是一种特殊的GUI软件，很可能需要`基于图形用户交互界面测试`多于`接口测试`。
->2. 接口测试用下面的方法论比较容易实现，但GUI测试比较复杂，目前大部分公司还是通过人工测试（较少自动化测试）。
->3. 因为自动化测试时间人力成本大、又业务需要快速迭代频繁变动，前端业务在自动化测试方面可能较少投入，尤其是UI测试基本都有专人进行人工测试（组件或库进行自动化测试居多）。
 
-1. 单元测试（unit testing）
+单元测试验证独立逻辑，组件测试验证界面交互和状态，端到端测试（E2E）验证浏览器内的完整流程及真实接口集成。根据改动可能引起的故障选择测试层级。
 
-    通过模拟输入和预测输出的方式测试独立的函数或类。
+单元测试可以用 [Jest](https://github.com/jestjs/jest) 或 [Mocha](https://github.com/mochajs/mocha)。组件测试可以用 [React Testing Library](https://github.com/testing-library/react-testing-library)、[Vue Test Utils](https://github.com/vuejs/test-utils) 或 [Storybook 交互测试](https://storybook.js.org/docs/writing-tests/interaction-testing)。按角色、名称或标签找控件，异步结果等到它实际出现再断言；一并检查 [表单的键盘和读屏操作](../无障碍/README.md)。[Testing Library 查询说明](https://testing-library.com/docs/queries/about/)
 
-    >前端库：[jest](https://github.com/facebook/jest)、[mocha](https://github.com/mochajs/mocha)
-2. 端到端（E2E、end to end）测试（UI测试）
+[Cypress](https://github.com/cypress-io/cypress) 和 [Puppeteer](https://pptr.dev/) 都能驱动浏览器。拦截请求并返回固定数据可验证交互和渲染。验证接口集成时，让浏览器连接测试环境中的真实接口。
 
-    功能测试，站在用户视角，使用各种功能、各种交互，是用户的真实使用场景的仿真。
+#### 看覆盖率时查什么
 
-    1. 编写脚本，浏览器运行。
-
-        >[cypress](https://github.com/cypress-io/cypress)
-    2. 编写脚本，虚拟机运行，模拟界面点击 + 截图
-
-        >[puppeteer](https://github.com/puppeteer/puppeteer)
-    3. 大部分手工测试。
-
-    >集成测试（Integration Test）的一种：在单元测试的基础上，将所有模块按照设计要求组装成为子系统或系统，进行集成测试。
-3. 代码覆盖率（code coverage）测试
-
-    通过计算测试过程中被执行的源代码占全部源代码的比例，进而间接度量软件质量的方法。
-
-    >前端库：[nyc](https://github.com/istanbuljs/nyc)、~~[istanbul](https://github.com/gotwarlost/istanbul)~~
-
-    1. Statements：语句覆盖率，所有语句的执行率
-    2. Branches：分支覆盖率，所有代码分支（如：if、三目运算）的执行率
-    3. Functions：函数覆盖率，所有函数的被调用率
-    4. Lines：行覆盖率，所有有效代码行的执行率，和语句类似，但是计算方式略有差别
-4. 组件测试库
-
-    >前端库：[react-testing-library](https://github.com/testing-library/react-testing-library)、[vue-test-utils](https://github.com/vuejs/vue-test-utils)、[storybook](https://github.com/storybookjs/storybook)
+[nyc](https://github.com/istanbuljs/nyc) 可统计实际执行到的语句（Statements）、分支（Branches）、函数（Functions）和行（Lines）。早期工具见 ~~[istanbul](https://github.com/gotwarlost/istanbul)~~。查看覆盖率时，也要确认关键分支有相应断言。更多例子见[单元测试与测试规范要点](../../../全栈/单元测试与测试规范要点/README.md)。

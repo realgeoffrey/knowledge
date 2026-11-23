@@ -6,17 +6,34 @@
 
     1. [FDE项目流程](./AI笔记/FDE项目流程)
 
-    >[我用的AI工具](./AI笔记/我用的AI工具.md)
+    >- [我用的AI工具](./AI笔记/我用的AI工具.md)
+    >- <details>
+    >
+    >    <summary>其他</summary>
+    >
+    >    1. [AI应用学习清单与词汇速查](./AI笔记/AI应用学习清单与词汇速查.md)
+    >    1. [dsh](./AI笔记/dsh.md)
+    >    1. [FDE注意事项](./AI笔记/FDE注意事项/README.md)
+    >    1. [AI设计](./AI笔记/AI设计.md)
+    ></details>
+
 1. [全栈](./全栈/README.md)
 
     1. [Java学习笔记](./全栈/Java学习笔记/README.md)
     1. [数据库使用](./全栈/数据库使用/README.md)
     1. [服务端相关](./全栈/服务端相关/README.md)
-    1. [Python学习笔记](./全栈/Python学习笔记/README.md)
-    1. [Rust学习笔记](./全栈/Rust学习笔记/README.md)
-    1. [单元测试与测试规范要点](./全栈/单元测试与测试规范要点/README.md)
 
-    >[装饰器（注解）对比](./全栈/装饰器（注解）对比/README.md)
+
+    >- <details>
+    >
+    >    <summary>其他</summary>
+    >
+    >    1. [Python学习笔记](./全栈/Python学习笔记/README.md)
+    >    1. [Rust学习笔记](./全栈/Rust学习笔记/README.md)
+    >    1. [单元测试与测试规范要点](./全栈/单元测试与测试规范要点/README.md)
+    >    1. [Web服务器](./全栈/服务端相关/Web服务器.md)
+    >    1. [装饰器（注解）对比](./全栈/装饰器（注解）对比/README.md)
+    ></details>
 
 1. 前端
 
@@ -147,7 +164,6 @@
 >
 >1. AI笔记
 >
->    1. [AI繁多的词汇](./AI笔记/AI繁多的词汇.md)
 >    1. [MCP笔记](./AI笔记/MCP笔记.md)
 >    1. [openclaw笔记](./AI笔记/openclaw笔记.md)
 >1. [Node.js脚手架（TypeScript+pm2或nodemon+--inspect）](./网站前端/Node.js脚手架（TypeScript+pm2或nodemon+--inspect）/README.md)
@@ -160,7 +176,6 @@
 >    1. [cssReset.scss](./网站前端/初始化模板/cssReset.scss)
 >    1. [init.html](./网站前端/初始化模板/init.html)
 >1. [SCSS使用](./网站前端/SCSS使用/README.md)
->1. [/环境安装、配置](./环境安装、配置/README.md)
 >1. 容器管理
 >
 >    1. [Docker使用](./工具使用/Docker使用/README.md)
@@ -176,6 +191,8 @@
 >        1. Wireshark、tcpdump
 >1. [Google搜索技巧](./工具使用/Google搜索技巧/README.md)
 >1. [OpenTelemetry](./工具使用/OpenTelemetry/README.md)
+>1. [/环境安装、配置](./环境安装、配置/README.md)
+>1. [/其他知识](./其他知识/README.md)
 ></details>
 
 ---

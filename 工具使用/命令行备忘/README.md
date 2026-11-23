@@ -65,7 +65,7 @@ time 「命令」
 ```shell
 command -v 「命令」  # 输出将被执行的路径或定义（POSIX 推荐）
 type -a 「命令」     # 列出同名别名、函数、内建与可执行文件
-which 「命令」       # 仅查 PATH 中的可执行文件，看不到别名/函数
+which 「命令」       # 行为因 Shell 而异，Zsh 内建 which 也能显示别名和函数
 ```
 
 #### 网络连接测试
@@ -135,7 +135,7 @@ nslookup -type=AAAA 「域名」
 
 dig 「域名」 AAAA
 
-ping6 「域名」    # macOS（也可用 ping -6）
+ping6 「域名」    # macOS
 ping -6 「域名」  # Linux
 curl -6 "「URL」"
 ```
@@ -180,7 +180,7 @@ rsync -av --progress 「来源路径」 「目标路径」
 rsync -avn 「来源路径」 「目标路径」   # dry-run：只预览，不真正写
 ```
 
-后续同步只传差异。源路径末尾有 `/` 表示“同步目录**内容**”，无 `/` 表示“同步目录**本身**”（目标下多一层同名目录）。
+默认按大小和修改时间跳过未变的文件。远程同步可只传变化的数据块，本地复制默认整文件传输。源路径末尾有 `/` 表示“同步目录**内容**”，无 `/` 表示“同步目录**本身**”（目标下多一层同名目录）。
 
 #### 图形界面文件上传/下载（[lrzsz](https://www.ohse.de/uwe/software/lrzsz.html)）
 ```shell
@@ -214,11 +214,11 @@ passwd                 # 改当前用户密码
     ```shell
     # macOS
     md5 「文件」
-    md5 -s 「字符串」    # 或 echo -n 「字符串」 | md5
+    md5 -s 「字符串」    # 或 printf '%s' '「字符串」' | md5
 
     # Linux
     md5sum 「文件」
-    echo -n 「字符串」 | md5sum
+    printf '%s' '「字符串」' | md5sum
 
     # Windows PowerShell / cmd.exe
     certutil -hashfile 「文件」 MD5
@@ -235,7 +235,7 @@ passwd                 # 改当前用户密码
     ```shell
     # macOS、Linux（默认算法多为 SHA-1，校验请显式指定）
     shasum -a 256 「文件」
-    echo -n 「字符串」 | shasum -a 256
+    printf '%s' '「字符串」' | shasum -a 256
     # -a：1（默认）、224、256、384、512、512224、512256
     # Linux 也可：sha256sum / sha512sum 等
 
@@ -247,8 +247,8 @@ passwd                 # 改当前用户密码
     ```shell
     # 字符串
     printf '%s' '字符串' | base64
-    printf '%s' '5a2X56ym5LiyCg==' | base64 -d  # Linux
-    printf '%s' '5a2X56ym5LiyCg==' | base64 -D  # macOS
+    printf '%s' '5a2X56ym5Liy' | base64 -d  # Linux
+    printf '%s' '5a2X56ym5Liy' | base64 -D  # macOS
 
     # 文件
     base64 「文件」                 # Linux 编码
@@ -327,7 +327,7 @@ vi ~/.zprofile    # 登录
 
 # Bash
 vi ~/.bashrc        # 交互式非登录
-vi ~/.bash_profile  # 登录（若无此文件，部分系统会读 ~/.profile）
+vi ~/.bash_profile  # 登录（依次查找 ~/.bash_profile、~/.bash_login、~/.profile，读取第一个可读文件）
 
 # 改完立即生效，或重开终端
 source "「刚修改的配置文件」"
@@ -537,13 +537,15 @@ sleep 「秒数」           # 延迟后再继续；多数实现支持小数，�
 ```
 
 #### `xargs`
-将标准输入转为命令行参数。
+将标准输入转为命令行参数，参数过多时分批执行。传文件名时用 `-0` 读取 NUL 分隔的输入，可保留文件名里的空格和换行。
 
 ```shell
-printf '%s\0' '1.txt' '2.txt' '3.txt' | xargs -0 touch  # -0 正确处理空格/特殊字符
-# 每批一个参数示例：
-# find . -name '*.log' -print0 | xargs -0 -n1 rm
+printf '%s\0' 'first file.txt' '-draft.txt' | xargs -0 touch --
+find . -type f -name '*.log' -print0 | xargs -0 -n 1 ls -ld  # 每次传一个文件
+find . -type f -name '*.log' -exec ls -ld {} +              # 批量传参，无匹配则跳过
 ```
+
+GNU `xargs` 在空输入时默认仍执行一次，需加 `-r` 才跳过。macOS 的系统 `xargs` 默认跳过。处理 `find` 的结果时，两边都可以用 `-exec ... {} +`。[GNU Findutils 手册](https://www.gnu.org/software/findutils/manual/html_node/find_html/xargs-options.html)
 
 #### 批量删除文件
 ```shell
@@ -557,15 +559,15 @@ find . -type f -name "「文件名或通配模式」" -delete
 >以下为 Bash 语法；Zsh 等部分选项含义不同。通常加 `-r`，避免把 `\` 当转义。
 
 ```shell
-# 按 IFS 拆分赋给变量；无变量名时用 REPLY
-read -r 「变量名，默认 REPLY」
+# 指定变量名时按 IFS 拆分；省略变量名时整行存到 REPLY
+read -r 「变量名」
 read -r -t 「秒数」 「变量名」          # 超时
-read -r -p '「提示信息」' 「变量名」  # 提示
+read -r -p '「提示信息」' 「变量名」  # 输入来自终端时才显示提示
 read -r -a 「数组名」                   # 从下标 0 起
-read -r -n 「字符数」 「变量名」       # 读满指定字符数
+read -r -n 「字符数」 「变量名」       # 最多读指定字符数，遇到行结束符可提前返回
 read -r -e 「变量名」                  # 启用 Readline
-read -r -d '「结束符」' 「变量名」      # 读到指定结束符
-read -r -s 「变量名」                  # 不回显（密码）
+read -r -d '「结束符」' 「变量名」      # 取参数的首字符作结束符，-d '' 表示 NUL
+read -r -s 「变量名」                  # 终端输入不回显（密码）
 read -r -u 「文件描述符」 「变量名」   # 从指定 fd 读
 ```
 
@@ -576,7 +578,7 @@ read -r -u 「文件描述符」 「变量名」   # 从指定 fd 读
 
     filename='「文件绝对路径」'
 
-    while IFS= read -r myline; do
+    while IFS= read -r myline || [[ -n $myline ]]; do
       printf '%s\n' "$myline"
     done < "$filename"
     ```
@@ -596,17 +598,23 @@ sed -i '' 's/「匹配内容」/「修改内容」/g' "「原文件」"  # 不�
 sed -i.bak 's/「匹配内容」/「修改内容」/g' "「原文件」"
 sed -i 's/「匹配内容」/「修改内容」/g' "「原文件」"  # 不备份
 
-# 匹配内容含 / 时换分隔符
-sed "s#abc/def#${变量名}#g" "文件1" > "文件2"
+# 匹配内容含 / 时换分隔符；替换值里的 &、反斜杠和分隔符仍需转义
+replacement=xyz
+sed "s#abc/def#${replacement}#g" "文件1" > "文件2"
 ```
 
 #### `ln`
 ```shell
 ln "「源文件」" "「目标文件」"             # 硬链接：同 inode，不复制内容
 ln -s "「源文件/目录」" "「目标链接」"  # 符号链接：存路径，源移动/删除后可能失效
+
+# 当前目录下有 notes.txt 和 links/，从 links/ 往上找 notes.txt
+ln -s ../notes.txt links/notes.txt
 ```
 
 >硬链接不能跨文件系统，通常也不能指向目录；符号链接可以。
+
+符号链接中的相对路径从链接所在的目录起算。`ln -s` 即使成功，目标路径也可能不存在，用 `readlink 「目标链接」` 查看记录的路径。[GNU Coreutils 手册](https://www.gnu.org/software/coreutils/manual/html_node/ln-invocation.html)
 
 #### `vi`
 1. `:set nu` 显示行号；`:set nonu` 关闭
