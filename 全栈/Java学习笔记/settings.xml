@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Maven settings 速查：Maven 3.9.x / Settings 1.2.0；可选均已注释，按场景启用。
+    此 Settings 1.2.0 示例配合 Maven 3.x 最新稳定版使用。可按场景启用注释中的配置。
     用户级 ~/.m2/settings.xml；全局 ${maven.home}/conf/settings.xml；冲突以用户级为准。
     -s / -gs 可指定；放在项目目录不会自动加载。
     POM 管项目构建；settings 管本地仓、镜像、认证、代理与本机差异。
@@ -94,17 +94,17 @@
           *,!repoId   除 repoId 外走镜像（该仓直连，认证用 servers.id=repoId）
           external:*  只镜像非 file、非本机（localhost / 127.0.0.1）的外部仓
         先找 mirrorOf 与仓库 id 完全相等的镜像；没有精确匹配时，按声明顺序取首个匹配模式。失败不回退原仓。
-        缺制品靠私服代理回源（不是 Maven 绕开 mirror）。Maven 3.8.1+ 默认阻止外部 HTTP。
+        缺制品由私服代理回源。Maven 默认阻止外部 HTTP 仓库。
 
-        下列 Super POM 默认仓（Maven 3.9.x）仅说明用，勿取消注释进 settings；
-        mirrorOf=central 针对这里的 id=central（依赖仓与插件仓各一份，id 相同）。
+        下列片段展示 Super POM 自带的中央仓。mirrorOf=central 匹配依赖仓与插件仓的同名 id。
+        ${maven.repo.central} 默认是 https://repo.maven.apache.org/maven2。
     -->
     <!--
     <repositories>（Super POM 默认，仅说明用）
         <repository>
             <id>central</id>
             <name>Central Repository</name>
-            <url>https://repo.maven.apache.org/maven2</url>
+            <url>${maven.repo.central}</url>
             <layout>default</layout>
             <snapshots><enabled>false</enabled></snapshots>
         </repository>
@@ -113,7 +113,7 @@
         <pluginRepository>
             <id>central</id>
             <name>Central Repository</name>
-            <url>https://repo.maven.apache.org/maven2</url>
+            <url>${maven.repo.central}</url>
             <layout>default</layout>
             <snapshots><enabled>false</enabled></snapshots>
         </pluginRepository>

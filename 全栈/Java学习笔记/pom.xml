@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Maven POM 速查示例：Maven 3.9.x / POM 4.0.0；未注释部分为最小构建，注释块按场景启用。
+    使用 Maven 3.x 最新稳定版运行此 POM 4.0.0 示例。可按场景启用注释中的配置。
     POM 管依赖、插件、模块；账号 / 代理 / 镜像放 settings.xml。示例版本不代表最新。
     检查：mvn validate；mvn help:effective-pom -Dverbose；mvn dependency:tree
 -->
@@ -304,7 +304,7 @@
             </plugin>
             -->
 
-            <!-- 普通项目用 Enforcer 限制环境；也可加 dependencyConvergence / requireUpperBoundDeps。 -->
+            <!-- 可用 Enforcer 校验构建 JDK，也可加 dependencyConvergence 或 requireUpperBoundDeps。 -->
             <!--
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -317,7 +317,6 @@
                         <goals><goal>enforce</goal></goals>
                         <configuration>
                             <rules>
-                                <requireMavenVersion><version>[3.9,)</version></requireMavenVersion>
                                 <requireJavaVersion><version>[1.8,)</version></requireJavaVersion>
                             </rules>
                         </configuration>

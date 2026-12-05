@@ -620,14 +620,16 @@ JDK 21 的虚拟线程适合大量等待 I/O 的任务，用 `Executors.newVirtu
 
 #### Maven 项目与依赖
 
-[POM 示例](./pom.xml)使用 Maven 3.9.x，展示 Java 8 编译目标、BOM、插件和可选测试配置。[settings.xml 示例](./settings.xml)展示镜像、仓库认证和代理。在本目录运行 `mvn -s settings.xml validate` 验证项目模型和配置能被读取。业务项目按自身的 JDK 和依赖版本配置编译目标。
+本节以 Maven 3.x 的最新稳定版为准，用 `mvn -v` 确认本机实际运行的版本。[Apache Maven 下载页](https://maven.apache.org/download.cgi)
+
+[POM 示例](./pom.xml)展示 Java 8 编译目标、BOM、插件和可选测试配置。[settings.xml 示例](./settings.xml)展示镜像、仓库认证和代理。在本目录运行 `mvn -s settings.xml validate` 验证项目模型和配置能被读取。业务项目按自身的 JDK 和依赖版本配置编译目标。
 
 | 文件或区域 | 查什么 |
 | --- | --- |
 | `pom.xml` | 项目坐标、依赖、插件、构建 profile、模块和发布目标 |
 | `~/.m2/settings.xml`、`${maven.home}/conf/settings.xml` | 本地仓、镜像、认证、代理。用户配置与全局配置合并，冲突时用户配置优先 |
-| `MAVEN_ARGS`、`MAVEN_OPTS` | Maven 3.9+ 从前者读取额外命令行参数，后者给运行 Maven 的 JVM 传参数 |
-| `.mvn/maven.config`、`.mvn/jvm.config` | 前者给 `mvn` 传参数，Maven 3.9.x 每个参数一行。后者配置运行 Maven 的 JVM |
+| `MAVEN_ARGS`、`MAVEN_OPTS` | 前者给 `mvn` 传额外命令行参数，后者给运行 Maven 的 JVM 传参数 |
+| `.mvn/maven.config`、`.mvn/jvm.config` | 前者给 `mvn` 传参数，每个参数一行。后者配置运行 Maven 的 JVM |
 | `mvnw`、`mvnw.cmd` | 用项目指定版本的 Maven。JDK 另由项目环境或 Toolchains 选择 |
 
 项目目录里的 `settings.xml` 需要用 `-s` 显式选中。`-gs` 选择全局 settings，`-Pdev` 激活 Maven 构建 profile。Spring 的运行时 profile 独立设置。[Maven Settings](https://maven.apache.org/settings.html) · [项目级 Maven 配置](https://maven.apache.org/configure.html)
@@ -666,7 +668,7 @@ JDK 21 的虚拟线程适合大量等待 I/O 的任务，用 `Executors.newVirtu
 | `proxies` | 网络出口配置。`proxy.id` 和仓库 ID 各自独立 |
 | `distributionManagement` | `deploy` 的远程发布目标。快照优先走 `snapshotRepository`，未配置时使用 `repository` |
 
-Maven 先检查本地仓，再按仓库配置解析远程制品。镜像不可用时 Maven 不会绕回同一个原仓。需要回源时由企业仓库代理处理。`SNAPSHOT` 允许更新，已发布的 release 应保持不变。修复代理、镜像或认证后可用 `-U` 提前重试缺失的 release 和更新快照。凭证可用 `${env.变量}` 注入。[Maven 镜像](https://maven.apache.org/guides/mini/guide-mirror-settings.html) · [POM 发布仓库](https://maven.apache.org/pom.html#Repository) · [CLI 参数](https://maven.apache.org/ref/3.9.12/maven-embedder/cli.html)
+Maven 先检查本地仓，再按仓库配置解析远程制品。镜像不可用时 Maven 不会绕回同一个原仓。需要回源时由企业仓库代理处理。`SNAPSHOT` 允许更新，已发布的 release 应保持不变。修复代理、镜像或认证后可用 `-U` 提前重试缺失的 release 和更新快照。凭证可用 `${env.变量}` 注入。[Maven 镜像](https://maven.apache.org/guides/mini/guide-mirror-settings.html) · [POM 发布仓库](https://maven.apache.org/pom.html#Repository) · [CLI 参数](https://maven.apache.org/ref/current/maven-embedder/cli.html)
 
 #### Maven 生命周期与命令速查
 
