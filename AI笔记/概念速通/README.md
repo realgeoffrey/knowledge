@@ -13,7 +13,7 @@
 
 ---
 
->学东西不要钻牛角尖
+>学东西不要钻牛角尖。用为主，理解为辅。
 
 ### spring boot
 
@@ -160,7 +160,9 @@ idea支持数据库表反向生成 entity mapper service
 
 Spring 容器管理的对象叫 **Bean**。容器负责创建 Bean、注入依赖并管理其生命周期。类似用map管理Bean对象。
 
-- `@Component` 标记通用组件，分层时常用 `@Controller`（控制层）、`@Service`（业务层）、`@Repository`（数据访问层）。
+- `@Component` 只是把类标记为**候选组件**，真正注册 Bean 的是 `@ComponentScan`（`@SpringBootApplication` 已包含）：扫描到先注册 **BeanDefinition**（beanName 默认类名首字母小写），之后才实例化成 Bean 放进容器。只扫启动类所在包及子包，第三方包的 `@Component` 不会自动生效。
+- `@Controller`（控制层）、`@Service`（业务层）、`@Repository`（数据访问层）都是 `@Component` 的**派生注解**，用于分层语义；`@Repository` 还会把持久层异常转换成 Spring 的 `DataAccessException`。
+- 注册 Bean 不止这一种方式：`@Bean`（配合 `@Configuration`）、`@Import`、`@Conditional` 等也能注册。
 - 注入依赖时，`@Autowired` 按类型匹配，`@Resource` 默认先按名称匹配，找不到同名 Bean 再按类型匹配。
 
 **两种后处理器**
