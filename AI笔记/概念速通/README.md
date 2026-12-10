@@ -5,6 +5,7 @@
 1. [spring boot](#spring-boot)
 1. [分布式事务](#分布式事务)
 1. [springcloud](#springcloud)
+1. [springboot动态代理](#springboot动态代理)
 
 ---
 
@@ -131,3 +132,55 @@ flowchart TD
 #### 4. 两个易错点
 - **熔断 ≠ 限流**：熔断 = 下游失败率超阈值，**快速失败 + 降级**（别打它了）；限流 = 自己扛不住，**少放些进来**（QPS 控制）。
 - **注册是上报，发现是获取实例列表**：服务启动上报 `ip:port` + 心跳；消费方拉取实例列表并在本地缓存，配合负载均衡选实例。
+
+### springboot动态代理
+
+#### 1. 用“明星 + 经纪人”理解
+- 你写的 `UserService` = **明星本人**；Spring = **经纪公司**。
+- 要不要配**经纪人（代理对象）**，看这个 Bean 有没有命中已启用的增强规则。
+  - **事务** → 开启事务管理后，给公开方法 `save()` 加上 `@Transactional`。
+  - **日志** → 用 `@Aspect` 声明日志切面，切点按包名匹配，`UserService` 没写增强注解也能被代理。
+- 假设外层没有事务，别人通过 `@Autowired` 拿到经纪人，调用 `userService.save()` 时就这么走。
+  ```text
+  你 → 经纪人.save() →【开事务】→ 明星.save() →【提交 / 回滚】→ 返回
+  ```
+  你只写了一行调用。如果还命中了日志切点，经纪人就顺手把日志也记了。
+- “动态”指代理类由 Spring 在**运行时生成**，你不用手写 `UserServiceProxy.java`。Spring AOP 就靠代理在方法前后加逻辑。
+
+#### 2. 一个类只配一个经纪人吗？
+- **同一个类，两个 Bean** → 注册成两个单例 Bean，都命中切点，就各有一个代理实例。
+- **同一个 Bean，多处注入** → 同一容器里，一个单例 Bean 被代理后，各处拿到的都是同一个代理。
+- 代理和目标是**两个不同实例**。调用方找经纪人，经纪人再找本人。
+
+#### 3. 启动时的关键一步：BeanPostProcessor
+1. 扫描注解，注册 `BeanDefinition`（此时还没有对象）。
+2. 实例化原始对象（target）。
+3. `BeanPostProcessor` 判断要加哪些增强。
+   - 事务、缓存、切面 → `AbstractAutoProxyCreator` 的子类匹配增强规则，按需创建代理。
+   - `@Async` → 用 `@EnableAsync` 开启异步后，默认由 `AsyncAnnotationBeanPostProcessor` 给已有代理加异步增强，或新建代理。
+4. 单例 Bean → 有代理就把代理放进 `singletonObjects`，否则放原始对象。`prototype` 不进这个缓存。
+
+- 调试时用 `AopUtils.isJdkDynamicProxy(bean)` / `AopUtils.isCglibProxy(bean)` 判断代理方式。
+
+#### 4. 两种代理方式
+
+| | JDK 动态代理 | CGLIB |
+| --- | --- | --- |
+| 原理 | `Proxy.newProxyInstance` 生成实现**接口**的代理类 | 生成目标类的**子类**，重写方法 |
+| `final` 限制 | 走接口调用，目标实现方法是 `final` 也能拦截 | `final` 类不能继承，`final` 方法不能重写 |
+| `@Transactional` 方法 | 代理接口声明的 `public` 方法 | 可重写的 `public` 方法，Spring 6.0 起默认也支持 `protected` 和包可见方法 |
+
+- Spring Boot 2.x 起，AOP 自动配置默认用 **CGLIB**。
+- 设 `spring.aop.proxy-target-class=false` → 有合适接口时优先用 **JDK**，没接口的普通类仍用 **CGLIB**。
+- JDK 代理按**接口**注入，按实现类注入可能找不到 Bean。
+
+#### 5. 一次调用链
+调用方 → 代理对象 → 拦截器链（事务 / 日志 / 权限 / 缓存）→ 目标方法 → 返回。
+
+#### 6. 高频坑
+- **同类内部调用不走代理**。`this.a()` 或直接 `a()` 不会触发 `a()` 上的 `@Transactional` / `@Async`，外层已有的事务仍在。
+  - **优先拆 Bean** → 把 `a()` 放到另一个 Bean，通过注入的代理调用。
+  - 用 `AopContext.currentProxy()` → 先在配置类上加 `@EnableAspectJAutoProxy(exposeProxy = true)`，当前线程还得经由该代理进入，否则会抛 `IllegalStateException`。
+- **方法能不能拦截**？`private` / `static` 都不行，`final` 看代理方式（见上表）。
+- **事务何时回滚**？默认抛出 `RuntimeException` / `Error` 时回滚，受检异常默认不回滚。
+- 代理不改变作用域。`prototype` 直接注入单例时，也只在创建单例时注入一次。
