@@ -78,7 +78,7 @@
     >- 分布式系统还会谈到 CAP 与 BASE。CAP 指网络发生分区时，无法同时保证线性一致性和可用性（每个发给正常节点的请求都能得到有效响应）。BASE 指基本可用、软状态、最终一致。
 2. 关系型数据库的范式
 
-    范式根据属性之间的依赖判断表结构可能出现哪些冗余和更新异常。拆表后应能通过连接还原原来的关系。[《数据库系统概念》：关系数据库设计](https://www.db-book.com/slides-dir/PDF-dir/ch7.pdf)
+    范式根据属性之间的依赖判断表结构可能出现哪些冗余和更新异常。拆表后应能通过连接还原原来的关系。
 
     1. 第一范式（1NF）
 
@@ -170,9 +170,9 @@
             1. 参与算术的数量用数值类型；邮编等编码若要保留前导零，用字符串。
             2. `CHAR` 定长；`VARCHAR` 变长；超长文本用 `TEXT` / 对象存储，避免无意义的超大 `VARCHAR`。
             3. 金额用 `DECIMAL`（或整数分），不用 `FLOAT` / `DOUBLE`。
-            4. 时间按语义选型。支付发生的时间点可用 PostgreSQL `timestamptz` 或 MySQL `TIMESTAMP`，两者均按会话时区显示。MySQL 8.4 的 `TIMESTAMP` 上限在 2038 年，超出时可约定用 `DATETIME` 保存 UTC。[MySQL 日期时间类型](https://dev.mysql.com/doc/refman/8.4/en/datetime.html) · [PostgreSQL 日期时间类型](https://www.postgresql.org/docs/17/datatype-datetime.html)
+            4. 时间按语义选型。支付发生的时间点可用 PostgreSQL `timestamptz` 或 MySQL `TIMESTAMP`，两者均按会话时区显示。MySQL 8.4 的 `TIMESTAMP` 上限在 2038 年，超出时可约定用 `DATETIME` 保存 UTC。
 
-                >门店预约可用 MySQL `DATETIME` 或 PostgreSQL `timestamp` 保存当地日期时间，并另存门店时区。在采用夏令时的地区，拨快时有些本地时间会跳过，拨慢时有些会出现两次。确认预约时应处理这两种情况，并记录最终选定的时间点。[PostgreSQL 对夏令时时间歧义的说明](https://www.postgresql.org/docs/17/datetime-invalid-input.html)
+                >门店预约可用 MySQL `DATETIME` 或 PostgreSQL `timestamp` 保存当地日期时间，并另存门店时区。在采用夏令时的地区，拨快时有些本地时间会跳过，拨慢时有些会出现两次。确认预约时应处理这两种情况，并记录最终选定的时间点。
             5. 主键宜短且稳定。选自增 ID 或 UUID 时，考虑是否要在多节点发号，以及写入对索引的影响。使用 `deleted_at` 做软删除，还要明确查询是否包含已删除行。
         4. 索引与反范式。
 
@@ -190,7 +190,7 @@
         3. 用执行计划和实际负载评估索引。删索引前核实低频任务是否使用它，以及唯一约束、外键是否依赖它。
         4. 大表按时间 / 业务键拆分（分区、冷热分离、归档）。
 
-            >例如，按 `created_at` 给订单表做月分区，数据库可对带日期范围的查询裁剪分区，也更容易整月归档。若瓶颈是单机容量或写吞吐，可按 `user_id` 把数据分片到多台机器，代价是跨用户查询可能访问多个分片。冷热分离则按访问频率选择存储位置。[PostgreSQL 表分区](https://www.postgresql.org/docs/current/ddl-partitioning.html)
+            >例如，按 `created_at` 给订单表做月分区，数据库可对带日期范围的查询裁剪分区，也更容易整月归档。若瓶颈是单机容量或写吞吐，可按 `user_id` 把数据分片到多台机器，代价是跨用户查询可能访问多个分片。冷热分离则按访问频率选择存储位置。
 
         >维护阶段最容易「只加不收」。每次大改仍应回到：需求 → 逻辑 → 物理，避免表结构无序膨胀。
 4. 事务（transaction）
@@ -217,7 +217,7 @@
 
         - 写冲突解决方案（多人改同一行 / 争同一业务键）：
 
-            1. 唯一约束适合防止重复创建。例如，给报名表的 `user_id` 和 `activity_id` 都加 `NOT NULL`，再声明 `UNIQUE (user_id, activity_id)`。即使两个请求同时查到「尚未报名」，也只有一条能提交。竞争同一键的插入可能先等待对方提交或回滚。MySQL 和 PostgreSQL 默认允许唯一键含 `NULL` 的多行共存。[PostgreSQL 约束](https://www.postgresql.org/docs/17/ddl-constraints.html)
+            1. 唯一约束适合防止重复创建。例如，给报名表的 `user_id` 和 `activity_id` 都加 `NOT NULL`，再声明 `UNIQUE (user_id, activity_id)`。即使两个请求同时查到「尚未报名」，也只有一条能提交。竞争同一键的插入可能先等待对方提交或回滚。MySQL 和 PostgreSQL 默认允许唯一键含 `NULL` 的多行共存。
             2. 乐观锁：默认觉得很少撞车，先读后改，写时再验。行上有 `version`，必须**验旧值并抬版本**：`UPDATE … SET …, version = version + 1 WHERE id=? AND version=?`；影响 0 行表示记录不存在或版本已变，重读后按业务决定是否重试。缺「抬版本」则冲突检测形同虚设。适合个人资料等冲突少的场景。
             3. 悲观锁适合必须先读取再判断的修改。在同一事务、同一连接里用 `SELECT … FOR UPDATE` 读取记录，检查后再写。冲突的写入通常要等锁释放，也可能因超时或死锁失败。如果条件只取决于待改的那一行，可以一次完成检查和更新，见下文的扣库存示例。
 
@@ -229,11 +229,11 @@
 
 ## 服务安装、启动与连接
 
-以下命令用于已安装 Homebrew 的 macOS 本地开发环境，以当前用户运行。`brew services start 包名` 立即启动服务并注册为登录时启动。只想运行本次可把 `start` 换成 `run`。需要时用 `brew services info 包名` 查看状态、`brew services restart 包名` 重启、`brew services stop 包名` 停止并取消登录时启动。`brew services list` 可查看所有受管服务。[Homebrew 命令手册](https://docs.brew.sh/Manpage)
+以下命令用于已安装 Homebrew 的 macOS 本地开发环境，以当前用户运行。`brew services start 包名` 立即启动服务并注册为登录时启动。只想运行本次可把 `start` 换成 `run`。需要时用 `brew services info 包名` 查看状态、`brew services restart 包名` 重启、`brew services stop 包名` 停止并取消登录时启动。`brew services list` 可查看所有受管服务。
 
-### [`MySQL`](https://dev.mysql.com/doc/refman/en/)服务安装、启动与连接
+### `MySQL`服务安装、启动与连接
 
-以下在全新的本地环境安装 MySQL 8.4 LTS。Homebrew 的 `mysql` 和 `mysql@8.4` 服务默认都使用 `$(brew --prefix)/var/mysql`。如果这个目录已有其他版本的数据，请为练习使用独立实例。下面的 `export` 只为当前终端选择 8.4 客户端。[Homebrew 的 MySQL 8.4 安装说明](https://formulae.brew.sh/formula/mysql@8.4)
+以下在全新的本地环境安装 MySQL 8.4 LTS。Homebrew 的 `mysql` 和 `mysql@8.4` 服务默认都使用 `$(brew --prefix)/var/mysql`。如果这个目录已有其他版本的数据，请为练习使用独立实例。下面的 `export` 只为当前终端选择 8.4 客户端。
 
 ```shell
 brew install mysql@8.4
@@ -249,9 +249,9 @@ mysql -h 127.0.0.1 -P 3306 -u app_user -p -D app_db --default-character-set=utf8
 
 > 在 `mysql>` 输入 `SELECT VERSION();` 可确认服务端版本。SQL 以 `;` 或 `\g` 执行，`\?` 列出客户端命令，`HELP SELECT;` 查询 SQL 帮助，`\q` 退出。
 
-### [PostgreSQL](https://www.postgresql.org/docs/)服务安装、启动与连接
+### PostgreSQL服务安装、启动与连接
 
-以下使用 PostgreSQL 17。Homebrew 会在首次安装时初始化数据目录，初始超级用户默认与运行 `initdb` 的 macOS 用户同名。这里假设当前用户完成了安装。[Homebrew 的 PostgreSQL 17 安装说明](https://formulae.brew.sh/formula/postgresql@17) · [PostgreSQL 的 initdb 文档](https://www.postgresql.org/docs/17/app-initdb.html)
+以下使用 PostgreSQL 17。Homebrew 会在首次安装时初始化数据目录，初始超级用户默认与运行 `initdb` 的 macOS 用户同名。这里假设当前用户完成了安装。
 
 ```shell
 brew install postgresql@17
@@ -275,9 +275,9 @@ SELECT version(), current_database(), current_user;
 
 `\conninfo` 显示当前连接，`\l` 列库，`\dn` 列模式，`\dt` 列出当前搜索路径可见的表，`\du` 列角色。要切换到已有库，可执行 `\c 库名`。
 
-### [MongoDB](https://www.mongodb.com/docs/)服务安装、启动与连接
+### MongoDB服务安装、启动与连接
 
-以下使用 MongoDB Community 8.0 和随包安装的 `mongosh`。安装前先核对官方指南列出的 macOS 与处理器要求。下面按 Homebrew 6.0 及以上版本演示首次安装；使用较早版本时跳过 `brew trust mongodb/brew` 一行。[MongoDB 8.0 的 macOS 安装指南](https://www.mongodb.com/docs/v8.0/tutorial/install-mongodb-on-os-x/)
+以下使用 MongoDB Community 8.0 和随包安装的 `mongosh`。安装前先核对官方指南列出的 macOS 与处理器要求。下面按 Homebrew 6.0 及以上版本演示首次安装；使用较早版本时跳过 `brew trust mongodb/brew` 一行。
 
 ```shell
 brew tap mongodb/brew
@@ -287,7 +287,7 @@ brew services start mongodb-community@8.0
 mongosh 'mongodb://127.0.0.1:27017'
 ```
 
-实例启用认证后，例如要用创建于 `admin` 的 `app_user` 访问 `app_db`，可运行 `mongosh 'mongodb://127.0.0.1:27017/app_db' --username app_user --authenticationDatabase admin`，按提示输入密码。认证库应填写创建该用户的库。[mongosh 连接选项](https://www.mongodb.com/docs/mongodb-shell/connect/)
+实例启用认证后，例如要用创建于 `admin` 的 `app_user` 访问 `app_db`，可运行 `mongosh 'mongodb://127.0.0.1:27017/app_db' --username app_user --authenticationDatabase admin`，按提示输入密码。认证库应填写创建该用户的库。
 
 > 在 `mongosh` 中，`help` 查看帮助，`exit` 退出。`use` 切换当前数据库，首次插入文档时会创建尚不存在的数据库和集合。以下示例在本地练习库中操作本次插入的文档。
 
@@ -304,9 +304,9 @@ db.items.deleteOne({ _id: result.insertedId })
 show collections
 ```
 
-### [Redis](https://redis.io/docs/latest/)服务安装、启动与连接
+### Redis服务安装、启动与连接
 
-使用支持 `brew services` 的 Homebrew `redis` formula。默认连接本机 `127.0.0.1:6379` 的逻辑库 0。[Homebrew Redis 安装包](https://formulae.brew.sh/formula/redis) · [Redis 的 macOS 安装指南](https://redis.io/docs/latest/install/install-redis/install-redis-on-mac-os/)
+使用支持 `brew services` 的 Homebrew `redis` formula。默认连接本机 `127.0.0.1:6379` 的逻辑库 0。
 
 ```shell
 brew install redis
@@ -316,7 +316,7 @@ redis-cli INFO server
 redis-cli
 ```
 
-若要前台观察日志，可用 `redis-server "$(brew --prefix)/etc/redis.conf" --daemonize no` 替代 `brew services start redis`，另开终端连接。连接其他实例时用 `redis-cli -h 主机 -p 端口 -n 库号 PING`。需要认证时加 `--askpass` 交互输入密码，使用 ACL 命名用户时再加 `--user 用户名`。TLS 连接可用 `redis-cli -u 'rediss://主机:端口/库号' --askpass PING`。[redis-cli 连接参数](https://redis.io/docs/latest/develop/tools/cli/)
+若要前台观察日志，可用 `redis-server "$(brew --prefix)/etc/redis.conf" --daemonize no` 替代 `brew services start redis`，另开终端连接。连接其他实例时用 `redis-cli -h 主机 -p 端口 -n 库号 PING`。需要认证时加 `--askpass` 交互输入密码，使用 ACL 命名用户时再加 `--user 用户名`。TLS 连接可用 `redis-cli -u 'rediss://主机:端口/库号' --askpass PING`。
 
 >`PING` 应返回 `PONG`，`INFO server` 可查看服务端版本和运行时间。单独运行 `redis-cli` 会进入交互终端，可用 `HELP SET` 查看帮助，输入 `quit` 退出。
 
@@ -411,7 +411,7 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
     | | 单列 | 复合 `(列1, 列2)` |
     | --- | --- | --- |
     | 列的顺序 | 一列 | 先看常用的等值条件，再看范围条件与排序顺序 |
-    | 定位记录 | 可用该列等值或范围查找 | `列1=?` 和 `列1=? AND 列2=?` 都能利用最左前缀。只有列 2 条件时，通常无法直接定位一个连续区间；优化器仍可能选择索引扫描，满足条件时可用跳跃扫描（Skip Scan）。[MySQL 范围优化](https://dev.mysql.com/doc/refman/8.4/en/range-optimization.html) |
+    | 定位记录 | 可用该列等值或范围查找 | `列1=?` 和 `列1=? AND 列2=?` 都能利用最左前缀。只有列 2 条件时，通常无法直接定位一个连续区间；优化器仍可能选择索引扫描，满足条件时可用跳跃扫描（Skip Scan）。 |
 
     | | 普通索引 | 唯一索引 |
     | --- | --- | --- |
@@ -424,13 +424,13 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
     | --- | --- |
     | `UNIQUE` 约束 | 自动建唯一索引 = `CREATE UNIQUE INDEX`；`SHOW INDEX` 里 `Non_unique=0` |
     | 组合唯一 | `UNIQUE(user_id, sku_id)` ≠ `UNIQUE(sku_id)` |
-    | 聚簇 | 声明主键时，InnoDB 将整行存入主键索引的叶子。二级索引记录含主键值，取缺少的列时再按主键查找。结果展示顺序由 `ORDER BY` 指定。[InnoDB 聚簇索引与二级索引](https://dev.mysql.com/doc/refman/8.4/en/innodb-index-types.html) |
+    | 聚簇 | 声明主键时，InnoDB 将整行存入主键索引的叶子。二级索引记录含主键值，取缺少的列时再按主键查找。结果展示顺序由 `ORDER BY` 指定。 |
     | 覆盖索引 | 查询需要的列都在同一索引里，通常可省去回表。例如主键为 `id` 时，二级索引 `(user_id)` 可覆盖 `SELECT id FROM orders WHERE user_id = ?` |
     | 难以缩小扫描范围 | `LIKE '%xx'` 缺少固定前缀。对索引列做函数运算或隐式类型转换，也可能妨碍利用普通索引定位。含 `OR` 的查询仍可能合并多个索引，以执行计划为准 |
     | `IN` / `NOT IN` | 按包含或排除的语义选；若排除集合含 `NULL`，未匹配行的 `NOT IN` 结果为 UNKNOWN，会被 `WHERE` 滤掉。可按业务空值规则改用 `NOT EXISTS` |
     | 驱动表 | 小结果集驱动大表只是嵌套循环直觉；优化器可能改写，以执行计划为准 |
     | 批量写 | 短事务、限制批次，少锁时间、少日志抖动 |
-    | `EXPLAIN` | 表格格式中，`key` 是选用的索引，`type` 是访问方式，`rows`、`filtered` 是估算值。`Extra` 可显示额外排序或临时表。用 `EXPLAIN ANALYZE SELECT ...` 查看实际行数、耗时和循环次数；带 `ANALYZE` 会实际执行语句。[MySQL 执行计划](https://dev.mysql.com/doc/refman/8.4/en/explain.html) |
+    | `EXPLAIN` | 表格格式中，`key` 是选用的索引，`type` 是访问方式，`rows`、`filtered` 是估算值。`Extra` 可显示额外排序或临时表。用 `EXPLAIN ANALYZE SELECT ...` 查看实际行数、耗时和循环次数；带 `ANALYZE` 会实际执行语句。 |
 
 1. **事务、隔离与锁**
 
@@ -442,7 +442,7 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
     | 幂等 | 重复点击靠接口幂等；`UNIQUE` 只挡相同唯一键，挡不住两次不同下单 |
     | DDL vs DML | DDL 常隐式提交；多数 DML 错误只撤该句。若业务无法继续，应整笔 `ROLLBACK` |
     | 死锁 | InnoDB 回滚被选为牺牲者的整个事务；重试须从事务开头开始 |
-    | `UPDATE` 0 行 | 默认按实际改动行数计，同值更新也可能返回 0。启用 `CLIENT_FOUND_ROWS` 的连接按匹配行数计；在同一连接紧接着用 `SELECT ROW_COUNT();` 可查看上条语句的计数。[MySQL 受影响行数](https://dev.mysql.com/doc/refman/8.4/en/information-functions.html#function_row-count) |
+    | `UPDATE` 0 行 | 默认按实际改动行数计，同值更新也可能返回 0。启用 `CLIENT_FOUND_ROWS` 的连接按匹配行数计；在同一连接紧接着用 `SELECT ROW_COUNT();` 可查看上条语句的计数。 |
     | `SAVEPOINT` | 部分回滚：`ROLLBACK TO` 后继续（其后保存点失效） |
     | 重试 | 锁等待超时默认只撤当前语句；启用 `innodb_rollback_on_timeout` 时须整笔重试。唯一键冲突按业务判断重复或报错，幂等键应保留 |
     | 客户端 | 事务仍活跃时须显式提交或回滚；JDBC 抛出异常后由调用方处理；`mysql>` 粘贴仍可能继续；`mysql < 文件` 默认遇错停 |
@@ -471,7 +471,7 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
     | MVCC | Read View 判可见性；长事务拖清理 |
     | `FOR UPDATE` | 将读取和依赖该结果的写入放在同一显式事务内；提交或回滚时释放锁 |
     | 行锁范围 | 锁加在扫描到的索引记录上。没有合适索引时可能锁住大量记录，阻塞其他写入 |
-    | 间隙锁 | `REPEATABLE READ` 下，按主键等值查到已有行时，只需锁住该记录。范围锁定读还可锁住索引记录之间的间隙，阻止其他事务往相应间隙插入。[InnoDB 隔离级别与锁范围](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html) |
+    | 间隙锁 | `REPEATABLE READ` 下，按主键等值查到已有行时，只需锁住该记录。范围锁定读还可锁住索引记录之间的间隙，阻止其他事务往相应间隙插入。 |
 
     在已选中练习数据库的新连接中，可用临时库存表试扣 1 件。把余量条件和扣减写进同一条语句，应用就能按受影响行数决定是否建单。
 
@@ -505,7 +505,7 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
     | 参数 | 值用绑定 / `#{}` 防注入；`${}` 只许白名单标识符（表名、列名） |
     | [连接池](../Java学习笔记/README.md#jdbc-与数据库访问演进) | `每实例池上限 × 实例数 + 其他客户端` < `max_connections`，留余量给管理与批跑 |
     | ORM | MyBatis、JPA、Sequelize 等省样板，仍要看生成 SQL；事务边界、批量、索引要自己管 |
-    | `@Transactional` | 在 Spring 默认的代理模式下，同类自调用不经过代理。JDBC 事务绑定当前线程。默认情况下，未捕获的 `RuntimeException` / `Error` 触发回滚，受检异常可用 `rollbackFor` 配置。[Spring 回滚规则](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html) |
+    | `@Transactional` | 在 Spring 默认的代理模式下，同类自调用不经过代理。JDBC 事务绑定当前线程。默认情况下，未捕获的 `RuntimeException` / `Error` 触发回滚，受检异常可用 `rollbackFor` 配置。 |
     | 隔离级别 JDBC | 第一条 SQL 前 `connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED)`；常量还有 `TRANSACTION_READ_UNCOMMITTED`、`TRANSACTION_REPEATABLE_READ`、`TRANSACTION_SERIALIZABLE` |
     | 隔离级别 Spring | `@Transactional(isolation = Isolation.READ_COMMITTED)` 在开启新的物理事务时生效，`Isolation.DEFAULT` 沿用底层设置。`REQUIRED` 加入已有事务时沿用外层隔离级别，JDBC 的 `NESTED` 在已有事务中使用保存点，`REQUIRES_NEW` 则新开事务。编程式可用 `TransactionTemplate.setIsolationLevel(...)` |
     | 跨边界 | 跨库/HTTP/MQ 靠 outbox、重试、消费幂等 |
@@ -559,7 +559,7 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
     | 大对象 | `TINY`/`MEDIUM`/`LONG` + `TEXT`/`BLOB` |
     | `ENUM`/`SET` | 固定小集合；会变或要外键则拆表 |
     | 空间 | `POINT` 等 GIS |
-    | 向量 | [`VECTOR(n)`](https://dev.mysql.com/doc/refman/9.7/en/vector.html) 自 9.0，**8.4 没有** |
+    | 向量 | `VECTOR(n)` 自 9.0，**8.4 没有** |
     | 整数别名 | `INT1`、`INT2`、`INT3`、`INT4`、`INT8` 依次代表 `TINYINT`、`SMALLINT`、`MEDIUMINT`、`INT`、`BIGINT` |
 
     </details>
@@ -652,7 +652,7 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
     mysqldump --single-transaction -h 「源主机」 -u 「用户」 -p 「源库」 > 「备份.sql」
     ```
 
-    确认导出成功后，在隔离的恢复实例上新建**空目标库**，再执行导入。`mysqldump` 默认会在建表前写入 `DROP TABLE IF EXISTS`。若目标库已有同名表，导入会先删除它；中途报错时，之前已提交的修改会保留。[mysqldump 默认选项](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html#option_mysqldump_opt)
+    确认导出成功后，在隔离的恢复实例上新建**空目标库**，再执行导入。`mysqldump` 默认会在建表前写入 `DROP TABLE IF EXISTS`。若目标库已有同名表，导入会先删除它；中途报错时，之前已提交的修改会保留。
 
     ```shell
     mysql --default-character-set=utf8mb4 -h 「目标主机」 -u 「用户」 -p 「目标库」 < 「备份.sql」
@@ -660,7 +660,7 @@ MySQL 服务中可建多个数据库（`DATABASE` 与 `SCHEMA` 同义），每�
 
     已在 `mysql>` 中选好这个空目标库时，也可用 `SOURCE 「路径」` 载入同一份备份。
 
-    >`--single-transaction` 为 InnoDB 表取得一致快照。导出期间应避开对相关表的 DDL；MyISAM 等非事务表无法获得同样的一致性。若还要备份存储过程、函数或事件，加 `--routines --events`。[mysqldump 备份选项](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html)
+    >`--single-transaction` 为 InnoDB 表取得一致快照。导出期间应避开对相关表的 DDL；MyISAM 等非事务表无法获得同样的一致性。若还要备份存储过程、函数或事件，加 `--routines --events`。
 
     </details>
 
@@ -692,7 +692,7 @@ PostgreSQL 是开源的对象关系型数据库管理系统，支持事务、关
     | `INSERT ... ON CONFLICT` | `DO UPDATE` 做原子 upsert，`DO NOTHING` 跳过冲突行 | `DO UPDATE` 必须写冲突目标；`DO NOTHING` 省略目标时处理所有可用的唯一或排他冲突。外键、非空等约束错误仍会报错 |
     | CTE、窗口函数 | 拆分复杂查询，计算排名或累计值 | 仍需结合执行计划判断成本 |
 
-    >在同一连接创建下面的临时报名表，再执行两次 `INSERT`。第一次返回 `(42, 7)`，第二次因重复报名返回零行。如果改用另一个用户但沿用同一票号，则触发 `ticket_code` 唯一约束错误。[PostgreSQL 冲突处理与返回值](https://www.postgresql.org/docs/17/sql-insert.html)
+    >在同一连接创建下面的临时报名表，再执行两次 `INSERT`。第一次返回 `(42, 7)`，第二次因重复报名返回零行。如果改用另一个用户但沿用同一票号，则触发 `ticket_code` 唯一约束错误。
 
     ```sql
     CREATE TEMP TABLE signup (
@@ -716,20 +716,20 @@ PostgreSQL 是开源的对象关系型数据库管理系统，支持事务、关
     | GIN | 适合数组、`JSONB`、全文检索等“一个值包含多个元素”的查询 |
     | GiST | 可扩展的搜索框架，常用于范围、几何、最近邻等操作 |
 
-    >按查询使用的操作符、数据分布选索引。`EXPLAIN` 显示估算计划，`EXPLAIN (ANALYZE, BUFFERS)` 实际运行语句，可比较估算行数与实际行数，并查看缓冲区访问情况。分析写入时宜在测试库执行；即使用 `BEGIN` 和 `ROLLBACK` 撤销表数据改动，序列已分配的值仍会消耗。[PostgreSQL 执行计划](https://www.postgresql.org/docs/17/sql-explain.html) · [序列行为](https://www.postgresql.org/docs/17/functions-sequence.html)
+    >按查询使用的操作符、数据分布选索引。`EXPLAIN` 显示估算计划，`EXPLAIN (ANALYZE, BUFFERS)` 实际运行语句，可比较估算行数与实际行数，并查看缓冲区访问情况。分析写入时宜在测试库执行；即使用 `BEGIN` 和 `ROLLBACK` 撤销表数据改动，序列已分配的值仍会消耗。
 
 - **MVCC、VACUUM 与扩展**
 
-    - PostgreSQL 使用 MVCC。仍可能被其他事务快照读到的旧行版本必须保留。普通 `VACUUM` 回收可清理的版本，空间通常留给表内后续写入复用；`ANALYZE` 更新优化器统计信息。[PostgreSQL 日常清理](https://www.postgresql.org/docs/17/routine-vacuuming.html)
+    - PostgreSQL 使用 MVCC。仍可能被其他事务快照读到的旧行版本必须保留。普通 `VACUUM` 回收可清理的版本，空间通常留给表内后续写入复用；`ANALYZE` 更新优化器统计信息。
     - autovacuum 自动执行必要的清理、统计更新和事务 ID 回卷防护，应根据写入量调整，不要关闭。
     - `VACUUM FULL` 会重写表并取得强锁，不是日常清理命令；优先让普通 `VACUUM` 持续工作。
     - `CREATE EXTENSION` 把服务器已安装的扩展注册到当前数据库。引入扩展前要确认权限、版本升级、备份恢复和目标环境都支持它。
 
 - **与 MySQL 的学习差异**
 
-    - **隔离级别**。PostgreSQL 默认 `READ COMMITTED`，同一事务中两次普通查询可看到不同的已提交结果。`REPEATABLE READ` 的事务快照也能防止幻读，但仍可能出现无法按串行顺序解释的并发结果。使用 `REPEATABLE READ` 或 `SERIALIZABLE` 时，遇到序列化失败（SQLSTATE `40001`），应从头重试整个事务。[PostgreSQL 事务隔离](https://www.postgresql.org/docs/17/transaction-iso.html)
-    - **错误恢复**。在 PostgreSQL 的显式事务里，普通 SQL 报错后事务进入失败状态。执行 `ROLLBACK`，或回滚到出错前设置的保存点，才能继续。InnoDB 的许多语句错误则只撤销当前语句。[PostgreSQL 事务与保存点](https://www.postgresql.org/docs/17/tutorial-transactions.html) · [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.4/en/innodb-error-handling.html)
-    - **主键与存储**。MySQL 常用 `AUTO_INCREMENT`，PostgreSQL 可写 `id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY`。`IDENTITY` 负责生成值，`PRIMARY KEY` 负责保证唯一。PostgreSQL 普通表的数据保存在堆中，主键索引指向堆中的行版本。[PostgreSQL 标识列](https://www.postgresql.org/docs/17/ddl-identity-columns.html)
+    - **隔离级别**。PostgreSQL 默认 `READ COMMITTED`，同一事务中两次普通查询可看到不同的已提交结果。`REPEATABLE READ` 的事务快照也能防止幻读，但仍可能出现无法按串行顺序解释的并发结果。使用 `REPEATABLE READ` 或 `SERIALIZABLE` 时，遇到序列化失败（SQLSTATE `40001`），应从头重试整个事务。
+    - **错误恢复**。在 PostgreSQL 的显式事务里，普通 SQL 报错后事务进入失败状态。执行 `ROLLBACK`，或回滚到出错前设置的保存点，才能继续。InnoDB 的许多语句错误则只撤销当前语句。
+    - **主键与存储**。MySQL 常用 `AUTO_INCREMENT`，PostgreSQL 可写 `id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY`。`IDENTITY` 负责生成值，`PRIMARY KEY` 负责保证唯一。PostgreSQL 普通表的数据保存在堆中，主键索引指向堆中的行版本。
 
 </details>
 
@@ -772,17 +772,17 @@ MongoDB 是文档数据库：一条记录是一个 BSON 文档，多个文档组
     ])
     ```
 
-    >开头的 `$match` 有机会使用索引。MongoDB 会自动裁剪未使用的字段，`$project` 通常放在末尾指定返回字段。用 `db.orders.explain("executionStats").aggregate(管道数组)` 查看实际扫描的文档数、索引使用情况和执行阶段。[MongoDB 聚合优化](https://www.mongodb.com/docs/manual/core/aggregation-pipeline-optimization/)
+    >开头的 `$match` 有机会使用索引。MongoDB 会自动裁剪未使用的字段，`$project` 通常放在末尾指定返回字段。用 `db.orders.explain("executionStats").aggregate(管道数组)` 查看实际扫描的文档数、索引使用情况和执行阶段。
 
 - **索引与 Schema Validation**
 
-    复合索引的字段顺序影响哪些查询能利用索引前缀，唯一索引可以约束单个字段或字段组合。索引会增加存储和写入成本，应按真实查询建立。普通集合中的 TTL 索引建在单个日期字段（或包含日期的数组字段）上，后台任务异步删除过期文档。会话鉴权等有硬截止时间的逻辑应在读取时检查有效期。[MongoDB TTL 索引](https://www.mongodb.com/docs/manual/core/index-ttl/)
+    复合索引的字段顺序影响哪些查询能利用索引前缀，唯一索引可以约束单个字段或字段组合。索引会增加存储和写入成本，应按真实查询建立。普通集合中的 TTL 索引建在单个日期字段（或包含日期的数组字段）上，后台任务异步删除过期文档。会话鉴权等有硬截止时间的逻辑应在读取时检查有效期。
 
-    Schema Validation 可限制必填字段、BSON 类型和值范围。给已有集合新增规则时，要考虑后续写入如何校验，以及历史文档如何迁移。[MongoDB Schema Validation](https://www.mongodb.com/docs/manual/core/schema-validation/)
+    Schema Validation 可限制必填字段、BSON 类型和值范围。给已有集合新增规则时，要考虑后续写入如何校验，以及历史文档如何迁移。
 
 - **原子性、事务与高可用**
 
-    - 一次写入可原子地修改同一文档的多个字段。`updateMany()` 命中多条时，每个文档的修改分别具有原子性。要求整批同时提交或回滚时，需要在副本集或分片集群上使用多文档事务。[MongoDB 原子性与事务](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/)
+    - 一次写入可原子地修改同一文档的多个字段。`updateMany()` 命中多条时，每个文档的修改分别具有原子性。要求整批同时提交或回滚时，需要在副本集或分片集群上使用多文档事务。
     - 副本集提供冗余和故障转移。read preference 决定从哪些成员读取，read concern 控制读取时的数据可见性，write concern 控制写入返回成功所需的确认条件。读副本时要考虑复制延迟。
     - 分片用于扩展容量和吞吐，分片键决定数据分布、查询路由和热点；只有需求明确且团队能承担运维复杂度时再引入。
 
@@ -993,7 +993,7 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
             # → 查询截至给定时间已到期的任务，最多 20 条；任务仍保留在集合中
             ```
 
-            >示例使用 Redis 6.2 起的 `ZRANGE` 语法。用执行时间作分数可以筛出到期任务。多个消费者同时查询可能读到同一项，需要单独设计原子领取与失败重试。[Redis ZRANGE](https://redis.io/docs/latest/commands/zrange/)
+            >示例使用 Redis 6.2 起的 `ZRANGE` 语法。用执行时间作分数可以筛出到期任务。多个消费者同时查询可能读到同一项，需要单独设计原子领取与失败重试。
 
         6. **Stream** 按 ID 追加消息。`XADD key * 字段 值 [字段 值 ...]` 中的 `*` 让 Redis 自动生成消息 ID。
 
@@ -1011,7 +1011,7 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
             # → 业务处理成功后确认，移出本组的待确认列表；消息仍保留在流中
             ```
 
-            >消费者崩溃后，其他消费者可用 `XAUTOCLAIM`（Redis 6.2 起）认领空闲超时的待确认消息。业务已完成但确认丢失时会重复处理，可用事件 ID 做幂等。裁剪流时要为慢消费者和重试留出保留期。[Redis XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/)
+            >消费者崩溃后，其他消费者可用 `XAUTOCLAIM`（Redis 6.2 起）认领空闲超时的待确认消息。业务已完成但确认丢失时会重复处理，可用事件 ID 做幂等。裁剪流时要为慢消费者和重试留出保留期。
 
         | 你想做的事 | 优先选 |
         | --- | --- |
@@ -1036,8 +1036,8 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
         | --- | --- | --- |
         | 单条命令 | 一次数据结构操作不被打断 | 多条命令之间仍可被穿插 |
         | Pipeline | 连续发送多条命令，再批量读取响应 | 其他客户端的命令可能穿插，批次大小也会影响响应缓冲占用 |
-        | [`MULTI` / `EXEC`](https://redis.io/docs/latest/develop/using-commands/transactions/) | 排队后连续执行 | 入队时报错会使 `EXEC` 放弃整批；执行时某条报错，其余仍继续，已成功的不回滚；可配合 `WATCH` |
-        | [Lua / Redis Functions](https://redis.io/docs/latest/develop/programmability/) | 在服务端连续判断和修改数据 | 执行时占用当前节点，脚本报错前已完成的写入会保留 |
+        | `MULTI` / `EXEC` | 排队后连续执行 | 入队时报错会使 `EXEC` 放弃整批；执行时某条报错，其余仍继续，已成功的不回滚；可配合 `WATCH` |
+        | Lua / Redis Functions | 在服务端连续判断和修改数据 | 执行时占用当前节点，脚本报错前已完成的写入会保留 |
 
         | 对比项 | Redis | MySQL InnoDB 事务 |
         | --- | --- | --- |
@@ -1052,7 +1052,7 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
 
 1. **Cache Aside 与拖垮接口的几种情况**
 
-    Cache Aside（旁路缓存）由应用管理缓存。以商品详情为例，MySQL 保存商品记录，Redis 缓存读取结果。[微软架构中心：旁路缓存](https://learn.microsoft.com/zh-cn/azure/architecture/patterns/cache-aside)
+    Cache Aside（旁路缓存）由应用管理缓存。以商品详情为例，MySQL 保存商品记录，Redis 缓存读取结果。
 
     - 读：先 Redis；命中直接返回；未命中再查 MySQL，把结果回填进 Redis（带 TTL）。
     - 写：先提交 MySQL，再**删掉**对应缓存。下次缓存未命中时，按读流程重新查询 MySQL。如果读请求走异步复制的只读副本，复制延迟也可能让旧值重新进入缓存。
@@ -1068,25 +1068,25 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
     | 热 key | 同一 key 的请求集中在一个节点 | 合并请求；对允许短时旧值的读热点可加本地缓存 |
     | 大 key | 读取、传输或删除单个大值时延迟上升 | 用 `MEMORY USAGE key` 估算占用，按访问方式拆分，删除大集合时可用 `UNLINK` |
 
-    结合命中率、回源请求量、内存、淘汰数和延迟判断原因。线上遍历键空间时，用 `SCAN` 按游标分批迭代到 0，并控制速率。迭代期间可能返回重复项，结果也不是同一时刻的快照。[Redis SCAN](https://redis.io/docs/latest/commands/scan/)
+    结合命中率、回源请求量、内存、淘汰数和延迟判断原因。线上遍历键空间时，用 `SCAN` 按游标分批迭代到 0，并控制速率。迭代期间可能返回重复项，结果也不是同一时刻的快照。
 
 1. **Java 访问**
 
     `spring-boot-starter-data-redis` 默认使用 Lettuce。读写同一组 key 的客户端应约定序列化格式。Redis 和数据库分别配置超时与重试，特别注意 `INCR` 等操作在响应丢失后重试可能重复生效。
 
-    使用 Spring Cache 时，`@Cacheable` 默认按方法参数生成 key。Spring Data Redis 默认不给缓存条目设过期时间，可用 `RedisCacheConfiguration.entryTtl(…)` 配置。要让常规缓存 `put`、`evict`、`clear` 在 Spring 管理的数据库事务提交后执行，可在 `RedisCacheManager` 构建器启用 `transactionAware()`。数据库提交后，缓存操作仍可能失败，补偿方式见上节。[Spring Data Redis 缓存配置](https://docs.spring.io/spring-data/redis/reference/redis/redis-cache.html)
+    使用 Spring Cache 时，`@Cacheable` 默认按方法参数生成 key。Spring Data Redis 默认不给缓存条目设过期时间，可用 `RedisCacheConfiguration.entryTtl(…)` 配置。要让常规缓存 `put`、`evict`、`clear` 在 Spring 管理的数据库事务提交后执行，可在 `RedisCacheManager` 构建器启用 `transactionAware()`。数据库提交后，缓存操作仍可能失败，补偿方式见上节。
 
 1. **分布式锁**
 
-    在一个 Redis 主节点上，用 `SET key token NX PX 毫秒数` 获取有期限的锁，每次申请生成新的随机令牌。Redis 8.4 起可用 `DELEX key IFEQ token` 原子地比较令牌并解锁，旧版本用短 Lua 脚本完成同一步骤。[Redis 分布式锁](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)
+    在一个 Redis 主节点上，用 `SET key token NX PX 毫秒数` 获取有期限的锁，每次申请生成新的随机令牌。Redis 8.4 起可用 `DELEX key IFEQ token` 原子地比较令牌并解锁，旧版本用短 Lua 脚本完成同一步骤。
 
     进程暂停超过租期后可能继续写入，此时别的客户端已取得锁。异步复制也可能在主节点故障时丢掉刚写入的锁。若过期持有者写入会破坏业务数据，应由被写入的系统校验单调递增的 fencing token 并拒绝旧令牌，或在数据库中通过约束、条件更新保证正确性。
 
 1. **过期、内存与持久化**
 
-    TTL 决定 key 的有效期，到期后访问会按不存在处理，回收内存可能稍晚。内存超过 `maxmemory` 时按 `maxmemory-policy` 处理，允许淘汰的 key 可能提前消失。`noeviction` 策略下需要增加内存的写命令可能报错，读取仍可进行。[Redis 内存淘汰](https://redis.io/docs/latest/develop/reference/eviction/)
+    TTL 决定 key 的有效期，到期后访问会按不存在处理，回收内存可能稍晚。内存超过 `maxmemory` 时按 `maxmemory-policy` 处理，允许淘汰的 key 可能提前消失。`noeviction` 策略下需要增加内存的写命令可能报错，读取仍可进行。
 
-    RDB 保存某个时刻的快照，单用 RDB 时崩溃可能丢失最近一次成功快照后的写入。AOF 记录写操作，恢复时重放，丢失窗口取决于刷盘策略。例如 `appendfsync everysec` 通常有约一秒的窗口。两种持久化方式可单用、组合或关闭。需要从误删或整机丢失中恢复时，还要独立保留备份并验证恢复流程。[Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)
+    RDB 保存某个时刻的快照，单用 RDB 时崩溃可能丢失最近一次成功快照后的写入。AOF 记录写操作，恢复时重放，丢失窗口取决于刷盘策略。例如 `appendfsync everysec` 通常有约一秒的窗口。两种持久化方式可单用、组合或关闭。需要从误删或整机丢失中恢复时，还要独立保留备份并验证恢复流程。
 
 1. **复制与高可用**
 
@@ -1096,7 +1096,7 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
     | Sentinel | 监控、发现、自动故障转移 | 客户端要支持 Sentinel；故障时已确认写入仍可能丢 |
     | Redis Cluster | 将 16,384 个哈希槽分配到多个主节点，可为各主节点配置副本做故障转移 | 需支持 Cluster 的客户端；多 key 命令（如 `SINTER`）要求同槽，可用相同的哈希标签（如 `{user:42}`）让相关 key 同槽 |
 
-    复制、自动故障转移与备份分别解决副本、服务恢复、历史数据恢复的问题。部署前明确能接受的数据丢失窗口，并演练故障转移和客户端重连。[Redis 复制](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/) · [Redis Cluster 规范](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/)
+    复制、自动故障转移与备份分别解决副本、服务恢复、历史数据恢复的问题。部署前明确能接受的数据丢失窗口，并演练故障转移和客户端重连。
 
 ---
 
@@ -1111,7 +1111,7 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
     | 分表 | 同一库内把一张逻辑表拆成多张物理表 | `orders` → `orders_0` … `orders_15` |
     | 分库 | 将行分布到多个库，各库可沿用同一表名 | `db_0.orders` … `db_3.orders` |
 
-    **路由示例**：假设用户 ID 为非负整数，4 个库各有 16 张表。库号取 `user_id % 4`，表号取 `⌊user_id / 4⌋ % 16`。用户 42 的订单会落在 `db_2.orders_10`。按用户查订单时能定位一张表；若只有订单号，可维护「订单号 → 分片」映射，否则查询可能需要访问全部分片。[Vitess 分片路由](https://vitess.io/docs/reference/vindexes/)
+    **路由示例**：假设用户 ID 为非负整数，4 个库各有 16 张表。库号取 `user_id % 4`，表号取 `⌊user_id / 4⌋ % 16`。用户 42 的订单会落在 `db_2.orders_10`。按用户查订单时能定位一张表；若只有订单号，可维护「订单号 → 分片」映射，否则查询可能需要访问全部分片。
 
     各分片独立自增默认只能保证本地唯一。业务若要求全局唯一订单号，可使用雪花 ID 或统一分配号段。
 
@@ -1143,9 +1143,9 @@ Redis 主要在内存中读写数据。以下用 MySQL 保存订单、库存等�
     | 生成 SQL 供审阅 | 可以核对对象、顺序和过滤条件。仅生成脚本无法验证数据库会接受语法、权限或现有数据 |
     | 连接目标库读取元数据 | 可识别已应用的迁移或结构差异。检查范围取决于工具，生产锁等待、耗时和磁盘需求仍需单独评估 |
 
-    在隔离库执行再回滚，是一次真实试跑。执行期间会获取锁、消耗 I/O；PostgreSQL 的 `nextval()` 即使回滚也可能留下序列空号。MySQL 的 `ALTER TABLE`、`TRUNCATE TABLE` 等会隐式提交，事后执行 `ROLLBACK` 无法撤销这些变更。[PostgreSQL 序列函数](https://www.postgresql.org/docs/17/functions-sequence.html) · [MySQL 隐式提交语句](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html)
+    在隔离库执行再回滚，是一次真实试跑。执行期间会获取锁、消耗 I/O；PostgreSQL 的 `nextval()` 即使回滚也可能留下序列空号。MySQL 的 `ALTER TABLE`、`TRUNCATE TABLE` 等会隐式提交，事后执行 `ROLLBACK` 无法撤销这些变更。
 
-    >- **查询计划**：普通 `EXPLAIN` 用于查看计划。`EXPLAIN ANALYZE` 会实际执行受支持的语句，例如在 PostgreSQL 上分析 `UPDATE` 会真的更新行。[PostgreSQL EXPLAIN](https://www.postgresql.org/docs/17/sql-explain.html)
+    >- **查询计划**：普通 `EXPLAIN` 用于查看计划。`EXPLAIN ANALYZE` 会实际执行受支持的语句，例如在 PostgreSQL 上分析 `UPDATE` 会真的更新行。
     >- **恢复演练**：在隔离环境中从备份恢复，再检查数据并记录耗时，才能验证恢复目标。
 
-    >**工具示例**：Flyway Teams 的 dry run 可输出待执行的 SQL 迁移。Liquibase 的 `update-sql` 用于审阅将要执行的 SQL。Prisma 的 `migrate diff --script` 输出两份结构间的差异，覆盖范围限于 Prisma 支持的特性。[Flyway 迁移预演](https://documentation.red-gate.com/fd/migration-command-dry-runs-275218517.html) · [Liquibase update-sql](https://docs.liquibase.com/secure/reference-guide-6-0-2/update-sql) · [Prisma migrate diff](https://docs.prisma.io/docs/cli/v7/migrate/diff)
+    >**工具示例**：Flyway Teams 的 dry run 可输出待执行的 SQL 迁移。Liquibase 的 `update-sql` 用于审阅将要执行的 SQL。Prisma 的 `migrate diff --script` 输出两份结构间的差异，覆盖范围限于 Prisma 支持的特性。

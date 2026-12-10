@@ -9,11 +9,13 @@
 1. [序列化](#序列化)
 1. [idea反向生成数据表](#idea反向生成数据表)
 1. [spring](#spring)
-1. [线程池](#线程池)
+1. [线程池 ThreadPool](#线程池-threadpool)
+1. [redis](#redis)
+1. [多线程](#多线程)
 
 ---
 
->学东西不要钻牛角尖。用为主，理解为辅。
+>学东西不要钻牛角尖。用为主，理解为辅。要把技术抽象出来理解
 
 ### spring boot
 
@@ -170,6 +172,67 @@ Spring 容器管理的对象叫 **Bean**。容器负责创建 Bean、注入依�
 - `BeanFactoryPostProcessor` 在普通 Bean 实例化前读取或修改 **Bean 定义**（`BeanDefinition`）。
 - `BeanPostProcessor` 在初始化前后处理 **Bean 实例**，例如在初始化后返回 AOP 代理。
 
-### 线程池
+### 线程池 ThreadPool
 
 避免 OOM：不要 `new Thread`，要用线程池。线程创建/销毁有系统开销，而且没有上限，任务一多直接把内存和线程数打满；线程池做的是**复用线程 + 排队 + 拒绝兜底**。
+
+### redis
+
+1. 是什么
+
+    - 内存 key-value 存储，value 是**数据结构**：string、hash、list、set、zset（另有 bitmap、HyperLogLog、stream），不只是 map。
+    - 命令单线程串行执行，单条命令原子；慢命令（`keys *`、大 key 的 `del` / `hgetall`）会阻塞所有请求，遍历用 `scan`。
+    - 可持久化（RDB 快照 + AOF 日志）；内存满按 `maxmemory-policy` 淘汰；key 的 TTL 靠惰性删除 + 定期抽样，不是到期立刻回收。
+
+2. 使用场景
+
+    - 缓存（主要用途）、共享 session、计数器/限流（`INCR` + `EXPIRE`）、排行榜（zset）、去重（set / bitmap）、简单或延迟队列（list / stream / zset）、分布式锁。
+    - 原笔记的“公共变量”即**跨进程共享状态**。
+
+3. 分布式锁
+
+    - 原子加锁：`SET key <唯一值> NX PX 30000`，不要 `SETNX` + `EXPIRE`。
+    - 释放时先比对唯一值再删，比对 + 删除用 Lua；过期时间只是兜底，业务没跑完锁会先过期，需续期或缩短临界区。
+    - 单机/主从不保证强一致（主从异步复制、Redlock 依赖时钟），锁只用来降低并发，正确性靠**幂等 + DB 唯一键/乐观锁**兜底。
+
+4. 常见坑
+
+    - 大 key / 热 key 拖慢单线程或打满带宽。
+    - 穿透（缓存空值 / 布隆过滤器）、击穿（互斥重建 / 逻辑过期）、雪崩（TTL 随机抖动、多级缓存、限流降级）。
+    - 与 DB 一致性用 Cache Aside：读 miss 回填；写先更库再删缓存，接受短暂不一致。
+
+### 多线程
+
+`ThreadPoolExecutor` 的七个参数共同决定：任务**先排队还是先扩线程**、最多扩到多少、满了怎么办。
+
+1. 七个参数
+
+    - **核心线程数** `corePoolSize`：常驻线程数，默认不回收（`allowCoreThreadTimeOut(true)` 才会超时回收）。
+    - **最大线程数** `maximumPoolSize`：线程数上限，不能小于核心数。
+    - **队列** `workQueue`：核心线程忙时任务先入队，**队列满了才扩到最大线程数**。
+    - **线程工厂** `threadFactory`：创建线程，主要用来命名，便于日志和 `jstack` 定位业务。
+    - **拒绝策略** `handler`：线程到上限且队列也满时的兜底。
+    - **存活时间 + 单位** `keepAliveTime` / `unit`：超出核心数的那部分空闲线程多久回收。
+
+2. 提交任务的顺序
+
+    核心线程未满 → 新建核心线程；核心满 → 入队；队列满 → 扩到最大线程数；仍满 → 拒绝策略。
+
+    所以**队列类型决定何时扩容**：`LinkedBlockingQueue` 不传容量就是无界（`Integer.MAX_VALUE`），永远填不满，最大线程数形同虚设，任务只会堆到 OOM。
+
+3. 四种拒绝策略
+
+    | 策略 | 行为 |
+    | --- | --- |
+    | `AbortPolicy`（默认） | 抛 `RejectedExecutionException`，调用方感知失败 |
+    | `CallerRunsPolicy` | 提交任务的线程自己执行，天然形成反压 |
+    | `DiscardPolicy` | 静默丢弃新任务 |
+    | `DiscardOldestPolicy` | 丢队列里最老的，再尝试提交 |
+
+4. 实践要点
+
+    - 不用 `Executors` 的快捷工厂：`newFixedThreadPool` / `newSingleThreadExecutor` 用无界队列，`newCachedThreadPool` 最大线程数无上限。手动 `new ThreadPoolExecutor(...)` 并给队列设容量。
+    - 按业务隔离线程池，慢任务和快任务别共用一个，避免互相拖死。
+    - 线程数粗算：CPU 密集 ≈ 核数 + 1；IO 密集 ≈ 核数 × (1 + 等待时间 / 计算时间)，最终以压测为准。
+    - 关闭用 `shutdown()` + `awaitTermination`，跑完存量再退出；`shutdownNow()` 会中断线程并丢弃队列中的任务。
+    - 队列长度、活跃线程数、拒绝次数要打点监控，否则扩不扩容、限不限流都没有依据。
