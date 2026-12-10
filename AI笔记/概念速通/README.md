@@ -6,9 +6,12 @@
 1. [分布式事务](#分布式事务)
 1. [springcloud](#springcloud)
 1. [spring 动态代理](#spring-动态代理)
-1. [](#)
+1. [序列化](#序列化)
+1. [idea反向生成数据表](#idea反向生成数据表)
 
 ---
+
+>学东西不要钻牛角尖
 
 ### spring boot
 
@@ -145,3 +148,9 @@ Controller → 代理开事务 → UserService.save() → 代理提交或回滚
 ```
 
 同一个类里调 **`this.save()` 会绕过代理**，所以 `save()` 上的事务注解不生效，外层已有的事务仍在。
+
+### 序列化
+跨服务传递必须序列化
+
+### idea反向生成数据表
+数据库反向生成 entity mapper service
