@@ -1,4 +1,4 @@
-# 概念速通
+# 概念速通（邪修）
 
 ## 目录
 
@@ -19,6 +19,7 @@
 
 ### spring boot
 
+0. 把需要配置很多的spring，打包成starter工具包，安装即用
 1. 启动时到底"扫描成了什么 map"
 
     - `@SpringBootApplication` = `@ComponentScan` + `@EnableAutoConfiguration` + `@SpringBootConfiguration`，默认扫描启动类所在包及子包下的组件。

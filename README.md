@@ -10,7 +10,7 @@
     >
     >    <summary>其他</summary>
     >
-    >    1. [概念速通](./AI笔记/概念速通/README.md)
+    >    1. [概念速通（邪修）](./AI笔记/概念速通（邪修）/README.md)
     >    1. [我用的AI工具](./AI笔记/我用的AI工具.md)
     >    1. [FDE注意事项](./AI笔记/FDE注意事项/README.md)
     >    1. [AI设计](./AI笔记/AI设计.md)
