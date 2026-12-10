@@ -8,6 +8,8 @@
 1. [spring 动态代理](#spring-动态代理)
 1. [序列化](#序列化)
 1. [idea反向生成数据表](#idea反向生成数据表)
+1. [spring](#spring)
+1. [分布式id](#分布式id)
 
 ---
 
@@ -153,4 +155,18 @@ Controller → 代理开事务 → UserService.save() → 代理提交或回滚
 跨服务传递必须序列化
 
 ### idea反向生成数据表
-数据库反向生成 entity mapper service
+支持数据库表反向生成 entity mapper service
+
+### spring
+
+Spring 容器管理的对象叫 **Bean**。容器负责创建 Bean、注入依赖并管理其生命周期。类似用map管理Bean对象。
+
+- `@Component` 标记通用组件，分层时常用 `@Controller`（控制层）、`@Service`（业务层）、`@Repository`（数据访问层）。
+- 注入依赖时，`@Autowired` 按类型匹配，`@Resource` 默认先按名称匹配，找不到同名 Bean 再按类型匹配。
+
+**两种后处理器**
+
+- `BeanFactoryPostProcessor` 在普通 Bean 实例化前读取或修改 **Bean 定义**（`BeanDefinition`）。
+- `BeanPostProcessor` 在初始化前后处理 **Bean 实例**，例如在初始化后返回 AOP 代理。
+
+### 分布式id
