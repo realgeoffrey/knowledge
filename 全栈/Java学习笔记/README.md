@@ -572,7 +572,12 @@ Maven 从根目录的 `pom.xml` 读取依赖和构建配置。`src/main/java/` �
 
 | 包 | 职责 |
 | --- | --- |
+| `dto/` | 放数据传输对象，用于接口请求、响应或服务间传输。例如 `UserCreateDTO` 接收注册时提交的用户名和密码。 |
+| `vo/` | 在接口层常放展示对象，用于限定返回给前端的字段。例如 `UserVO` 只返回用户 ID、昵称和脱敏后的手机号。 |
+| `filter/` | 放 Servlet 过滤器，在请求进入 `DispatcherServlet` 前和返回后做通用处理，例如记录请求路径和耗时。 |
+| `interceptor/` | 放 Spring MVC 拦截器。MVC 匹配到处理方法后，拦截器可在方法执行前读取其注解，例如获取操作名称并记入日志。 |
 | `aspect/` | Spring AOP 的 `@Aspect` 切面须注册为 Bean，可统一处理日志和计时。切点选定方法，`@Before` 在调用前执行，`@Around` 可在 `proceed()` 前后处理并返回原结果。 |
+| `exception/` | 放自定义异常类。例如 Service 在用户名已被占用时抛出 `UsernameAlreadyExistsException`，由全局异常处理器统一生成错误响应。 |
 | `handler/` | 放框架回调。MVC 按异常类型选择 `@ExceptionHandler` 生成响应。MyBatis-Plus 在插入或更新时调用 `MetaObjectHandler`，为已声明填充策略的字段赋值。 |
 | `common/` | 放多处共享的类型，包括 Controller 与异常处理器共用的响应类型。 |
 | `util/` | 放可复用的通用操作，封装底层读写和过期设置等细节。 |
