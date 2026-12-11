@@ -2,11 +2,11 @@
 
 ## 目录
 
-1. [spring boot历程](#spring-boot历程)
+1. [【无废话】2小时带小白快速入门SpringBoot！](#无废话2小时带小白快速入门springboot)
 
 ---
 
-### spring boot历程
+### [【无废话】2小时带小白快速入门SpringBoot！](https://www.bilibili.com/video/BV1Nb7W6pE4N)
 
 演变：jsp -> java servlet -> （ spring（spring Framework）管理对象（IOC），spring容器，对象归spring管 + spring mvc + mybatis ，需要配所有配置——很多） -> spring boot，①约定大于配置，②自动帮用户做——自动配置，自动完成工作（启动内置Tomcat、配置springMVC、扫描Controller、初始化 DispatcheServlet），
 
