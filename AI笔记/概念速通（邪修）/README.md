@@ -2,20 +2,25 @@
 
 ## 目录
 
-1. [Spring Boot](#spring-boot)
-1. [分布式事务](#分布式事务)
-1. [Spring Cloud](#spring-cloud)
-1. [Spring 动态代理](#spring-动态代理)
-1. [序列化](#序列化)
-1. [用 IDEA 从数据表生成代码](#用-idea-从数据表生成代码)
-1. [Spring](#spring)
-1. [线程池 ThreadPool](#线程池-threadpool)
-1. [Redis](#redis)
-1. [多线程](#多线程)
-1. [MyBatis](#mybatis)
-1. [学习](#学习)
+1. [Spring Boot邪修](#spring-boot邪修)
+
+    1. [Spring Boot](#spring-boot)
+    1. [分布式事务](#分布式事务)
+    1. [Spring Cloud](#spring-cloud)
+    1. [Spring 动态代理](#spring-动态代理)
+    1. [序列化](#序列化)
+    1. [用 IDEA 从数据表生成代码](#用-idea-从数据表生成代码)
+    1. [Spring](#spring)
+    1. [线程池 ThreadPool](#线程池-threadpool)
+    1. [Redis](#redis)
+    1. [多线程](#多线程)
+    1. [MyBatis](#mybatis)
+    1. [java岗位学习](#java岗位学习)
+1. []()
 
 ---
+
+## Spring Boot邪修
 
 >1. 学东西不要钻牛角尖。先用起来。
 >2. 学以致用。以公司的用人标准进行学习，拿实际项目练手。
@@ -265,7 +270,7 @@ Spring 容器管理的对象叫 **Bean**。读代码时，先看有哪些 Bean�
     - Mapper 继承 `BaseMapper<T>` 即可做单表增删改查。用 `LambdaQueryWrapper` 配合 `User::getName` 等方法引用构建条件。复杂关联、子查询和动态 SQL 可写在 XML 中。
     - 在 `MybatisPlusInterceptor` 中注册分页插件 `PaginationInnerInterceptor`。从 3.5.9 起需单独引入匹配的解析器模块，如 `mybatis-plus-jsqlparser`。用 `userMapper.selectPage(new Page<User>(1, 10), wrapper)` 查第 1 页（每页 10 条），再用 `getRecords()` 取数据。
 
-### 学习
+### java岗位学习
 
 1. Java 基础
 2. SQL
@@ -278,3 +283,5 @@ Spring 容器管理的对象叫 **Bean**。读代码时，先看有哪些 Bean�
 9. AI 辅助编程
 10. Bug 复现、定位、修复与回归测试
 11. ECS 云服务器部署与运维
+
+##
