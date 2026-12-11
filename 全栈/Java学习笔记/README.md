@@ -532,7 +532,7 @@ InnoDB 默认可重复读。此级别下，同一事务的普通一致性读复�
 - **HikariCP**　`connectionTimeout` 限制借连接的等待时间，查询和事务超时另设。`minimumIdle`、`idleTimeout`、`maxLifetime`、`keepaliveTime` 分别配置最少空闲连接数、空闲超时、连接寿命和保活间隔。
 - **Spring 事务**　由应用划定提交与回滚的边界。同一数据源的 `JdbcTemplate` 与 MyBatis-Spring 复用事务连接。手写 JDBC 用 `DataSourceUtils.getConnection` 和 `releaseConnection`。直接向原始连接池取连接会另借一条。
 
-Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转换异常。MyBatis 映射 SQL 与对象，MyBatis-Plus 扩展通用 CRUD。JPA / Hibernate 管理实体与关联，须核对 SQL 和查询次数。Spring Boot 按依赖和条件装配组件。
+Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转换异常。MyBatis 通常由开发者编写 SQL，MyBatis-Plus 扩展通用 CRUD。JPA（Jakarta Persistence）规定 Java 实体及其关联如何映射到关系数据库。Hibernate 是常用的 JPA 实现，可根据实体映射生成 SQL，调优时需核对生成的 SQL 和查询次数。Spring Boot 按依赖和条件装配组件。
 
 ### Spring Boot 学习顺序
 
@@ -566,7 +566,7 @@ Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转�
 
 2. **方案一：按技术层分包（package by layer）**
 
-   按职责分包适合业务较少的 CRUD 服务，各层按需建包。调用顺序通常为 Controller → Service → Mapper。`controller/` 负责路由、参数和响应，`service/` 管业务规则与事务，`mapper/` 放数据访问接口，`entity/` 放数据库实体，`config/` 声明 Bean 或定制 MVC。
+   按职责分包适合业务较少的 CRUD 服务，各层按需建包。MyBatis 项目的典型调用顺序为 Controller → Service → Mapper。`controller/` 负责路由、参数和响应，`service/` 管业务规则与事务，`mapper/` 放数据访问接口，`entity/` 放数据库实体，`config/` 声明 Bean 或定制 MVC。
 
    **按需添加的包**
 
@@ -594,12 +594,14 @@ Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转�
 
 5. **Entity、DAO、Mapper 和 Repository 怎么区分**
 
+   有些项目用 `dao/` 归集持久化代码，把表示学生记录的实体 `Student` 和存取它的接口 `StudentRepository` 放在同一包。包名和接口后缀由项目约定，判断框架要看接口声明和映射配置。
+
    | 名称 | 职责 |
    | --- | --- |
    | Entity（实体类） | 以标识区分对象。MyBatis 可将结果映射为普通 Java 对象，JPA 用 `@Entity` 标记持久化实体。 |
-   | DAO（数据访问对象） | 封装 SQL、JDBC 与映射细节，提供数据读写方法。 |
+   | DAO（数据访问对象） | 封装底层读写细节，可用 JDBC、MyBatis 或 JPA 实现。 |
    | MyBatis Mapper（数据访问接口） | 将 Java 方法映射到 SQL，执行结果映射回 Java 类型，可直接承担 DAO 职责。 |
-   | Repository（仓储） | 从业务角度定义领域对象的存取操作。DDD 通常按聚合根存取，Spring Data 提供声明式仓储接口。 |
+   | Repository（仓储） | 从业务角度定义领域对象的存取操作。使用 Spring Data JPA 时，`StudentRepository` 可继承 `JpaRepository<Student, Long>`，直接使用 `findById`、`save` 等方法（`Long` 为主键类型）。 |
 
    Mapper 能返回完整业务对象时，Service 可直接调用。多个用例都需协调多个 Mapper、组装同一聚合时，可由 Repository 集中维护组装规则。
 
@@ -695,7 +697,7 @@ Filter 在 Servlet 前后处理编码、日志和 CORS。Spring Security 通过 
 #### 对象命名与分层
 
 - DTO 跨层或跨服务传输数据。`Req`、`Resp` 表示请求与响应，`Cmd`、`Query` 表示写入意图与查询条件。BO 组织业务数据，PO 映射持久化数据，DO 可指领域对象或数据对象。
-- VO 在接口中可指展示对象，在 DDD 中指值对象。值对象按属性判等，通常不可变。实体按业务身份识别，JPA 用 `@Entity` 标记持久化实体。
+- VO 在接口中可指展示对象，在 DDD 中指值对象。值对象按属性判等，通常不可变。实体按业务身份识别。
 - `adapter` 对接外部协议，`app` 编排用例，`domain` 定义领域规则，`infra` 提供基础设施。Converter 负责转换，Assembler 负责组装，Facade 提供简化入口，`Impl` 表示接口实现。
 
 领域驱动设计（DDD）在限界上下文内建模。聚合根是外部访问聚合的入口，维护聚合内一致性，Repository 按聚合存取。防腐层（ACL）负责外部模型与本领域模型之间的转换。横跨多个领域对象且难以归入单个对象的业务规则可放在领域服务中。
