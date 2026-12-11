@@ -3,78 +3,29 @@
 ## 目录
 
 1. [【无废话】2小时带小白快速入门SpringBoot！](#无废话2小时带小白快速入门springboot)
-    - [Spring 与 Spring Boot 的区别](#spring-与-spring-boot-的区别)
-    - [Spring Boot 项目笔记](#spring-boot-项目笔记)
 
 ---
 
 ### [【无废话】2小时带小白快速入门SpringBoot！](https://www.bilibili.com/video/BV1Nb7W6pE4N)
 
-0. Spring 与 Spring Boot 的区别
+0. <details>
+    <summary>Spring 提供应用开发的基础能力，Spring Boot 在此基础上简化配置、整合和启动</summary>
 
-    这里的 Spring 指 **Spring Framework**。它用 IoC 容器管理 Bean、注入依赖，还提供 AOP、事务管理和 Spring MVC。**Spring Boot 建立在 Spring Framework 之上**，通过 Starter、自动配置和统一的启动入口，减少搭建和运行 Spring 应用时的重复工作。
+    以 Spring MVC + MyBatis 项目为例。
 
-    **同一个接口，换成 Spring Boot 后要改什么？**
-
-    下面的 Controller 在两种项目中可以原样使用。
-
-    ```java
-    @RestController
-    public class HelloController {
-        @GetMapping("/hello")
-        public String hello() {
-            return "ok";
-        }
-    }
-    ```
-
-    收到 `GET /hello` 请求后，两边都由 Spring MVC 的 `DispatcherServlet` 把请求交给 `hello()`，再将 `ok` 写入响应体。主要差别在于**应用启动前，开发者需要配置哪些组件**。
-
-    | 环节 | 直接使用 Spring MVC（以外部 Tomcat 为例） | 使用 Spring Boot（以默认内嵌 Tomcat 为例） |
+    | 环节 | 只用 Spring 时通常要做的事 | Spring Boot 简化了什么 |
     | --- | --- | --- |
-    | 引入依赖 | 引入 `spring-webmvc`，按需选择 JSON、日志等依赖并协调版本 | Web Starter 成组引入 MVC、Jackson、Tomcat 和日志依赖。Boot 的 parent 或 BOM 统一管理清单内的版本 |
-    | 注册 Web 入口 | 用 `web.xml` 或 `AbstractAnnotationConfigDispatcherServletInitializer` 注册 `DispatcherServlet` | Boot 启动内嵌 Tomcat 并自动注册 `DispatcherServlet` |
-    | 找到 Controller | 用 `@ComponentScan` 或 XML 指定扫描范围 | `@SpringBootApplication` 默认扫描启动类所在包及其子包 |
-    | 启用 MVC | 用 `@EnableWebMvc` 或 `<mvc:annotation-driven/>` 启用 MVC 的默认配置 | Boot 自动配置 MVC、消息转换器和静态资源映射，通常省去 `@EnableWebMvc` |
-    | 启动与部署 | 常见做法是打成 WAR，部署到外部 Tomcat 的 `webapps/` | 在 IDE 运行 `main`，或用 `spring-boot-maven-plugin` 打成可执行 JAR 后运行 `java -jar demo.jar` |
-    | 修改端口 | 修改外部 Tomcat 的 `server.xml` | 在 `application.properties` 中写 `server.port=9090`，或启动时传入 `--server.port=9090` |
+    | 依赖管理 | 分别引入 MVC、JSON、日志等依赖，协调版本 | Web Starter 一次引入这些依赖，Boot 的 parent 或 BOM 统一管理版本 |
+    | 组件扫描 | 用 `@ComponentScan` 或 XML 指定扫描范围 | `@SpringBootApplication` 默认扫描启动类所在包及子包 |
+    | Web 配置 | 注册 `DispatcherServlet`，用 `@EnableWebMvc` 或 XML 启用 MVC | 自动注册 `DispatcherServlet`，启用 MVC 并配置 JSON 转换器 |
+    | 配置文件 | 指定配置文件的位置和加载方式 | 默认读取 `application.properties` 或 `application.yml`，支持按环境加载 |
+    | 数据库与事务 | 配置数据源、事务管理器，启用声明式事务 | 引入 JDBC Starter 和驱动，填写连接信息后，Boot 自动配置数据源和事务管理 |
+    | MyBatis | 创建 `SqlSessionFactory`，配置 Mapper 扫描 | MyBatis Starter 根据数据源创建 `SqlSessionFactory`，默认扫描 `@Mapper` 接口 |
+    | 启动部署 | 使用外部 Tomcat 时，需安装容器、配置端口、部署 WAR | 默认内嵌 Tomcat，运行 `main` 或 `java -jar demo.jar` 即可，改端口只需设置 `server.port` |
 
-    端口就是**约定优于配置**的例子。Boot 内嵌的 Tomcat 默认监听 `8080`，需要换端口时才写 `server.port`。
-
-    上表对比的是两种常见部署方式。Spring Framework 没有限定打包格式。Boot 的 Servlet 应用也可以扩展 `SpringBootServletInitializer`、将容器依赖设为 `provided`，再打成 WAR 部署到兼容的外部容器。两种方式都可以把配置放在包外。
-
-    **Starter、组件扫描和自动配置各做什么？**
-
-    - **Starter 引入依赖**。Spring MVC 项目在 Boot 3.x 常用 `spring-boot-starter-web`，在 Boot 4.x 推荐用 `spring-boot-starter-webmvc`。
-    - **组件扫描找到业务类**。Spring 扫描到 `@RestController`、`@Service` 等注解后，将对应的类注册为 Bean。上例的 `HelloController` 要在扫描范围内。
-    - **自动配置按条件创建组件**。Boot 根据类路径、配置项和已有 Bean 判断哪些配置生效。例如，`@ConditionalOnClass` 检查所需的类是否存在，`@ConditionalOnMissingBean(DataSource.class)` 检查是否缺少 `DataSource` 类型的 Bean。已有自定义数据源时，即使名称不同，这条默认配置也会跳过。启动时加 `--debug` 可以查看条件评估报告。
-
-    **接入数据库后，哪些配置还要自己写？**
-
-    以 Spring MVC + MyBatis + MySQL 为例，直接使用 Spring 时，通常在 `@Configuration` 类或 XML 中配置 `DataSource`、`SqlSessionFactoryBean`、Mapper 扫描和事务管理器，再用 `@EnableTransactionManagement` 或 `<tx:annotation-driven/>` 启用声明式事务。
-
-    使用 Boot 时，需另加与 Boot 版本匹配的 `mybatis-spring-boot-starter` 和 MySQL 驱动，提供 `spring.datasource.url`、`spring.datasource.username` 和 `spring.datasource.password`。满足条件后，Boot 配置数据源和事务管理器，MyBatis Starter 创建 `SqlSessionFactory` 并扫描 `@Mapper` 接口。开发者仍要编写 SQL、实现业务逻辑，并用 `@Transactional` 标明哪些操作需要一起提交或回滚。
-
-    <details>
-    <summary>排查配置问题时可查的类名（以 Spring Boot 3.x 为例）</summary>
-
-    | 配置项 | 直接使用 Spring 时的常见配置 | 在条件评估报告中查找 |
-    | --- | --- | --- |
-    | Web 入口与容器 | `web.xml` 或 Java 初始化类、外部 Tomcat | `DispatcherServletAutoConfiguration`、`ServletWebServerFactoryAutoConfiguration` |
-    | MVC 与 JSON | `spring-mvc.xml` 或 Java 配置、`MappingJackson2HttpMessageConverter` | `WebMvcAutoConfiguration`、`HttpMessageConvertersAutoConfiguration` |
-    | 数据源与 MyBatis | `DataSource`、`SqlSessionFactoryBean`、`MapperScannerConfigurer` | `DataSourceAutoConfiguration`、MyBatis Starter 提供的 `MybatisAutoConfiguration` |
-    | JDBC 事务 | 事务管理器、`@EnableTransactionManagement` | `DataSourceTransactionManagerAutoConfiguration`、`TransactionAutoConfiguration` |
-    | 错误处理 | 容器的 `<error-page>` 或自定义异常解析器 | `ErrorMvcAutoConfiguration` 提供默认的 `BasicErrorController` |
+    **仍需自己做的事**包括编写接口、业务逻辑和 SQL，以及用 `@Transactional` 等方式划定事务边界。
 
     </details>
-
-    **其他常用功能**
-
-    - **配置与调试**　Boot 默认读取 `application.properties` 或 `application.yml`，支持多环境配置、环境变量、命令行参数和 `@ConfigurationProperties` 绑定。开发时可加 `spring-boot-devtools`，让应用在类文件变化后自动重启。
-    - **日志、错误处理与测试**　默认 Starter 使用 Logback，MVC 应用提供 `/error` 处理常见错误。测试时可用 `@SpringBootTest` 加载应用上下文，或用 `@WebMvcTest` 单独测试 MVC 层。
-    - **集成与监控**　按需引入 Spring Data、Spring Security 等项目的 Starter，可以简化数据访问和安全配置。引入 `spring-boot-starter-actuator` 可获得健康检查和运行指标。
-    - **单体与微服务**　两种架构都可以用 Boot。Boot 负责启动每个应用，多个服务之间需要服务发现、集中配置或负载均衡时，可按需引入 Spring Cloud 的相应组件。
-
 1. @SpringBootApplication（等价于 @SpringBootConfiguration + @EnableAutoConfiguration + @ComponentScan）
 
     它标记应用配置类，开启自动配置，并默认扫描该类所在包及子包下的 `@Component`、`@Controller` 等组件。类名没有要求。对于使用默认 Servlet Web starter 的独立应用，启动时会自动配置 Spring MVC 并启动内置 Tomcat。
