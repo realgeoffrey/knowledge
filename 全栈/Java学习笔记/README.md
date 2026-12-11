@@ -315,34 +315,34 @@ Java 21 的 `instanceof` 可使用记录模式。记录名后的括号按声明�
 
 泛型用类型形参描述不同类型共用的声明，供编译器检查实参、返回值及赋值的兼容性。`E`、`T`、`K`、`V` 通常表示元素、类型、键、值。
 
-##### 类型形参、边界与推断
+1. **类型形参、边界与推断**
 
-类型形参写在尖括号内。类、接口和记录将它放在类型名后。方法和构造器可声明独立的类型形参，分别放在返回类型和构造器名前。记录的规范构造器不能另声明类型形参。
+   类型形参写在尖括号内。类、接口和记录将它放在类型名后。方法和构造器可声明独立的类型形参，分别放在返回类型和构造器名前。记录的规范构造器不能另声明类型形参。
 
-类型形参用 `extends` 声明上界。多个上界用 `&` 连接，类上界须排首位。类型实参可为引用类型（含基本类型数组）或通配符 `?`。枚举、注解接口、匿名类和 `Throwable` 的子类不能声明类型形参。
+   类型形参用 `extends` 声明上界。多个上界用 `&` 连接，类上界须排首位。类型实参可为引用类型（含基本类型数组）或通配符 `?`。枚举、注解接口、匿名类和 `Throwable` 的子类不能声明类型形参。
 
-`<>` 根据目标类型和构造器实参推断类型。用 `var` 接收构造结果时没有目标类型，若构造器实参也未提供线索，无界类型形参推断为 `Object`。
+   `<>` 根据目标类型和构造器实参推断类型。用 `var` 接收构造结果时没有目标类型，若构造器实参也未提供线索，无界类型形参推断为 `Object`。
 
-##### 不变性、通配符与 PECS
+2. **不变性、通配符与 PECS**
 
-**不变性**　类型实参之间的继承关系不会延伸至参数化类型。**PECS** 规定，提供元素用 `? extends T`，接收元素用 `? super T`。多个参数或返回值共享约束时，用同一命名形参。
+   **不变性**　类型实参之间的继承关系不会延伸至参数化类型。**PECS** 规定，提供元素用 `? extends T`，接收元素用 `? super T`。多个参数或返回值共享约束时，用同一命名形参。
 
-| 参数类型 | 读取类型 | 可写入的值 |
-| --- | --- | --- |
-| `List<T>` | `T` | 与 `T` 兼容的值 |
-| `List<?>` | `Object` | 仅 `null` |
-| `List<? extends T>` | `T` | 仅 `null` |
-| `List<? super T>` | `Object` | 与 `T` 兼容的值，包括 `null` |
+   | 参数类型 | 读取类型 | 可写入的值 |
+   | --- | --- | --- |
+   | `List<T>` | `T` | 与 `T` 兼容的值 |
+   | `List<?>` | `Object` | 仅 `null` |
+   | `List<? extends T>` | `T` | 仅 `null` |
+   | `List<? super T>` | `Object` | 与 `T` 兼容的值，包括 `null` |
 
-列表实现仍可禁止修改或拒绝 `null`。每个 `?` 可代表不同类型。在同一 `List<?>` 内交换元素，可用接受 `List<T>` 的方法捕获通配符类型。
+   列表实现仍可禁止修改或拒绝 `null`。每个 `?` 可代表不同类型。在同一 `List<?>` 内交换元素，可用接受 `List<T>` 的方法捕获通配符类型。
 
-##### 类型擦除与常见限制
+3. **类型擦除与常见限制**
 
-参数化类型擦除为原始类型，类型变量擦除为最左上界，无界时为 `Object`。编译器按需插入强制转换。重写方法的签名擦除后不一致时，由桥接方法转调重写实现。
+   参数化类型擦除为原始类型，类型变量擦除为最左上界，无界时为 `Object`。编译器按需插入强制转换。重写方法的签名擦除后不一致时，由桥接方法转调重写实现。
 
-- 擦除后签名相同的方法不能重载。不能直接实例化类型形参，也不能获取类型变量或具体参数化类型的类字面量。
-- 所有类型实参均为无界通配符的参数化类型可在运行时检查，可用于 `instanceof` 和创建数组。
-- 原始类型、未经检查的强制转换及泛型可变参数可能造成堆污染，使引用的实际对象与声明的泛型类型不符。读取时，编译器插入的转换可能抛出 `ClassCastException`。反射可读取声明的泛型信息，通常无法还原实例的类型实参。
+   - 擦除后签名相同的方法不能重载。不能直接实例化类型形参，也不能获取类型变量或具体参数化类型的类字面量。
+   - 所有类型实参均为无界通配符的参数化类型可在运行时检查，可用于 `instanceof` 和创建数组。
+   - 原始类型、未经检查的强制转换及泛型可变参数可能造成堆污染，使引用的实际对象与声明的泛型类型不符。读取时，编译器插入的转换可能抛出 `ClassCastException`。反射可读取声明的泛型信息，通常无法还原实例的类型实参。
 
 #### 集合与 Stream
 
@@ -553,121 +553,121 @@ Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转�
 
 #### Spring Boot 项目目录结构
 
-##### Maven 基础布局与启动类
+1. **Maven 基础布局与启动类**
 
-Maven 从根目录的 `pom.xml` 读取依赖和构建配置。`src/main/java/` 放应用源码，`src/main/resources/` 放随应用打包的资源。`src/test/java/` 放测试类，通常与被测类同包。`src/test/resources/` 放测试配置和数据。资源、测试目录按需建立。
+   Maven 从根目录的 `pom.xml` 读取依赖和构建配置。`src/main/java/` 放应用源码，`src/main/resources/` 放随应用打包的资源。`src/test/java/` 放测试类，通常与被测类同包。`src/test/resources/` 放测试配置和数据。资源、测试目录按需建立。
 
-启动类通常位于应用根包，标注 `@SpringBootApplication`，在 `main` 中调用 `SpringApplication.run`。默认组件扫描覆盖该包及其子包。
+   启动类通常位于应用根包，标注 `@SpringBootApplication`，在 `main` 中调用 `SpringApplication.run`。默认组件扫描覆盖该包及其子包。
 
-- **应用配置**　`application.properties` 或 `application.yaml` 位于 `src/main/resources/` 或其 `config/` 子目录。部署时，工作目录中的 `./config/application.properties` 可覆盖包内同名配置项。自定义启动横幅放在 `src/main/resources/banner.txt`。
-- **SQL 映射**　Mapper 接口放在 Java 源码目录，XML 可集中在 `src/main/resources/mapper/`。MyBatis Starter 用 `mybatis.mapper-locations` 指定映射位置，该目录下的 XML 可用 `classpath:/mapper/*.xml` 匹配。MyBatis-Plus 默认为 `classpath*:/mapper/**/*.xml`，可用 `mybatis-plus.mapper-locations` 调整。
+   - **应用配置**　`application.properties` 或 `application.yaml` 位于 `src/main/resources/` 或其 `config/` 子目录。部署时，工作目录中的 `./config/application.properties` 可覆盖包内同名配置项。自定义启动横幅放在 `src/main/resources/banner.txt`。
+   - **SQL 映射**　Mapper 接口放在 Java 源码目录，XML 可集中在 `src/main/resources/mapper/`。MyBatis Starter 用 `mybatis.mapper-locations` 指定映射位置，该目录下的 XML 可用 `classpath:/mapper/*.xml` 匹配。MyBatis-Plus 默认为 `classpath*:/mapper/**/*.xml`，可用 `mybatis-plus.mapper-locations` 调整。
 
-根包下的包名和层数由项目决定，常按技术职责或业务功能组织。
+   根包下的包名和层数由项目决定，常按技术职责或业务功能组织。
 
-##### 方案一：按技术层分包（package by layer）
+2. **方案一：按技术层分包（package by layer）**
 
-按职责分包适合业务较少的 CRUD 服务，各层按需建包。调用顺序通常为 Controller → Service → Mapper。`controller/` 负责路由、参数和响应，`service/` 管业务规则与事务，`mapper/` 放数据访问接口，`entity/` 放数据库实体，`config/` 声明 Bean 或定制 MVC。
+   按职责分包适合业务较少的 CRUD 服务，各层按需建包。调用顺序通常为 Controller → Service → Mapper。`controller/` 负责路由、参数和响应，`service/` 管业务规则与事务，`mapper/` 放数据访问接口，`entity/` 放数据库实体，`config/` 声明 Bean 或定制 MVC。
 
-**按需添加的包**
+   **按需添加的包**
 
-| 包 | 职责 |
-| --- | --- |
-| `dto/` | 放数据传输对象，用于接口请求、响应或服务间传输。例如 `UserCreateDTO` 接收注册时提交的用户名和密码。 |
-| `vo/` | 在接口层常放展示对象，用于限定返回给前端的字段。例如 `UserVO` 只返回用户 ID、昵称和脱敏后的手机号。 |
-| `filter/` | 放 Servlet 过滤器，在请求进入 `DispatcherServlet` 前和返回后做通用处理，例如记录请求路径和耗时。 |
-| `interceptor/` | 放 Spring MVC 拦截器。MVC 匹配到处理方法后，拦截器可在方法执行前读取其注解，例如获取操作名称并记入日志。 |
-| `aspect/` | Spring AOP 的 `@Aspect` 切面须注册为 Bean，可统一处理日志和计时。切点选定方法，`@Before` 在调用前执行，`@Around` 可在 `proceed()` 前后处理并返回原结果。 |
-| `exception/` | 放自定义异常类。例如 Service 在用户名已被占用时抛出 `UsernameAlreadyExistsException`，由全局异常处理器统一生成错误响应。 |
-| `handler/` | 放框架回调。MVC 按异常类型选择 `@ExceptionHandler` 生成响应。MyBatis-Plus 在插入或更新时调用 `MetaObjectHandler`，为已声明填充策略的字段赋值。 |
-| `common/` | 放多处共享的类型，包括 Controller 与异常处理器共用的响应类型。 |
-| `util/` | 放可复用的通用操作，封装底层读写和过期设置等细节。 |
-| `service/impl/` | 接口与实现分开且需集中管理时，存放实现类。调用方依赖业务接口。 |
+   | 包 | 职责 |
+   | --- | --- |
+   | `dto/` | 放数据传输对象，用于接口请求、响应或服务间传输。例如 `UserCreateDTO` 接收注册时提交的用户名和密码。 |
+   | `vo/` | 在接口层常放展示对象，用于限定返回给前端的字段。例如 `UserVO` 只返回用户 ID、昵称和脱敏后的手机号。 |
+   | `filter/` | 放 Servlet 过滤器，在请求进入 `DispatcherServlet` 前和返回后做通用处理，例如记录请求路径和耗时。 |
+   | `interceptor/` | 放 Spring MVC 拦截器。MVC 匹配到处理方法后，拦截器可在方法执行前读取其注解，例如获取操作名称并记入日志。 |
+   | `aspect/` | Spring AOP 的 `@Aspect` 切面须注册为 Bean，可统一处理日志和计时。切点选定方法，`@Before` 在调用前执行，`@Around` 可在 `proceed()` 前后处理并返回原结果。 |
+   | `exception/` | 放自定义异常类。例如 Service 在用户名已被占用时抛出 `UsernameAlreadyExistsException`，由全局异常处理器统一生成错误响应。 |
+   | `handler/` | 放框架回调。MVC 按异常类型选择 `@ExceptionHandler` 生成响应。MyBatis-Plus 在插入或更新时调用 `MetaObjectHandler`，为已声明填充策略的字段赋值。 |
+   | `common/` | 放多处共享的类型，包括 Controller 与异常处理器共用的响应类型。 |
+   | `util/` | 放可复用的通用操作，封装底层读写和过期设置等细节。 |
+   | `service/impl/` | 接口与实现分开且需集中管理时，存放实现类。调用方依赖业务接口。 |
 
-##### 方案二：按业务功能分包（package by feature）
+3. **方案二：按业务功能分包（package by feature）**
 
-将同一功能的 Controller、Service、实体和数据访问接口放在同一包内，便于各模块独立迭代。一项功能的修改通常集中在对应包内。模块变大后可在包内分层，测试通常沿用相同的包结构。
+   将同一功能的 Controller、Service、实体和数据访问接口放在同一包内，便于各模块独立迭代。一项功能的修改通常集中在对应包内。模块变大后可在包内分层，测试通常沿用相同的包结构。
 
-##### Service 实现与全局异常处理放在哪里
+4. **Service 实现与全局异常处理放在哪里**
 
-- 业务类可直接标注 `@Service`。需要定义业务接口时，接口和实现类可同放在 `service/` 中。
-- 全局异常处理类用 `@RestControllerAdvice`，按异常类型定义 `@ExceptionHandler` 方法。放在组件扫描范围内即可，常用 `handler/` 或 `web/advice/`。
+   - 业务类可直接标注 `@Service`。需要定义业务接口时，接口和实现类可同放在 `service/` 中。
+   - 全局异常处理类用 `@RestControllerAdvice`，按异常类型定义 `@ExceptionHandler` 方法。放在组件扫描范围内即可，常用 `handler/` 或 `web/advice/`。
 
-##### Entity、DAO、Mapper 和 Repository 怎么区分
+5. **Entity、DAO、Mapper 和 Repository 怎么区分**
 
-| 名称 | 职责 |
-| --- | --- |
-| Entity（实体类） | 以标识区分对象。MyBatis 可将结果映射为普通 Java 对象，JPA 用 `@Entity` 标记持久化实体。 |
-| DAO（数据访问对象） | 封装 SQL、JDBC 与映射细节，提供数据读写方法。 |
-| MyBatis Mapper（数据访问接口） | 将 Java 方法映射到 SQL，执行结果映射回 Java 类型，可直接承担 DAO 职责。 |
-| Repository（仓储） | 从业务角度定义领域对象的存取操作。DDD 通常按聚合根存取，Spring Data 提供声明式仓储接口。 |
+   | 名称 | 职责 |
+   | --- | --- |
+   | Entity（实体类） | 以标识区分对象。MyBatis 可将结果映射为普通 Java 对象，JPA 用 `@Entity` 标记持久化实体。 |
+   | DAO（数据访问对象） | 封装 SQL、JDBC 与映射细节，提供数据读写方法。 |
+   | MyBatis Mapper（数据访问接口） | 将 Java 方法映射到 SQL，执行结果映射回 Java 类型，可直接承担 DAO 职责。 |
+   | Repository（仓储） | 从业务角度定义领域对象的存取操作。DDD 通常按聚合根存取，Spring Data 提供声明式仓储接口。 |
 
-Mapper 能返回完整业务对象时，Service 可直接调用。多个用例都需协调多个 Mapper、组装同一聚合时，可由 Repository 集中维护组装规则。
+   Mapper 能返回完整业务对象时，Service 可直接调用。多个用例都需协调多个 Mapper、组装同一聚合时，可由 Repository 集中维护组装规则。
 
-Mapper 可继承自定义仓储接口，为继承的方法绑定 SQL，业务层按父接口注入代理。用 Starter 默认扫描时，仅在子接口标注 `@Mapper`。使用 `@MapperScan` 时，可用 `annotationClass = Mapper.class` 限定范围。`BaseMapper<T>` 提供通用读写方法，按 `IRepository<T>` 注入须有实现该接口的 Bean。
+   Mapper 可继承自定义仓储接口，为继承的方法绑定 SQL，业务层按父接口注入代理。用 Starter 默认扫描时，仅在子接口标注 `@Mapper`。使用 `@MapperScan` 时，可用 `annotationClass = Mapper.class` 限定范围。`BaseMapper<T>` 提供通用读写方法，按 `IRepository<T>` 注入须有实现该接口的 Bean。
 
 #### Spring Framework 核心容器
 
-##### Bean 的创建、注入与使用
+1. **Bean 的创建、注入与使用**
 
-Bean 是 Spring 容器管理的 Java 对象。容器可根据定义创建 Bean，也可接收已有实例。
+   Bean 是 Spring 容器管理的 Java 对象。容器可根据定义创建 Bean，也可接收已有实例。
 
-- **控制反转（IoC，Inversion of Control）**　容器负责对象的创建、装配、生命周期和依赖协调。
-- **依赖注入（DI，Dependency Injection）**　Spring 实现 IoC 的主要方式。使用方声明依赖，容器通过构造器、方法或字段注入匹配的 Bean，使用方直接调用所得引用。
+   - **控制反转（IoC，Inversion of Control）**　容器负责对象的创建、装配、生命周期和依赖协调。
+   - **依赖注入（DI，Dependency Injection）**　Spring 实现 IoC 的主要方式。使用方声明依赖，容器通过构造器、方法或字段注入匹配的 Bean，使用方直接调用所得引用。
 
-###### 注册与创建
+   1. **注册与创建**
 
-| 实例来源 | 创建方式 |
-| --- | --- |
-| 构造器 | 容器选择构造器、解析参数并创建对象。`AutowireCapableBeanFactory.createBean` 可显式创建并装配新实例，该实例需另行注册才能按 Bean 查找。 |
-| 工厂方法 | 容器调用静态工厂方法或工厂对象的实例方法取得返回值。`@Bean` 与 XML 的 `factory-method` 均支持。 |
-| 创建函数 | 编程注册时传入 `Supplier`，或用函数式 Bean 注册 API，由回调提供实例。 |
-| `FactoryBean` | 注册工厂，由 `getObject()` 提供产品。产品也可以是接口代理或外部对象。 |
-| 已有实例 | `registerSingleton` 直接登记已初始化的对象，装配和销毁由调用方负责。 |
+      | 实例来源 | 创建方式 |
+      | --- | --- |
+      | 构造器 | 容器选择构造器、解析参数并创建对象。`AutowireCapableBeanFactory.createBean` 可显式创建并装配新实例，该实例需另行注册才能按 Bean 查找。 |
+      | 工厂方法 | 容器调用静态工厂方法或工厂对象的实例方法取得返回值。`@Bean` 与 XML 的 `factory-method` 均支持。 |
+      | 创建函数 | 编程注册时传入 `Supplier`，或用函数式 Bean 注册 API，由回调提供实例。 |
+      | `FactoryBean` | 注册工厂，由 `getObject()` 提供产品。产品也可以是接口代理或外部对象。 |
+      | 已有实例 | `registerSingleton` 直接登记已初始化的对象，装配和销毁由调用方负责。 |
 
-**Bean 定义的注册入口**
+      **Bean 定义的注册入口**
 
-- **扫描与声明**　`@ComponentScan` 识别 `@Component` 及其派生注解，包括 `@Service`、`@Repository`、`@Controller` 和自定义组件注解。引入 Jakarta Inject 后也可扫描 `@Named`。配置类用 `@Bean` 声明 Bean，XML 用 `<bean>`。
-- **导入与自动配置**　`@Import` 导入类、选择器或注册器，`@ImportResource` 导入 XML 等定义资源。Boot 按条件提供自动配置，`@Conditional` 和 `@Profile` 控制定义何时生效。
-- **编程与框架注册**　显式注册可用 `AnnotationConfigApplicationContext.register`、`GenericApplicationContext.registerBean` 或注册表的 `registerBeanDefinition`。扩展可用 `ImportBeanDefinitionRegistrar`、`BeanDefinitionRegistryPostProcessor` 或 Spring 7 起的 `BeanRegistrar` 批量注册。MyBatis Mapper 和 Spring Data Repository 的代理由各自的扫描器或注册器登记。
+      - **扫描与声明**　`@ComponentScan` 识别 `@Component` 及其派生注解，包括 `@Service`、`@Repository`、`@Controller` 和自定义组件注解。引入 Jakarta Inject 后也可扫描 `@Named`。配置类用 `@Bean` 声明 Bean，XML 用 `<bean>`。
+      - **导入与自动配置**　`@Import` 导入类、选择器或注册器，`@ImportResource` 导入 XML 等定义资源。Boot 按条件提供自动配置，`@Conditional` 和 `@Profile` 控制定义何时生效。
+      - **编程与框架注册**　显式注册可用 `AnnotationConfigApplicationContext.register`、`GenericApplicationContext.registerBean` 或注册表的 `registerBeanDefinition`。扩展可用 `ImportBeanDefinitionRegistrar`、`BeanDefinitionRegistryPostProcessor` 或 Spring 7 起的 `BeanRegistrar` 批量注册。MyBatis Mapper 和 Spring Data Repository 的代理由各自的扫描器或注册器登记。
 
-###### 依赖注入
+   2. **依赖注入**
 
-| 注入位置 | 规则 |
-| --- | --- |
-| 构造器参数 | 必需依赖优先用构造器注入。单构造器可省略注解，多个构造器可用 `@Autowired` 或 `@Inject` 指定。Lombok 生成的构造器遵循同一规则。 |
-| 工厂方法参数 | 容器调用 `@Bean` 或 XML 指定的工厂方法前解析参数，可传入其他 Bean。 |
-| 实例字段 | 构造器执行后，容器用 `@Autowired`、`@Inject` 或 `@Resource` 填充字段。 |
-| setter 或实例方法 | `@Autowired`、`@Inject` 可标注 setter 或多参数方法。`@Resource` 方法注入限于单参数属性 setter。 |
-| 容器回调或外部对象 | `ApplicationContextAware`、`BeanFactoryAware` 通过回调取得容器设施。`AutowireCapableBeanFactory.autowireBean` 和 `@Configurable` 只向已有实例注入依赖。后者需引入 `spring-aspects`、对目标类启用 AspectJ 编织，并用 `@EnableSpringConfigured` 或相应 XML 启用装配切面。 |
+      | 注入位置 | 规则 |
+      | --- | --- |
+      | 构造器参数 | 必需依赖优先用构造器注入。单构造器可省略注解，多个构造器可用 `@Autowired` 或 `@Inject` 指定。Lombok 生成的构造器遵循同一规则。 |
+      | 工厂方法参数 | 容器调用 `@Bean` 或 XML 指定的工厂方法前解析参数，可传入其他 Bean。 |
+      | 实例字段 | 构造器执行后，容器用 `@Autowired`、`@Inject` 或 `@Resource` 填充字段。 |
+      | setter 或实例方法 | `@Autowired`、`@Inject` 可标注 setter 或多参数方法。`@Resource` 方法注入限于单参数属性 setter。 |
+      | 容器回调或外部对象 | `ApplicationContextAware`、`BeanFactoryAware` 通过回调取得容器设施。`AutowireCapableBeanFactory.autowireBean` 和 `@Configurable` 只向已有实例注入依赖。后者需引入 `spring-aspects`、对目标类启用 AspectJ 编织，并用 `@EnableSpringConfigured` 或相应 XML 启用装配切面。 |
 
-**怎样选择依赖**
+      **怎样选择依赖**
 
-- **显式指定**　XML 用 `constructor-arg` 或 `property` 配合 `ref` 引用 Bean，也支持按名称、类型或构造器自动装配。Java 配置可通过构造器或 setter 显式传入依赖。
-- **按类型**　`@Autowired`、`@Inject` 按类型匹配，泛型、`@Qualifier`、`@Named` 可缩小范围。`@Primary` 标记首选，Spring 6.2 起可用 `@Fallback` 标记后备候选。按 `@Priority` 选择时，数值最小者优先且必须唯一。
-- **按名称**　按类型注入时也可匹配字段名或形参名。Spring 6.1 起，按 Java 形参名匹配需用 `-parameters` 编译。`@Resource` 指定名称时按名称查找，省略时先按字段名或 setter 属性名查找，默认名称未命中才按类型匹配。
-- **可选或多个依赖**　可选依赖用 `Optional<T>`、`@Nullable`，或在字段、方法上用 `@Autowired(required = false)`。单值依赖可缺失，存在多个候选时仍须能确定一个。注入全部匹配项可用数组、`List<T>`、`Set<T>` 或以 Bean 名为键的 `Map<String, T>`。数组和列表可用 `@Order` 或 `Ordered` 排序。
-- **配置值**　单值用 `@Value` 注入或通过 `Environment` 读取。成组属性用 `@ConfigurationProperties` 绑定，配置对象注册为 Bean 后可按类型注入。
+      - **显式指定**　XML 用 `constructor-arg` 或 `property` 配合 `ref` 引用 Bean，也支持按名称、类型或构造器自动装配。Java 配置可通过构造器或 setter 显式传入依赖。
+      - **按类型**　`@Autowired`、`@Inject` 按类型匹配，泛型、`@Qualifier`、`@Named` 可缩小范围。`@Primary` 标记首选，Spring 6.2 起可用 `@Fallback` 标记后备候选。按 `@Priority` 选择时，数值最小者优先且必须唯一。
+      - **按名称**　按类型注入时也可匹配字段名或形参名。Spring 6.1 起，按 Java 形参名匹配需用 `-parameters` 编译。`@Resource` 指定名称时按名称查找，省略时先按字段名或 setter 属性名查找，默认名称未命中才按类型匹配。
+      - **可选或多个依赖**　可选依赖用 `Optional<T>`、`@Nullable`，或在字段、方法上用 `@Autowired(required = false)`。单值依赖可缺失，存在多个候选时仍须能确定一个。注入全部匹配项可用数组、`List<T>`、`Set<T>` 或以 Bean 名为键的 `Map<String, T>`。数组和列表可用 `@Order` 或 `Ordered` 排序。
+      - **配置值**　单值用 `@Value` 注入或通过 `Environment` 读取。成组属性用 `@ConfigurationProperties` 绑定，配置对象注册为 Bean 后可按类型注入。
 
-###### 获取与使用
+   3. **获取与使用**
 
-| 入口 | 使用规则 |
-| --- | --- |
-| 已注入的引用 | 直接调用 Bean，集合可遍历，映射可按 Bean 名选择。事务、异步和缓存采用代理模式时，调用须经过代理才能触发增强。 |
-| 按需获取 | `ObjectFactory<T>`、`ObjectProvider<T>` 用 `getObject()`，Jakarta `Provider<T>` 用 `get()`，调用时才解析。`ObjectProvider` 的 `getIfAvailable()` 容许缺失，`getIfUnique()` 容许缺失或歧义，`orderedStream()` 按序遍历。 |
-| 延迟代理与方法查找 | 注入点的 `@Lazy` 延迟解析目标，作用域代理在调用时定位当前作用域实例。`@Lookup` 或 XML 的 `lookup-method` 由容器生成子类，每次调用时查找 Bean。使用方须由容器通过构造器创建，方法须可重写。 |
-| 主动查找 | `BeanFactory` 或 `ApplicationContext` 的 `getBean` 可按名、类型或两者查找，`getBeanProvider` 提供按需查找。`ApplicationContext` 还可按类型或注解批量查找。普通名称取得 `FactoryBean` 的产品，名称加 `&` 前缀取得工厂。 |
-| 配置、表达式与框架回调 | 配置类优先用 `@Bean` 方法参数引用其他 Bean。`@Configuration` 开启方法代理时，直接调用可拦截的 `@Bean` 方法也由容器解析。支持 Bean 引用的 SpEL 可按名访问 Bean，框架可自动调用已注册的监听器和处理器。 |
-| 测试替换 | 普通单测通过构造器或 setter 传入替身。Spring Framework 6.2 起，容器测试可用 `@TestBean`、`@MockitoBean` 替换 Bean，或用 `@MockitoSpyBean` 包装原实例。 |
+      | 入口 | 使用规则 |
+      | --- | --- |
+      | 已注入的引用 | 直接调用 Bean，集合可遍历，映射可按 Bean 名选择。事务、异步和缓存采用代理模式时，调用须经过代理才能触发增强。 |
+      | 按需获取 | `ObjectFactory<T>`、`ObjectProvider<T>` 用 `getObject()`，Jakarta `Provider<T>` 用 `get()`，调用时才解析。`ObjectProvider` 的 `getIfAvailable()` 容许缺失，`getIfUnique()` 容许缺失或歧义，`orderedStream()` 按序遍历。 |
+      | 延迟代理与方法查找 | 注入点的 `@Lazy` 延迟解析目标，作用域代理在调用时定位当前作用域实例。`@Lookup` 或 XML 的 `lookup-method` 由容器生成子类，每次调用时查找 Bean。使用方须由容器通过构造器创建，方法须可重写。 |
+      | 主动查找 | `BeanFactory` 或 `ApplicationContext` 的 `getBean` 可按名、类型或两者查找，`getBeanProvider` 提供按需查找。`ApplicationContext` 还可按类型或注解批量查找。普通名称取得 `FactoryBean` 的产品，名称加 `&` 前缀取得工厂。 |
+      | 配置、表达式与框架回调 | 配置类优先用 `@Bean` 方法参数引用其他 Bean。`@Configuration` 开启方法代理时，直接调用可拦截的 `@Bean` 方法也由容器解析。支持 Bean 引用的 SpEL 可按名访问 Bean，框架可自动调用已注册的监听器和处理器。 |
+      | 测试替换 | 普通单测通过构造器或 setter 传入替身。Spring Framework 6.2 起，容器测试可用 `@TestBean`、`@MockitoBean` 替换 Bean，或用 `@MockitoSpyBean` 包装原实例。 |
 
-**创建时机与实例复用**　应用上下文通常在启动时创建非延迟单例，Bean 定义上的 `@Lazy` 将创建推迟到首次需要时。`singleton` 是默认作用域，每个定义在同一容器内共享一个实例。`prototype` 每次向容器获取都新建实例，直接注入单例时只解析一次，交付后由使用方释放资源。Web 作用域可按请求、会话、Servlet 应用或 WebSocket 会话复用实例，也可注册自定义 `Scope`。
+      **创建时机与实例复用**　应用上下文通常在启动时创建非延迟单例，Bean 定义上的 `@Lazy` 将创建推迟到首次需要时。`singleton` 是默认作用域，每个定义在同一容器内共享一个实例。`prototype` 每次向容器获取都新建实例，直接注入单例时只解析一次，交付后由使用方释放资源。Web 作用域可按请求、会话、Servlet 应用或 WebSocket 会话复用实例，也可注册自定义 `Scope`。
 
-##### 容器生命周期与代理
+2. **容器生命周期与代理**
 
-`BeanFactory` 负责创建和获取 Bean，`ApplicationContext` 还提供环境信息和事件机制。依赖注入后执行 `@PostConstruct` 等初始化回调，适用时在销毁前执行 `@PreDestroy`。`@EventListener` 监听应用事件。
+   `BeanFactory` 负责创建和获取 Bean，`ApplicationContext` 还提供环境信息和事件机制。依赖注入后执行 `@PostConstruct` 等初始化回调，适用时在销毁前执行 `@PreDestroy`。`@EventListener` 监听应用事件。
 
-`BeanFactoryPostProcessor` 调整 Bean 定义，`BeanPostProcessor` 处理实例，也可创建代理。Spring 表达式语言（SpEL）可计算缓存键或权限条件。
+   `BeanFactoryPostProcessor` 调整 Bean 定义，`BeanPostProcessor` 处理实例，也可创建代理。Spring 表达式语言（SpEL）可计算缓存键或权限条件。
 
-AOP 可统一处理日志、计时和事务。切点选择方法，`@Before`、`@AfterReturning`、`@Around` 等通知决定执行时机。类内自调用和直接用 `new` 创建对象都会绕过代理。JDK 代理暴露接口，CGLIB 要求类可继承、方法可重写。AspectJ 编译期或加载期织入需另行配置。Boot 3.x 的 AOP Starter 为 `spring-boot-starter-aop`，4.x 为 `spring-boot-starter-aspectj`。
+   AOP 可统一处理日志、计时和事务。切点选择方法，`@Before`、`@AfterReturning`、`@Around` 等通知决定执行时机。类内自调用和直接用 `new` 创建对象都会绕过代理。JDK 代理暴露接口，CGLIB 要求类可继承、方法可重写。AspectJ 编译期或加载期织入需另行配置。Boot 3.x 的 AOP Starter 为 `spring-boot-starter-aop`，4.x 为 `spring-boot-starter-aspectj`。
 
 #### Java Web 与 Servlet
 
