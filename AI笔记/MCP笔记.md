@@ -1,12 +1,27 @@
 # MCP笔记
 
+## 目录
+1. [定义](#定义)
+1. [相关产物](#相关产物)
+1. [生命周期](#生命周期)
+1. [分层](#分层)
+1. [角色](#角色)
+1. [原语](#原语)
+1. [JSON-RPC 示例](#json-rpc-示例)
+
+    1. [2026-07-28 的 HTTP 调用怎样联调](#2026-07-28-的-http-调用怎样联调)
+    1. [2025-11-25 的完整交互](#2025-11-25-的完整交互)
+1. [模型何时调用 MCP 工具](#模型何时调用-mcp-工具)
+
+---
+
 ### 定义
 
-模型上下文协议（Model Context Protocol，MCP）是开放的通信协议，用于连接 LLM 应用与外部数据源、工具、服务。对话型模型演进到能执行任务的 Agent 后，需要动态拉取上下文，也可能通过工具修改外部状态。MCP 统一了「多源上下文 + 工具集」的交互方式，访问权限仍由宿主和服务端执行。
+e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传什么参数，结果又怎么拿回来？**MCP（Model Context Protocol，模型上下文协议）** 约定了这套交互，用JSON-RPC 2.0传消息。同一个服务端可以接入Claude Desktop、Cursor等宿主。
 
-协议以 JSON-RPC 2.0 为消息格式，规范传输、能力声明与核心原语。宿主（Host）决定如何调用模型，同一套服务端逻辑可接入 Claude Desktop、Cursor 等兼容宿主。
+宿主决定什么时候调模型、开放哪些工具。服务端还得校验我有没有权限看这条工单。
 
-**版本约定**：`2026-07-28` 改为逐请求声明版本与能力。下面同时保留 `2025-11-25` 的握手、传输表和完整报文，便于对照已有实现。两版字段与方法各有差异。[新版变更](https://modelcontextprotocol.io/specification/2026-07-28/changelog) · [旧版 schema](https://modelcontextprotocol.io/specification/2025-11-25/schema) · [旧版 schema.ts](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.ts)
+>先分版本。`2026-07-28` 每次请求都带版本和能力，`2025-11-25` 先握手。下面保留两版报文，字段和方法别混用。[新版变更](https://modelcontextprotocol.io/specification/2026-07-28/changelog) · [旧版 schema](https://modelcontextprotocol.io/specification/2025-11-25/schema) · [旧版 schema.ts](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.ts)
 
 ### 相关产物
 
@@ -20,13 +35,20 @@
 
 **2026-07-28**：已知服务端支持新版时，客户端可直接发业务请求。每个请求都在 `params._meta` 中携带协议版本和客户端能力。[新版版本协商](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
 
-兼容新旧两版的客户端通过 stdio 连接版本未知的服务端时，应先用 `server/discover` 探测。探测成功后选用双方支持的版本。若返回 `UnsupportedProtocolVersionError`，从错误列出的版本中选择兼容版本重试，无共同版本则报错。只有遇到无法识别为新版的错误或探测超时，才回退到旧版 `initialize` 握手。[stdio 兼容流程](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio#backward-compatibility)
+用stdio连上一个不知道版本的服务端，兼容两版的客户端先发 `server/discover`。[stdio 兼容流程](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio#backward-compatibility)
+
+- 探测成功，选双方都支持的版本。
+- 收到 `UnsupportedProtocolVersionError`，从返回的版本里选一个兼容的重试，没有交集就报错。
+- 只有探测超时或错误无法识别为新版，才退回旧版 `initialize`。
 
 **2025-11-25** 分为 **初始化**、**运行**、**关闭** 三阶段。[旧版生命周期](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
 
-1. **初始化**：首次交互须为 `initialize`。服务端返回能力与 `serverInfo`、客户端接受协议版本后，客户端 **必须** 再发 `notifications/initialized`。客户端在收到初始化响应前应只发 ping 请求，服务端在收到就绪通知前应只发 ping 请求或日志通知。
-2. **运行与版本**：客户端在 `initialize` 中携带其支持的 `protocolVersion`。服务端支持则原样返回，否则返回自己支持的另一版本。若客户端不支持返回的版本，则应断开。HTTP 传输下，协商完成后客户端 **必须** 在后续请求中带 `MCP-Protocol-Version`（应为协商结果）。若服务端收不到该头且无法从别处得知版本，**应** 假定 `2025-03-26`。版本非法或不支持则 **必须** 响应 `400`。
-3. **关闭**：**stdio** — 客户端宜先关闭子进程 stdin，超时未退出再发 `SIGTERM`，必要时发 `SIGKILL`。服务端也可关闭 stdout 并退出。**HTTP** — 若服务端分配了会话 ID，客户端用完后应携该 ID 发送 HTTP DELETE。服务端可用 `405` 表示不支持主动结束会话。无论是否分配了 ID 或接受 DELETE，客户端退出时都应关闭仍打开的 HTTP 连接（包括 SSE 流）。
+1. **握手**。客户端先发 `initialize`，带上 `protocolVersion`。服务端返回能力、`serverInfo` 和版本（支持就原样返回，否则给另一个版本）。客户端不支持就断开，接受就必须发 `notifications/initialized`。
+    - 等初始化响应时，客户端应只发ping。等就绪通知时，服务端应只发ping或日志通知。
+2. **后续HTTP请求**必须带 `MCP-Protocol-Version`，值取协商结果。缺这个头且无从判断时，服务端应按 `2025-03-26` 处理。版本非法或不支持必须回 `400`。
+3. **关闭**。
+    - stdio先关子进程stdin，超时再发 `SIGTERM`，必要时才发 `SIGKILL`。服务端也能关闭stdout后退出。
+    - HTTP若分配了会话ID，用完应带上它发DELETE。服务端可回 `405` 表示不支持。无论如何，退出时都要关闭剩余连接，包括SSE流。
 
 ### 分层
 
@@ -52,13 +74,15 @@
     | 容错与重连能力   | 管道断裂后需重启子进程并重新初始化 | 服务端可选择支持 SSE 续传，此时客户端可用 `Last-Event-ID` 恢复原流 |
     | 安全模型与授权   | 子进程以启动账号的权限运行，文件和网络访问取决于实际隔离配置 | 服务端须检查 `Origin`，存在且非法时返回 `403`。受保护服务还需身份验证与授权 |
 
-    **2026-07-28 的 HTTP 差异**：移除了协议会话 ID 和 SSE 断点续传。跨调用状态可用服务端发放的句柄作为工具参数传递。订阅用 `subscriptions/listen` 建立长 POST 响应流。流中断后，若重发则使用新的 JSON-RPC 请求 ID。原调用可能已经完成；写工具应按业务操作 ID 查证结果，再按工具的幂等约定决定是否重试。[新版传输规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+**2026-07-28 的HTTP变动**。去掉协议会话ID和SSE断点续传。跨调用状态可把服务端给的句柄当工具参数传。订阅用 `subscriptions/listen` 建立长POST响应流。[新版传输规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+
+>流断了，工单可能已经建好。先按业务操作ID查结果，再按工具的幂等约定决定是否重试。重发要换新的JSON-RPC请求ID。
 
 ### 角色
 
-1. **宿主（Host）**：使用 MCP 的 AI 应用（如 AI IDE、智能体平台、对话界面）。它管理客户端、模型调用与人机交互，决定向模型提供哪些工具、哪些操作需要用户确认。受保护资源的访问权限由服务端校验。
-2. **客户端（Client）**：嵌在宿主内的协议栈，通常为每个接入的 Server 管理独立的通信。它负责解析报文，把宿主意图转成 JSON-RPC 请求，并处理响应与通知。
-3. **服务端（Server）**：对外提供上下文（如文件、数据库）与执行能力（如 API、编译）的实例，可本地或远程部署。服务端响应客户端请求，需要用户补充信息时可使用双方支持的 elicitation 机制。
+1. **宿主（Host）**。e.g. 我用的IDE。它管模型、工具和交互，决定哪些操作要我确认。
+2. **客户端（Client）**。嵌在IDE里，通常每个服务端各连一个。把调用转成JSON-RPC请求，处理响应和通知。
+3. **服务端（Server）**。提供文件、数据或操作能力，本地、远程都行。需要我补信息时，双方都支持就能用elicitation。
 
 ### 原语
 
@@ -75,9 +99,16 @@
 | Server 提供给 Client  | 日志 (Logging)        | logging/setLevel, notifications/message                | Client 设日志级别，Server 向宿主推送运行信息。 |
 | 基础实用工具 (双向)     | 长任务 (Tasks)        | tasks/get, tasks/result, tasks/cancel                  | 实验能力：双方按声明的支持范围查询状态、取回结果或取消任务。 |
 
-**通知**是带 `method`、省略 `id` 的 JSON-RPC 消息，接收方不得发送 JSON-RPC 响应。使用 2025-11-25 的 Streamable HTTP 时，服务端接受通知 POST（如 `notifications/initialized`）后，必须返回 HTTP `202 Accepted`，响应体为空。收到列表变更通知后，可再次调用对应的 `*/list` 刷新列表。列表结果若含 `nextCursor`，用它作为下次请求的 `cursor` 继续翻页。
+**通知**有 `method`、没 `id`，接收方不能回JSON-RPC响应。旧版Streamable HTTP接受通知POST（如 `notifications/initialized`）后，仍须回HTTP `202 Accepted`，响应体为空。
 
-**2026-07-28** 的 `tools/call`、`resources/read`、`prompts/get` 可用多轮请求。服务端返回 `resultType: "input_required"` 时，至少携带 `inputRequests`、`requestState` 之一。客户端重试时用新的请求 ID，原样回传收到的 `requestState`，如有 `inputRequests` 则在 `inputResponses` 中逐项回应。该版也将 Roots、Sampling、Logging 标为弃用，Tasks 移至官方扩展。[多轮请求](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr) · [新版原语变更](https://modelcontextprotocol.io/specification/2026-07-28/changelog)
+>收到列表变更通知就能重新调 `*/list`。结果有 `nextCursor`，下次把它当 `cursor` 继续翻页。
+
+**2026-07-28** 的 `tools/call`、`resources/read`、`prompts/get` 允许中途补信息。收到 `resultType: "input_required"` 时，下面两项至少有一项。下次请求换新ID。[多轮请求](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr)
+
+- 有 `requestState` 就原样传回。
+- 有 `inputRequests` 就在 `inputResponses` 逐项回答。
+
+这一版也弃用了Roots、Sampling、Logging，Tasks移到官方扩展。[新版原语变更](https://modelcontextprotocol.io/specification/2026-07-28/changelog)
 
 ### JSON-RPC 示例
 
@@ -104,7 +135,11 @@
 
 如果工具声明了 `outputSchema`，成功结果中的 `structuredContent` 应符合该 schema。保留序列化为文本的副本有助于兼容只读文本的客户端。JSON-RPC 的 `id` 用来匹配请求和响应。[工具结果与结构化输出](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
-联调时分三层查。① 若新版服务端校验发现 `Mcp-Name` 与正文不一致，预期 HTTP 400 和协议错误 `HeaderMismatch`（`-32020`）；先修请求，看到 400 就切回旧握手会掩盖问题。② 协议报未知工具时，核对该服务端公布的工具名。③ 工具已运行但业务失败时，检查结果里的 `isError`；收到 `input_required` 则按多轮请求继续，页面要等到业务结果可确认后再展示完成。[传输与版本回退](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#backward-compatibility) · [工具错误处理](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling)
+调不通就按顺序查。[传输与版本回退](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#backward-compatibility) · [工具错误处理](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling)
+
+1. **HTTP 400**。若报 `HeaderMismatch`（`-32020`），先对照 `Mcp-Name` 和正文，别直接退回旧握手。
+2. **未知工具**。看这个服务端的 `tools/list` 里到底叫什么。
+3. **工具跑了，业务成功了吗？** 查 `isError`。收到 `input_required` 就接着补信息，确认业务结果再展示完成。
 
 #### 2025-11-25 的完整交互
 
@@ -260,4 +295,6 @@
 
 ### 模型何时调用 MCP 工具
 
-宿主决定哪些工具可用，可以按用户操作或程序逻辑直接调用，也可以让模型选择。让模型选择时，工具级 `name` 和 `description` 应写清动作、适用条件和参数含义。宿主配置里的 `mcpServers` 键名可能用作显示名或前缀，`serverInfo.name` 标识服务端实现。向该服务端发送 `tools/call` 时，`params.name` 应使用它在 `tools/list` 中公布的工具名。[工具规范](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+宿主可以直接调工具，也可以让模型选。要让模型选对，工具的 `name` 和 `description` 得写清做什么、什么时候用、参数什么意思。[工具规范](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+
+>三个名字容易混。`mcpServers` 里的键可用作显示名或前缀，`serverInfo.name` 标识服务端实现。调 `tools/call` 时，`params.name` 填这个服务端在 `tools/list` 里公布的工具名。

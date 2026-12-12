@@ -9,9 +9,9 @@
 
 - 选型建议
 
-    - **新建静态站或简单反代，自管公网 HTTPS → Caddy。** 配置简洁，默认自动签发和续期证书。
-    - **已有 NGINX 运维体系，或需要入口缓存、限流 → NGINX。** 可以复用现有配置和部署流程，直接使用 `proxy_cache`、`limit_req` 等功能。
-    - **中国大陆部署。** 两者适用同样的备案要求。如果 CDN 或云负载均衡已负责公网 HTTPS，源站自动续证的收益就小了。团队已有 NGINX 模板、面板和云厂商运维指引时，沿用 NGINX 更省事。
+    - **新建静态站或简单反代，自己管公网 HTTPS**，可用 Caddy，默认自动签发、续期证书。
+    - **已有 NGINX 模板、面板和部署流程，或需要入口缓存、限流**，可沿用 NGINX，直接用 `proxy_cache`、`limit_req`。
+    - **中国大陆部署**，两者备案要求相同。CDN 或云负载均衡已管公网 HTTPS，源站自动续证的好处就小了。
 
 ### [NGINX](https://github.com/nginx/nginx)
 
@@ -112,7 +112,7 @@
                 "http": {
                     "servers": {
                         "site": {
-                            "listen": [":8081"],
+                            "listen": ["127.0.0.1:8081"],
                             "automatic_https": {"skip": ["127.0.0.1"]},
                             "routes": [{
                                 "match": [{"host": ["127.0.0.1"]}],
@@ -143,7 +143,7 @@
                 "http": {
                     "servers": {
                         "site": {
-                            "listen": [":8081"],
+                            "listen": ["127.0.0.1:8081"],
                             "automatic_https": {"skip": ["127.0.0.1"]},
                             "routes": [{
                                 "match": [{"host": ["127.0.0.1"]}],
@@ -160,7 +160,11 @@
         ```
 
     <details>
-    <summary>e.g.</summary>
+    <summary>多个站点共用端口</summary>
+
+    `:2015`、`:443` 默认监听所有网卡。这里的 `localhost`、`127.0.0.1` 只匹配请求的 Host。
+
+    >只给本机用，各站点加 `bind 127.0.0.1`，全局配置也改成 `servers 127.0.0.1:2015`、`servers 127.0.0.1:443`。否则匹配不上，`example`、`main` 两个名字不生效。JSON 配置直接在 `listen` 写全地址。
 
     ```caddyfile
     {

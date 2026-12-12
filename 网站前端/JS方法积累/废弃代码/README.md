@@ -107,7 +107,7 @@ var format = {
 var a = format.date(new Date(), 'yyyy-MM-dd HH:mm:ss S毫秒 EEE 季度q');
 ```
 
->可以使用[moment](https://github.com/moment/moment/)（或[dayjs](https://github.com/iamkun/dayjs)、[date-fns](https://github.com/date-fns/date-fns)）格式化时间，完全替代。
+>格式化日期可用 [moment](https://github.com/moment/moment/)、[dayjs](https://github.com/iamkun/dayjs) 或 [date-fns](https://github.com/date-fns/date-fns)。
 
 ### *原生JS*获取年龄
 ```js
@@ -147,7 +147,7 @@ function getAge (birthday) {
 }
 ```
 
->可以使用[moment](https://github.com/moment/moment/)（或[dayjs](https://github.com/iamkun/dayjs)、[date-fns](https://github.com/date-fns/date-fns)）格式化时间，完全替代。
+>格式化日期可用 [moment](https://github.com/moment/moment/)、[dayjs](https://github.com/iamkun/dayjs) 或 [date-fns](https://github.com/date-fns/date-fns)。
 
 ### *原生JS*倒计时显示
 1. 统一输出
@@ -396,7 +396,7 @@ function getAge (birthday) {
     // a.stop();
     ```
 
->可以使用[moment](https://github.com/moment/moment/)（或[dayjs](https://github.com/iamkun/dayjs)、[date-fns](https://github.com/date-fns/date-fns)）格式化时间，完全替代。
+>格式化日期可用 [moment](https://github.com/moment/moment/)、[dayjs](https://github.com/iamkun/dayjs) 或 [date-fns](https://github.com/date-fns/date-fns)。
 
 ### *vue/react*倒计时组件
 1. vue
@@ -455,8 +455,7 @@ function multiCallback(func, url) {
 }
 ```
 
->1. 可以使用`Promise.all`或`async-await`方法实现。
->2. 可以使用jQuery的Deferred对象`$.when($.ajax()...).done(成功后方法)`，完全替代。
+>等多个请求都成功，可用 `Promise.all` 配 `await`。旧 jQuery 项目用 Deferred 的 `$.when($.ajax()...).done(成功后方法)`。
 
 ### *原生JS*对象合二为一（改变第一个参数）
 ```js
@@ -479,9 +478,8 @@ function extend(target, options) {
 }
 ```
 
->1. 可以使用lodash的`_.assign(object, [sources])`（浅复制）、`_.merge(object, [sources])`（深复制），完全替代。
->2. 可以使用[deepmerge](https://github.com/KyleAMathews/deepmerge)，完全替代。
->3. 可以使用jQuery的`$.extend(对象1, 对象2)`，完全替代。
+>1. 浅复制用 lodash 的 `_.assign(object, [sources])` 或 jQuery 的 `$.extend(对象1, 对象2)`。
+>2. 递归合并用 `_.merge(object, [sources])` 或[deepmerge](https://github.com/KyleAMathews/deepmerge)。
 
 ### *原生JS*通过类名获取DOM
 ```js
@@ -718,7 +716,7 @@ function getLocation(url = window.location.href) {
 
 >参考：[用正则表达式分析 URL](https://harttle.land/2016/02/23/javascript-regular-expressions.html)。
 
->可以使用`new URL(location.href)`，完全替代。
+>解析当前地址可用 `new URL(location.href)`。
 
 >1. 获取某search值：
 >
@@ -753,8 +751,8 @@ function getLocation(url = window.location.href) {
 >    }
 >    ```
 >
->    >可以使用`new URLSearchParams(location.search).get(search的key)`，完全替代。
->2. 拼接接口URL时，可以在路由最后添加`?`并且加上一些固定不变的search参数，在使用URL时候都以`&参数=值`的形式添加额外参数：
+>    >取参数可用 `new URLSearchParams(location.search).get(键)`。没找到返回 `null`。
+>2. 旧写法先给地址留好 `?` 和固定参数，追加参数时统一拼 `&参数=值`。
 >
 >    >`xxx/xxx?&a=1`可以正常解析
 >
@@ -910,7 +908,7 @@ function getLocation(url = window.location.href) {
     ```
     </details>
 
->可以使用`var a = new URLSearchParams('?s=url&a=1&b=2&c'); a.set('d', '4'); a.delete('b'); a.toString()`，完全替代。
+>增删查询参数可用 `var a = new URLSearchParams('?s=url&a=1&b=2&c'); a.set('d', '4'); a.delete('b'); a.toString()`。
 
 ### *原生JS*实现类似jQuery的`$('html,body').animate({'scrollLeft': 像素, 'scrollTop': 像素}, 毫秒);`
 ```js
@@ -944,10 +942,10 @@ function animateTo(endX, endY, time) {
     }, runEvery);
 }
 ```
->1. 使用[velocity动画库](https://github.com/julianshapiro/velocity)做所有的动画（包括JS和CSS）才是最简单且性能最佳的选择。
+>1. 需要指定滚动时长时，可以用[velocity动画库](https://github.com/julianshapiro/velocity)。
 >
 >    如：滚动到某位置`$('html').velocity('scroll', {offset: y轴像素, duration: 毫秒});`。
->2. 原生js已支持：支持顺滑滚动，但不支持设定滚动时间
+>2. 原生 JS 支持平滑滚动，不能指定时长。
 >
 >    1. `window.scroll/scrollTo(横轴坐标, 纵轴坐标)` 或 `window.scroll/scrollTo({ left: 横轴坐标, top: 纵轴坐标, behavior: 'smooth'或'auto' })`
 >    2. `window.scrollBy(相对横轴坐标, 相对纵轴坐标)` 或 `window.scrollBy({ left: 相对横轴坐标, top: 相对纵轴坐标, behavior: 'smooth'或'auto' })`
@@ -1125,7 +1123,7 @@ if (typeof Date.now !== 'function') {
     };
 }
 ```
->`Date.now()`相对于`new Date().getTime()`及其他方式，可以避免生成不必要的`Date`对象，更高效。
+>`Date.now()` 直接取时间戳，省去 `new Date().getTime()` 创建的临时对象。
 
 ### *原生JS*`Array.isArray`的Polyfill
 >来自：[MDN：Array.isArray](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Array/isArray#Polyfill)。

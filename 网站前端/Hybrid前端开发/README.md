@@ -10,13 +10,13 @@
 1. [其他语言2Native](#其他语言2native)
 
 ---
->Hybrid App：狭义上是App内嵌WebView组件，再在WebView上使用页面的方案。广义上包括所有App混合方案，包括WebView方案、其他语言2Native方案、等。
+>狭义 Hybrid App 指 App 里嵌 WebView 跑网页。广义还包括其他语言调用 Native 等混合方案。
 
 >随着技术的发展，有新的技术替代`桥协议`，如：JSI、等。
 >
->1. `桥协议`：JS和C++互相无感知，只能通过`桥协议`作为中间层，**异步进行序列化/反序列化传输通讯**。
->2. JSI：将C++中的常用类型、定义的对象和函数 映射到JS中，支持JS随时调用C++中方法，有更高的性能、更低的通信开销（不需要再~~异步进行序列化/反序列化传输通讯~~，可以同步直接调用方法、传输多种类型数据）。并且支持其他JS引擎。
->- `postMessage`实现通讯的方案，不影响底层实现是：`桥协议`的异步进行序列化/反序列化传输通讯 或 JSI实现。
+>1. `桥协议` 让 JS 和 C++ **异步传消息**，发送前序列化，收到后反序列化。
+>2. JSI 把 C++ 的类型、对象、函数映射到 JS。JS 能同步调用 C++ 方法，直接传多种类型的数据，少了来回序列化的开销。也能接其他 JS 引擎。
+>- 看见 `postMessage` 只能知道怎么发消息。底层既可能走桥协议，也可能用 JSI。
 >
 >约定：本篇内容中描述`桥协议`的部分，都可以用这些新技术替代。
 
@@ -46,7 +46,7 @@
 >>还有其他JS引擎：SpiderMonkey、Rhino、Hermes等。
 ></details>
 
-Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、JS进行业务开发。
+Native 提供 WebView，前端用 HTML、CSS、JS 写业务。
 
 >小程序是WebView+Native的双线程模型。
 
@@ -58,7 +58,7 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
 
     1. 以本地协议`file`方式访问Native内部资源。
 
-        - 可以把前端要用的静态资源放到客户端本地（如：字体文件），本地页面通过类似`file:///android_asset/fonts/myFont.ttf`引用。
+        - 字体等静态资源可放客户端本地，e.g. `file:///android_asset/fonts/myFont.ttf`。
     2. 以远程`URL`方式访问线上资源（http/https）。
     3. 增量替换机制（不依赖发包更新）
 
@@ -72,9 +72,9 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
 
     1. 针对产品功能性页面：
 
-        用本地协议`file`方式打开客户端包内.html（.js、.css、图片等都在客户端包内）。
+        用 `file` 打开客户端包里的 HTML，JS、CSS、图片等也一起打包。
 
-        - `file`打开的页面直接发起请求可能会有跨域问题，可以用客户端接口代理的方式请求服务端数据。
+        - 本地页面直接请求可能跨域，可让客户端接口代理请求。
     2. 针对运营活动页面：
 
         用远程`URL`方式请求。
@@ -95,35 +95,35 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
     >    1. 全局的方法名 -> 客户端调用`window.方法名(JSON数据)`
     >    2. 匿名函数 -> 客户端调用`(匿名函数(JSON数据))`
     >2. WebView无法判断是否安装了其他App。
-    >3. 可以通过`查看注入的全局方法`、或`客户端调用回调函数`（、或`navigator.userAgent`）来判定页面是否在具体App内打开。
-    >4. `桥协议`仅在App内部起作用；`自定义URL Scheme`是系统层面，所以可以额外针对跨App起作用（如：分享去其他App）；iOS的**通用链接**使用与App建立关联的HTTP(S)网址。
-    >5. `桥协议`、`自定义URL Scheme`方式的Native和WebView交互需要时间，对时效性很高的操作会有问题；JSI允许直接同步调用，实际是否异步取决于接口。
-    >6. 对前端操作（如：跳转`自定义URL Scheme`、全局方法调用）的监听拦截，都需要和客户端确认是否支持，以客户端描述为准。
+    >3. 要判断是否在某个 App 内，看注入的全局方法、客户端回调或 `navigator.userAgent`。
+    >4. `桥协议` 只在 App 内用。`自定义URL Scheme` 由系统处理，能跨 App 分享。iOS **通用链接**用和 App 关联的 HTTP(S) 地址。
+    >5. 桥协议、URL Scheme 传消息都要时间，时效要求高时要留意。JSI 能同步调用，具体看接口。
+    >6. 客户端能否拦截跳转、全局方法调用等操作，要提前和客户端确认。
 
-    1. `桥协议`：Native注入全局方法至WebView的`window`，若WebView调用则触发Native行为。
+    1. `桥协议` 由 Native 往 WebView 的 `window` 注入方法，页面调用它触发 Native 操作。
 
         >1. 客户端注入方式：javascript伪协议方式`javascript: 代码`。
         >2. 注入JS代码可以在创建WebView之前（`[native code]`）或之后（全局变量JS注入）。
         >- 若注入的方法为`undefined`，则认为不在此App内部。
-    2. `自定义URL Scheme`：监听拦截跳转（`<iframe>`或`<img>`设置`src`、点击`<a href>`、调用`window.location.href =`），触发Native行为。
+    2. `自定义URL Scheme` 靠 Native 拦截跳转。e.g. 设 `<iframe>`、`<img>` 的 `src`，点 `<a href>`，或给 `window.location.href` 赋值。
 
         ><details>
         ><summary><code>URL Scheme</code></summary>
         >
-        >是iOS和Android提供给开发者的一种WAP唤起Native App方式（客户端用DeepLink、Deferred Deeplink实现）。Android应用在AndroidManifest.xml中注册自己的Scheme；iOS应用在App属性中配置。典型的URL Scheme：`myscheme://my.hostxxxxxxx`。
+        >网页用 Scheme 唤起 App，e.g. `myscheme://my.hostxxxxxxx`。客户端用 DeepLink、Deferred Deeplink 处理。Android 在 AndroidManifest.xml 注册 Scheme，iOS 在 App 属性里配置。
         ></details>
 
-        >1. 客户端可以监听拦截任何行为（如：`console`、`alert`）。相对于注入全局变量，监听拦截方式可以隐藏具体JS业务代码，且不会被重载，方便针对不可控的环境。
+        >1. 客户端还能拦截 `console`、`alert` 等。相比注入全局变量，拦截逻辑可藏在客户端，不会被页面重写。
         >2. 有些App会设置允许跳转的其他App的白名单或黑名单（记录其他APP的Scheme），如：微信白名单。
         >3. 除了增加回调函数且被客户端调用，否则无法准确判定是否在此App内部。
         >4. 跨App使用`自定义URL Scheme`，其后面的字符串要产生的行为仅目的App能理解。
-        >5. 快速触发多次`自定义URL Scheme`，有时仅有最后一个产生效果。e.g. 用`window.location.href`快速触发多次，仅有最后一次跳转信息能够传递给客户端。
-        >6. 想要实现这样的功能："关闭当前WebView，然后执行某功能"，若用`window.location.href`等触发`自定义URL Scheme`方式给客户端监听拦截，则可能WebView实例关闭后，跳转无法发出、因此无法被客户端获取（类似：异步的`XMLHttpRequest`会随WebView实例关闭而被忽略）。可以尝试换用`桥协议`。
+        >5. 短时间内多次触发 Scheme，可能只传到最后一次，e.g. 连续改 `window.location.href`。
+        >6. 想“关闭 WebView 后再执行某功能”，别等 WebView 关了才跳转。和异步 `XMLHttpRequest` 一样，跳转可能来不及发出。试试先用桥协议通知客户端。
 
         1. JS触发
 
-            1. iOS8-支持`<iframe src="自定义URL Scheme">`和`window.location.href="自定义URL Scheme"`跳转；iOS9+不支持 ~~`<iframe>`~~，仅支持`window.location.href="自定义URL Scheme"`跳转
-            2. iOS9+的Universal links（通用链接），通过关联域名将符合条件的网页链接交给已安装的App处理；未安装时在浏览器打开同一网址。打开方式还受来源及用户选择影响。
+            1. iOS 8 及以前可用 `<iframe src="自定义URL Scheme">` 或 `window.location.href="自定义URL Scheme"`。iOS 9+ 用后者。
+            2. iOS 9+ 支持 Universal Links（通用链接）。关联域名后，已安装的 App 可以接管符合条件的链接，没安装就在浏览器打开原网址。还要看打开来源和用户选择。
 
                 >需要HTTPS域名配置、iOS设置等其他端配合。
 
@@ -132,7 +132,7 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
 
             - <details>
 
-                <summary>使用自定义URL Scheme唤起APP，若页面没有被隐藏则认为未安装App，从而重定向至落地页/下载地址</summary>
+                <summary>Scheme 唤起 App 后，页面一直没隐藏就跳到落地页或下载地址。这只能推测是否安装。</summary>
 
                 1. 方法一（推荐）：
 
@@ -175,7 +175,7 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
                     ```
                 2. 方法二：
 
-                    >原理：浏览器非激活时，定时器执行时间会变慢/主线程被占用，所以会大于定时器时间之后才执行定时器内回调。
+                    >浏览器退到后台时，定时器可能变慢。主线程忙也会让回调晚执行。
 
                     ```js
                     // 尝试跳转URL Scheme
@@ -202,12 +202,12 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
             1. iOS：应用宝页面支持跳转至目标APP的App Store
             2. Android：应用宝页面支持下载/打开目标APP
 
-                1. 在腾讯系APP中能识别是否安装了目标APP；在其他APP中无法判断。
-                2. 填写`android_schema`可以传递信息至目标APP：腾讯系APP打开目标APP后会带着信息；其他APP会先触发一次信息。
+                1. 这里测的腾讯系 App 能判断目标 App 是否安装，其他 App 不行。
+                2. `android_schema` 给目标 App 传参。腾讯系 App 打开时带上参数，其他 App 会先触发一次。
 
-                - 不用安装应用宝就支持打开目标APP功能；下载是去应用宝下载（会先要求安装应用宝APP）。
+                - 打开目标 App 不用装应用宝。下载走应用宝，会先要求安装它。
 
-            >直接打开在聊天界面的URL，会有诸多限制，如：无法拉起APP、分享的URL不是卡片而是纯文本 等。打开 分享的卡片、二维码扫描 的网址，才有更多页面权限。
+            >聊天里直接点 URL，可能拉不起 App，分享出去也可能只有纯文本。点分享卡片或扫码打开，页面权限通常更多。
 
             - 拼接应用宝下载/打开目标APP的链接：
 
@@ -227,7 +227,7 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
 
             1. 方案一：
 
-                仅一个「打开App」按钮，包含先尝试打开App、然后尝试下载App（使用自定义URL Scheme唤起APP，若页面没有被隐藏则认为未安装App，从而重定向至下载地址）
+                只放一个「打开 App」按钮。先用 Scheme 唤起，页面没隐藏就跳下载地址。
 
                 >e.g. <https://kg.qq.com/>
             2. 方案二：
@@ -302,91 +302,81 @@ Hybrid底层依赖Native提供的容器（WebView），上层使用HTML、CSS、
         >```
         ></details>
 
-    >接口设计可以带有「透传数据」：前端调用客户端方法时多传一个透传参数，之后客户端异步调用前端方法时带着这个参数的值。
+    >接口可加「透传数据」。前端调用时多传一个参数，客户端异步回调时原样带回来。
 
     4. 以 全双工通讯协议 作为桥梁通信，如：前端的websocket，客户端启动在后台的通信服务。
     5. RN前端和`<WebView>`组件通信：`postMessage`。
-
-        >`postMessage`实现通讯的方案，不影响底层实现是：`桥协议`的异步进行序列化/反序列化传输通讯 或 JSI实现。
-2. 根据WebView的[错误处理机制](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#错误处理机制)统计用户在WebView遇到的bug。
-3. [WebView调试](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/代码调试相关/README.md#webview调试)
+2. 根据WebView的[错误处理机制](../JS学习笔记/README.md#错误处理机制)统计用户在WebView遇到的bug。
+3. [WebView调试](../代码调试相关/README.md#webview调试)
 4. 分享到其他App
 
-    1. 通过JS触发Native App之间的切换分享（自己Native内可用`桥协议`，任意App均要起作用只能用`自定义URL Scheme`）。
+    1. JS 触发分享。自家 App 可走桥协议，跨 App 可用目标 App 支持的自定义 URL Scheme。
     2. 带分享信息参数去访问目标App提供的分享URL。
-5. [响应式页面解决方案](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/响应式相关.md#响应式页面解决方案)
-6. 客户端内的前端页面，添加半屏弹窗策略：
+5. [响应式页面解决方案](../HTML+CSS学习笔记/响应式相关.md#响应式页面解决方案)
+6. 多个页面要共用半屏弹窗，e.g. 接口返回同一错误码，统一弹提示。
 
-    针对通用的逻辑，要给多个前端页面添加半屏弹窗逻辑。如：某个后台接口返回错误码，统一弹出半屏弹窗。
-
-    1. 提前注入弹窗DOM和逻辑，需要触发时调用。
-    2. 需要触发时动态注入弹窗DOM和逻辑，再调用。
-    3. 新制作一个前端的弹窗页面，需要触发时在原页面上层覆盖这个半屏弹窗页面。
-    4. 客户端提供bridge或Scheme用于弹出客户端的弹窗，需要触发时唤起客户端的弹窗。
+    1. 提前注入弹窗 DOM 和逻辑，用时调用。
+    2. 用时再注入并调用。
+    3. 单独做半屏弹窗页，盖在原页面上。
+    4. 用 Bridge 或 Scheme 唤起客户端弹窗。
 
 ### 前端-客户端协议方案（前端方向）
-1. js调用App的中间层代码，兼容实现`不同平台、不同App、环境准备成功与否`的逻辑
+1. JS 统一封装调用入口，处理平台、App 差异和环境是否就绪。
 
     1. 支持：主动调用、事件通知、URL scheme
     2. 支持：新App低成本接入
-2. 限制js调用的入参和出参（回调函数的类型 或 返回Promise的类型），参数结构统一
+2. 统一入参、回调参数和 Promise 返回值的结构。
 
     0. 协议规范（强类型）
     1. 客户端返回的错误码规则（错误码决定错误类型，如：调用未注册接口、导致crash、参数问题）
     2. js错误兜底（`try-catch`、超时时间），错误码处理（如：提示版本问题、提示升级、静默失败无反馈）
 3. 接口文档，如何根据代码自动生成（jsdoc、typedoc）
 
-    1. 接口demo调试页面 支持 页面实时运行的代码编辑体验（参考[ant-design](https://github.com/ant-design/ant-design)：利用[sandpack](https://github.com/codesandbox/sandpack)）
-4. *3端之间 降低沟通成功、提高变更同步效率
+    1. 调试页可以边改示例边运行，参考 [ant-design](https://github.com/ant-design/ant-design) 用的 [sandpack](https://github.com/codesandbox/sandpack)。
+4. 三端怎么同步协议变更？
 
-    控制唯一的修改入口（前端、iOS、Android，仅选其一），由某一端人员定义协议，自动生成3端接口代码
-5. *接口成功率监控、告警，异常上报
-6. *流程接入工程化
+    前端、iOS、Android 选一端维护协议，自动生成三端接口代码。
+5. 监控接口成功率，异常时上报、告警。
+6. 把这些步骤接入工程流程。
 
 ### WebView性能
 >参考：[WebView性能、体验分析与优化](https://tech.meituan.com/2017/06/09/webviewperf.html)。
 
 1. 移动端技术演进：Native -> Hybrid -> Native容器 -> 自绘
 
-    1. Native App
-
-        1. 高成本开发
-        2. 原生性能体验
-        3. 依赖发包更新
+    1. Native App 体验流畅，开发成本高，更新要发包。
     2. WebView的页面
 
-        1. 低成本开发、高效率、一套代码跨平台复用（因为就是输出页面）
-        2. 性能不及原生应用（因为要初始化WebView，[前端「增量」原则](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/README.md#前端增量原则)决定）
+        1. 一套页面跨平台，开发快、成本低。
+        2. 性能不及原生应用（因为要初始化WebView，[前端「增量」原则](../前端内容/README.md#前端增量原则)决定）
         3. 不依赖Native发包更新（注意避免违反苹果的热更新条款）
 
     ![原生实现 VS. 页面实现](./images/webview-1.png)
 
     3. Native容器方案
 
-        以Weex（已掉队）和RN最具代表，原理类似，上层JS利用Vue/React框架维护虚拟节点，通过bridge（或JSI等优化）与Native通信，最终在Native渲染组件。
+        e.g. Weex、RN。JS 用 Vue、React 维护虚拟节点，经 Bridge 或 JSI 和 Native 通信，由 Native 渲染组件。
 
-    >Native容器方案 与 自绘方案，就目前而言没有谁优谁劣：对于Native容器方案来说，更多的是代表了研发效率与动态性；对于Flutter这类框架而言，虽然实现了高性能、多端一致的自绘，但却缺少一套较为完备的动态化方案。
+    >Native 容器方便快速开发、动态更新。Flutter 这类自绘方案在性能、跨端一致性上有优势，动态更新的选择少些。
 
     4. 自绘方案
 
-        客户端只需提供一个画布，框架自带渲染引擎在画布上进行UI渲染和逻辑（不需要客户端帮忙渲染，因此不需要RN那样的一层Bridge进行JS和Native的通信数据转发，渲染效率更高）。
+        客户端给画布，框架自己画 UI，省去通过 Bridge 把渲染指令逐条转给原生控件的开销。
 
-        >e.g. Flutter：既不使用WebView，也不使用操作系统的原生控件。原生系统提供2D画布（`Canvas`），Flutter使用自己的高性能渲染引擎Skia在画布上绘制Widget。这样不仅可以保证在Android和iOS上UI的一致性，而且可以避免因对原生控件依赖而带来的限制及高昂的维护成本。
+        >e.g. Flutter 用 Skia 渲染时，在系统给的 2D 画布（`Canvas`）上画 Widget。少依赖 WebView 和原生控件，Android、iOS 更容易保持一致。
 2. WebView启动流程
 
     ![WebView启动流程](./images/webview-2.png)
 
-    1. 相对于Native App的流畅体验，WebView的页面瓶颈一般都卡在**WebView实例初始化**，可能导致App卡顿、页面加载缓慢。
-
-        WebView的初始化、保持，占用较多内存。
-    2. 与浏览器不同，App中打开WebView的第一步并不是建立连接，而是启动浏览器内核。
-    3. 除了[网站性能优化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/README.md#网站性能优化)之外，能提升体验的办法基本要让Native配合调整（页面能做的不多，主要靠客户端开发投入，具体方案可查看：[WebView性能、体验分析与优化](https://tech.meituan.com/2017/06/09/webviewperf.html)）。
+    1. 常见瓶颈是**初始化 WebView**。启动时可能卡顿、页面加载慢，保留实例又占内存。
+    2. App 打开 WebView，要先启动浏览器内核，再建立连接。
+    3. 前端先做 [网站性能优化](../前端内容/README.md#网站性能优化)。启动、复用等优化要和 Native 一起做。[WebView性能、体验分析与优化](https://tech.meituan.com/2017/06/09/webviewperf.html)
 
 ---
 ## 其他语言2Native
-前端编写的代码，通过中间的`其他语言2Native`之类的方式（bridge）转换为原生App代码运行，原生App代码也会通过`Native2其他语言`（bridge）回调前端编写的代码。
+前端通过桥（`其他语言2Native`）调用原生代码，App 再通过桥（`Native2其他语言`）回调前端。
 
 如：Dart2Native、React Native2Native、Weex2Native。
 
-1. [其他语言2Native调试](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/代码调试相关/README.md#其他语言2native调试)
-2. [适配布局（与设计师协作思路）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/还原设计稿/README.md#适配布局与设计师协作思路)
+1. [其他语言2Native调试](../代码调试相关/README.md#其他语言2native调试)
+2. [适配布局（与设计师协作思路）](../还原设计稿/README.md#适配布局与设计师协作思路)

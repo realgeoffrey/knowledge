@@ -9,34 +9,33 @@
 ><details>
 ><summary>时区（Time Zone） !== 偏移量（Offset）</summary>
 >
->1. 时区：[`IANA时区标识符，如"America/New_York"`](https://www.iana.org/time-zones)，时区指定的地区可以查询出一个或多个偏移量（是否处于夏令时）
->2. 偏移量：一个数字（或字符串），表示特定日期/时间值比UTC早或晚多少，如：`'+0800'`、`'GMT-0800'`
+>1. 时区包含一个地区的历史时间规则和夏令时信息。用 [`IANA时区标识符，如"America/New_York"`](https://www.iana.org/time-zones) 表示。
+>2. 偏移量只说某一刻当地比 UTC 早或晚多少，e.g. `'+0800'`、`'GMT-0800'`。
 >
->重要区别：时区是地理概念，包含历史规则和夏令时信息；偏移量只是数字，不包含历史信息。同一时区在不同时间可能有不同的偏移量（由于夏令时）。
+>同一个时区，夏天和冬天的偏移量可能不同。只知道偏移量，也推不出时区。
 ></details>
 
 >[一文读懂全球化系统中的日期时间处理问题](https://mp.weixin.qq.com/s/0FM16km2qLUAaMyu4yf_6A)
 
-1. 在A时区存储时间，在A或其他时区展示，期望展示正确的绝对时间：
+1. 各地要看到**同一时刻**，怎么存？
 
-    1. 方案一：时间戳（时间戳与时区无关，是一个绝对时间，一个时间戳在不同时区表达含义不会改变）
+    1. 存时间戳。换时区不改变它代表的时刻。
     2. 方案二：包含偏移量的时间字符串（e.g. `"2019-06-10T14:48:05.123+09:00"`、`"2019-06-10T14:48:05.123Z"`、`'Mon, 25 Dec 1995 13:30:00 GMT+0800'`、`'2008-01-02 01:00:00 +0530'`）
-    - 额外产生问题（feature）：（若不做额外处理、直接`new Date(传参)`，则）不同时区看到的时间不同（因为时间戳相同，但展示的时区不同导致偏移量不同）
-2. 在A时区存储时间，在A或其他时区展示，期望展示同一个时间刻度：
+    - 同一个时间戳，用 `new Date(传参)` 后按本地时间显示，看到的钟点可能不同。
+2. 各地都要显示**同一个钟点**，e.g. 选了 1 点，换个地区打开也要显示 1 点。
 
-    1. 方案一：不包含时区、不包含偏移量的时间字符串（e.g. `2012-11-04T01:00:00`）（不能也不需要进行偏移，表示某个固定时区或固定偏移（如：UTC+0或服务端时区）的时间刻度）
-    2. 方案二：客户端存时间戳要偏移到某个固定时区或固定偏移量（如：UTC+0或服务端时区）、取出的时间戳也要逆向偏移（~~有漏洞：请求参数可以修改，js代码可以修改，时间戳由客户端处理和决定 有风险。但没有其他更好方案~~）
+    1. 存不带时区、偏移量的字符串，e.g. `2012-11-04T01:00:00`。双方约好按固定时区或偏移量（如服务端时区、UTC+0）理解，显示时不换算。
+    2. 接口只能传时间戳，客户端就按约定偏移后存，取出时反向偏移。JS 和请求参数都能改，服务端不能盲信客户端算出的值。
 
-        e.g. 假设客户端是UTC+8，获取`2024-05-28 0:0:0 UTC+8`是时间戳`x`，若要偏移成UTC+0时间刻度一致的`2024-05-28 0:0:0 UTC+0`则要存时间戳`x + 8*1000*60*60`；服务端取回的`y`表示UTC+0的`2024-05-28 0:0:0 UTC+0`，若直接在UTC+8的客户端`new Date(y)`则会展示`2024-05-28 8:0:0 UTC+8`，因此若要展示0点时间刻度，则要逆向偏移`new Date(y - 8*1000*60*60)`再去修改时间字符串后面的UTC字段。
+        e.g. 客户端在 UTC+8，2024-05-28 零点的时间戳是 `x`。要存成 UTC+0 的同日零点，传 `y = x + 8*1000*60*60`。直接 `new Date(y)` 在 UTC+8 显示早上 8 点。要显示零点，先 `new Date(y - 8*1000*60*60)`，再按约定标注 UTC 字段。
 
-    - feature：存和取 都是针对某个固定时区或固定偏移量进行，并不是客户端系统时区。如：客户端选择1点，其含义是某个固定时区或固定偏移量（如：UTC+0或服务端时区）的1点，服务端返回的时间戳也要处理展示成1点。
+    - 这里的 1 点按双方约定的时区或偏移量解释，别跟着客户端系统时区走。
 
     ><details>
     ><summary>e.g. Vue中使用Element UI日期选择器处理时区</summary>
     >
     >0. 前、后端以某个确定时区或偏移量为准
-    >1. 时间选择器展示的时间 <-（正向）偏移（逆向）-> 进出时间选择器的值 === 后端的值
-    >2. 针对`<el-date-picker>`，以下实现：参数传递和原组件一致，仅在原组件外做一层对输入输出值的偏移逻辑
+    >1. 包一层 `<el-date-picker>`，参数照传。输入时把后端的值换成选择器显示的时间，输出时反向换回，前后端的值保持一致。
     >
     >    注意：以下示例基于Vue 2和Element UI。Vue 3和Element Plus的API略有不同，但思路一致。
     >
@@ -223,10 +222,9 @@
     >        </details>
     >    2. 注意
     >
-    >        1. `picker-options`改为时区版本（不能直接用`Date`逻辑，要进行偏移）
-    >        2. 前端初始化值不能直接用`Date`逻辑，要进行偏移
-    >        3. 以上实现去除了.today样式、隐藏了「此刻」按钮
-    >        4. 后端的值若不经过时间选择器（处理了输入输出的偏移）而直接展示，则需要先偏移后再展示
+    >        1. `picker-options` 和前端初值都要做同样的偏移，不能直接用本地 `Date`。
+    >        2. 示例去掉了 `.today` 样式，隐藏「此刻」按钮。
+    >        3. 没经过选择器的后端值，显示前也要偏移。
     >
     >            ```js
     >            import moment from 'moment-timezone';
@@ -234,35 +232,30 @@
     >            // 支持 时间戳、不包含偏移量的时间字符串（'YYYY-MM-DDTHH:mm:ss.SSS'）、包含偏移量的时间字符串（'YYYY-MM-DDTHH:mm:ss.SSSZ'）
     >            function format(date, type = 'YYYY-MM-DD HH:mm:ss', config = { name: '', utcOffset: '' }) {    // config:{ name: 'America/New_York', utcOffset: 'UTC-04:00' }
     >              const { name, utcOffset } = config;
-    >              if (name) {
-    >                if (!date) return moment.tz(name).format(type);
-    >                return moment.tz(date, name).format(type);
-    >              } else if (utcOffset) {
-    >                if (!date) return moment().utcOffset(utcOffset).format(type);
-    >                if (typeof date === 'string') {
-    >                  // 判断字符串是否包含时区偏移信息
-    >                  const hasOffset = /[+-]\d{2}:?\d{2}$/.test(date) || /Z$/.test(date);
-    >
-    >                  // 若包含偏移量的字符串
-    >                  if (hasOffset) {
-    >                    return moment(date).utcOffset(utcOffset).format(type);
-    >                  }
-    >                  // 否则不包含偏移量的字符串
-    >                  const tenantDateStr = moment(date).format(`YYYY-MM-DDTHH:mm:ss.SSS${utcOffset.replace('UTC', '')}`);
-    >                  return moment(tenantDateStr).utcOffset(utcOffset).format(type);
+    >              // 时间戳0也有意义。若用!date判断，就变成当前时间了。
+    >              if (date == null || date === '') date = Date.now();
+    >              if (name) return moment.tz(date, name).format(type);
+    >              if (utcOffset) {
+    >                if (typeof date === 'string' && !/(?:[+-]\d{2}:?\d{2}|Z)$/i.test(date)) {
+    >                  // 没带偏移量，传入几点就是目标偏移量下的几点
+    >                  return moment.utc(date).utcOffset(utcOffset, true).format(type);
     >                }
     >                return moment(date).utcOffset(utcOffset).format(type);
     >              }
-    >              if (!date) return moment().format(type);
     >              return moment(date).format(type);
     >            }
+    >
+    >            console.assert(format(0, undefined, { name: 'UTC' }) === '1970-01-01 00:00:00');
     >            ```
     ></details>
 
-    - 实行 夏令时（Daylight Saving Time，DST，夏时制） 制度的地区：会随着日期变化 而返回不同偏移量；每年有前后各1小时无法选中的时间（夏令时改变时间的临界点）。
+    - 夏令时（Daylight Saving Time，DST，夏时制）。以纽约为例
+
+        1. 往前拨（2025-03-09），`01:59:59`的下一秒是`03:00:00`。当天选不到凌晨2点半。
+        2. 往回拨（2012-11-04），`01:59:59`的下一秒又回到`01:00:00`。当天选凌晨1点，选的是第1次还是第2次？
 
         ><details>
-        ><summary>因此偏移量每次都要计算，而不能缓存着偏移量。</summary>
+        ><summary>因此要根据所选日期、时间算偏移量，不能把今天的偏移量缓存下来给其他日期用。</summary>
         >
         >e.g. 美国某地在`2025年03月9日的02:00`进行夏令时切换：
         >
@@ -272,12 +265,12 @@
 
 - 各种相关时间表达方式能够获取的信息
 
-    1. （不包含时区、不包含偏移量的时间字符串）`2012-11-04T01:00:00`：时间刻度
-    2. （包含偏移量的时间字符串）`2012-11-04T01:00:00-04:00`：时间刻度+偏移量（推算不出~~时区~~）
-    3. 时间戳：若确定时区或偏移量后，则可以获得时间刻度（因此不同时区或不同偏移量会得出不同时间刻度，默认可以取本地的时区或取UTC+0偏移量）
-    4. 时间戳+时区（`IANA时区标识符，如"America/New_York"`）：**（地区+）时区+时间刻度+偏移量**
+    1. `2012-11-04T01:00:00` 只知道钟点，没有时区和偏移量。
+    2. `2012-11-04T01:00:00-04:00` 多了偏移量，能确定时刻，推不出时区。
+    3. 时间戳确定时刻。选定时区或偏移量，才知道显示几点，e.g. 按本地时间或 UTC+0 显示。
+    4. 时间戳 + 时区（e.g. `America/New_York`），可以算出当地钟点和当时的偏移量。
 
-        >因为有夏令时/冬令时的原因，所以时区算出的偏移量是会根据时间戳不同而变化。
+        >有夏令时的地区，偏移量要按这个时间戳算。
 
         <details>
         <summary>e.g.</summary>
@@ -288,7 +281,7 @@
         moment(1741505400000).tz('America/New_York').format()
         ```
         </details>
-    5. （包含偏移量的时间字符串）`2012-11-04T01:00:00-04:00`+时区：包含偏移量的时间字符串 等价于 时间戳，因此等于上一条 **（地区+）时区+时间刻度+偏移量**
+    5. `2012-11-04T01:00:00-04:00` + 时区，和上一条一样。带偏移量的字符串已经能确定时间戳。
 
         <details>
         <summary>e.g.</summary>
@@ -299,33 +292,43 @@
         moment('2025-03-09T02:30:00-05:00').tz('America/New_York').format()
         ```
         </details>
-    6. （不包含偏移量的时间字符串）`2012-11-04T01:00:00`+时区：若表达的是时区下的时间刻度，则可以算出时间戳，因此等于（上）上一条 **（地区+）时区+时间刻度+偏移量**
+    6. `2012-11-04T01:00:00` + 纽约时区，还差 **是哪一次凌晨 1 点**。Moment Timezone 默认取第一次。要第二次，把偏移量也传进去。
 
         <details>
         <summary>e.g.</summary>
 
         ```js
-        // 时间刻度+目标时区的偏移量（不换算时间刻度，但会保证处理夏令时正确）
-        moment.tz('2025-03-09T02:30:00','America/New_York').format()       // -> '2025-03-09T03:30:00-04:00'
-        // moment对象换算成目标时区后的结果，保持时间戳不变
-        moment('2025-03-09T02:30:00').tz('America/New_York').format()      // -> '2025-03-08T13:30:00-05:00'
-        // 强制设定 时间刻度+目标时区的偏移量（不换算时间刻度，不处理夏令时因此会产生时间刻度不存在问题）
-        moment('2025-03-09T02:30:00').tz('America/New_York',true).format() // -> '2025-03-09T02:30:00-05:00'
+        const zone = 'America/New_York';
+        const first = moment.tz('2012-11-04T01:00:00', zone);
+        const second = moment.tz('2012-11-04T01:00:00-05:00', zone);
+        first.format();  // '2012-11-04T01:00:00-04:00'
+        second.format(); // '2012-11-04T01:00:00-05:00'
+        console.assert(second.valueOf() - first.valueOf() === 3600000);
 
-        // 但就算输入不存在的时间刻度，也可以正常解析
-        moment('2025-03-09T02:30:00').tz('America/New_York',true).valueOf() ===
-        moment.tz('2025-03-09T02:30:00','America/New_York').valueOf() ===
-        moment('2025-03-09T02:30:00-05:00').valueOf()
+        // 再看选了一个不存在的凌晨2点半会怎样
+        const str = '2025-03-09T02:30:00';
+        const a = moment.tz(str, zone); // 当作纽约的2点半，往后顺延1小时
+        a.format(); // '2025-03-09T03:30:00-04:00'
+
+        // 若直接用moment(str)，就取决于本机时区。这里指定是上海的2点半
+        const shanghai = moment.tz(str, 'Asia/Shanghai');
+        shanghai.clone().tz(zone).format(); // '2025-03-08T13:30:00-05:00'（时间戳不变）
+        const b = shanghai.clone().tz(zone, true); // 强行保留时间刻度
+        b.format(); // '2025-03-09T02:30:00-05:00'（纽约当天没有这个时间）
+
+        const c = moment(str + '-05:00');
+        // 展示不同，时间戳却相同。连写2个===，第1次比较完就变成布尔值了。
+        console.assert(a.valueOf() === b.valueOf() && b.valueOf() === c.valueOf());
         ```
         </details>
 
-    >时间信息等价：`包含偏移量的时间字符串` 等价于 `时间戳` 等价于 `Date对象`
+    >只看同一时刻，带偏移量的时间字符串、时间戳、`Date` 对象等价。
 
     ><details>
     ><summary>moment的相关方法</summary>
     >
-    >1. `moment(...)`是本地模式。不明确的输入（没有偏移量）被假定为本地时间。明确的输入（带偏移量）调整为本地时间。
-    >2. `moment.utc(...)`是 utc 模式（所有显示方式都将以 UTC 时间显示，而不是本地时间）。不明确的输入（没有偏移量）假定为 UTC。明确的输入调整为 UTC。
-    >3. `moment.parseZone(...)`保留传入的输入区（解析字符串，但将生成的 moment对象 保存在固定偏移时区中，并在字符串中提供偏移量）。不明确的输入（没有偏移量）假定为 UTC。
+    >1. `moment(...)` 按本地时间显示。没带偏移量就当本地时间，带了就转成本地时间。
+    >2. `moment.utc(...)` 按 UTC 显示。没带偏移量就当 UTC，带了就转成 UTC。
+    >3. `moment.parseZone(...)` 保留输入的固定偏移量。没带偏移量就当 UTC。
     >4. （[moment-timezone](https://github.com/moment/moment-timezone)）`moment.tz(...)`可以解析特定时区的输入。
     ></details>

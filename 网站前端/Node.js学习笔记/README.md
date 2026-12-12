@@ -33,7 +33,10 @@
 
 1. macOS或Linux的[nvm](https://github.com/nvm-sh/nvm)
 
-    >旧 Node.js 版本可能缺少 macOS arm64 官方二进制包。若项目必须在 Apple Silicon 上运行 x64 版本，可在已安装 Rosetta 的机器上打开[Rosetta模式](https://support.apple.com/en-hk/HT211861)：<https://github.com/nvm-sh/nvm/issues/2350>（任何应用：打开“应用程序”，右键 App → 显示简介，勾选：“使用 Rosetta 打开”，然后运行应用（记得用完后取消勾选）；终端：`arch -x86_64 zsh`进入临时会话，`exit`即可退出）。
+    >旧版 Node.js 可能没有 macOS arm64 官方包。Apple Silicon 必须跑 x64 时，先装 Rosetta，再开[Rosetta模式](https://support.apple.com/en-hk/HT211861)。<https://github.com/nvm-sh/nvm/issues/2350>
+    >
+    >- 临时终端用 `arch -x86_64 zsh`，`exit` 退出。
+    >- App 在“应用程序”里右键 → 显示简介 → 勾选“使用 Rosetta 打开”。用完取消勾选。
 
     ```shell
     nvm list-remote
@@ -69,7 +72,7 @@
 
 3. 项目锁定 Node 版本：优先 `package.json` 的 `engines`，`.nvmrc` 仅作 nvm 便捷
 
-    **更推荐**：在 `package.json` 写 `engines`，声明允许的 Node 版本范围（包管理器与文档常见；CI 需自行配置才会强制）：
+    在 `package.json` 的 **`engines`** 声明项目接受的 Node 版本范围。CI 要另配检查才会强制执行。
 
     ```json
     {
@@ -79,9 +82,9 @@
     }
     ```
 
-    >配合严格检查：npm 可在 `.npmrc` 写 `engine-strict=true`（或 `npm config set engine-strict true`），安装时版本不符会报错。Yarn Berry（v2+）默认不因 `engines` 失败，勿照搬该配置名。
+    >npm 在 `.npmrc` 设 `engine-strict=true`（或 `npm config set engine-strict true`），安装时版本不符就报错。Yarn Berry（v2+）默认不因 `engines` 失败，配置名也不同。
 
-    **`.nvmrc` 的作用**（以 [nvm-sh/nvm](https://github.com/nvm-sh/nvm) 为主）：读取项目根目录该文件后，本目录执行 `nvm use` / `nvm install` 无需再手写版本号。主要用于本地版本管理器切换，**不能替代** `engines`。nvm-windows 官方不支持 `.nvmrc`，仍需 `nvm use <版本号>`。
+    **`.nvmrc`** 给本地选具体版本。用[nvm-sh/nvm](https://github.com/nvm-sh/nvm)时，在项目根目录写好版本号，以后直接 `nvm use` 或 `nvm install`。nvm-windows 不支持这个文件，要写 `nvm use <版本号>`。
 
     ```shell
     # .nvmrc 选择 engines 范围内的主版本（精确复现时写完整的 x.y.z 版本号）
@@ -91,7 +94,7 @@
     nvm use       # 按 .nvmrc 切换
     ```
 
-    >推荐写法：`engines` = 允许范围（真相来源）；`.nvmrc` = 本地钉选版本（落在该范围内）。不要只写 `.nvmrc` 而不写 `engines`。
+    >两个一起写。`engines` 定范围，`.nvmrc` 从范围里挑一个。
 
 ### [n](https://github.com/tj/n)更新Node.js版本
 
@@ -144,7 +147,7 @@ npm（Node Package Manager）。
 
 1. `npm`CLI
 
-    >在任意命令后添加`-h`、`--help`查看当前命令的所有参数。在任意命令后添加`--verbose`查看完整日志；日志都可以在`~/.npm/_logs/`查看。
+    >命令后加 `-h` 或 `--help` 看参数，加 `--verbose` 看详细日志。日志文件在 `~/.npm/_logs/`。
 
     1. 制作
 
@@ -193,7 +196,7 @@ npm（Node Package Manager）。
 
             `npm publish [--tag <tag名，默认：latest>]`
 
-            >1. 标签tag 和 版本号version关系：发布时使用指定的 tag，省略时通常为 latest。一个 tag 同时只指向一个版本，可通过 dist-tag 调整，version可以没有tag（tag被删除 或 被新的version设置同名tag）。
+            >1. 发布时指定 tag，默认通常为 `latest`。一个 tag 同时只指向一个版本，用 `dist-tag` 调整。移走或删除 tag，旧版本可能就没有 tag 了。
             >2. 注意：设置源为npm的网站（`https://registry.npmjs.org/`）才可以推送到官方npm。
             >3. 交互式发布按 npm 登录流程完成双因素认证。自动化发布可使用受支持的 [trusted publishing](https://docs.npmjs.com/trusted-publishers/)。
         5. 「下线」
@@ -289,12 +292,12 @@ npm（Node Package Manager）。
 
                         - 带预发布后缀的版本号（如 `-beta`、`-alpha`、`-rc`）：
 
-                            语法上可写，但**难以用一段范围同时覆盖「某主版本下所有预发布版」**。可写死单一版本（如`3.0.0-beta.1`），或写范围如`>=0.13.0-0`（表示`0.13.0-*`的预发布版 + 正式版`>=0.13.0`），无法简洁表达「所有 x.x.x-*」。
+                            可锁定 `3.0.0-beta.1`。写 `>=0.13.0-0` 能匹配 `0.13.0-*` 和 `>=0.13.0` 的正式版，覆盖不了所有 `x.x.x-*`。一个范围很难囊括某个主版本下的全部预发布版。
 
                             ![npm版本](./images/npm.png)
                 2. `npm install [<@scope>/]<name>[@<tag>]`
 
-                    >显式指定版本号、标签或 semver 范围分别表示精确选择、跟随标签和按范围解析。npm 11 按名称添加新依赖时也会考虑包的 `engines.node`，裸包名与显式 `@latest` 的结果可能不同。[npm install](https://docs.npmjs.com/cli/v11/commands/npm-install/)
+                    >指定版本就装那一版，指定标签就跟标签，写 semver 范围就按范围选。npm 11 用裸包名新增依赖还会看 `engines.node`，结果可能和显式 `@latest` 不同。[npm install](https://docs.npmjs.com/cli/v11/commands/npm-install/)
 
                     1. 没有后缀，查找安装范围。
                     2. `@内容`
@@ -319,7 +322,7 @@ npm（Node Package Manager）。
 
             `npm update [-g] [<pkg>...]`
 
-            在满足 `package.json` 中版本范围的前提下，将依赖升级到最新版本，并把解析后的版本写入 `package-lock.json`（`package.json` 中的版本范围通常不会改变）。
+            在 `package.json` 允许的范围内更新到最新版本。改动写进 `package-lock.json`，声明范围通常不变。
 
             | 命令 | `npm update` | `npm install <pkg>@latest或@版本` |
             |------------------|---------------------------------|-------------------------------------------|
@@ -347,30 +350,18 @@ npm（Node Package Manager）。
 
         - `package-lock.json`
 
-            更新成功（`npm update`）或第一次安装（`npm install`）时生成，用以记录当前状态下实际安装的各个npm包的具体来源和版本号。执行 `npm install` 时，锁定版本若仍满足依赖声明就会复用，声明不匹配时会更新锁文件。
+            首次 `npm install` 生成，`npm update` 更新。它记下实际装了什么。下次安装时，锁定版本还满足依赖声明就复用，不满足才更新。
 
-            >1. 若使用lock机制，则应该将`package-lock.json`提交到版本控制。
-            >2. 若不使用lock机制，则应该把`package-lock=false`加入`.npmrc`，并把`.npmrc`提交到版本控制。
+            >用了锁文件就提交它。决定禁用时，在 `.npmrc` 写 `package-lock=false` 并提交配置。
 
             1. `version`：版本号
             2. `resolved`：软件包位置
             3. `integrity`：校验码
 
-            - 当一个库被作为依赖安装到其他项目中时，npm（以及yarn/pnpm）会完全忽略库的`package-lock.json`文件
+            - **库自己的锁文件约束谁？**
 
-                1. 发布到npm的库中的`package-lock.json`对安装不会产生任何影响（用户安装库时，npm会忽略库内的 lock 文件）
-                2. 只有库开发者 本地开发以及CI 会用到`package-lock.json`
-
-                >最终安装哪个版本的 依赖库，由 宿主项目（用户的项目）的package-lock.json + 库的dependencies 依赖扁平化算法决定。
-
-                - 风险：
-
-                    1. 开发环境依赖版本与用户环境不一致
-
-                        解决：固定依赖版本范围（用`~`或固定版本而不是 ~~^~~）
-                    2. 若不提交`package-lock.json`，则库开发者们的开发环境安装依赖版本不同
-
-                        解决：考虑始终提交`package-lock.json`用于开发环境一致；*若不提交，则需要通过其他方式（如在`package.json`中精确指定版本号，并依赖完善的测试流程）来管理开发环境的一致性*
+                1. 约束开发者和 CI。提交锁文件能让大家装到一致的版本。没提交，就得靠精确版本和测试把关。
+                2. 别的项目安装这个库时，npm、Yarn、pnpm 都忽略库里的 `package-lock.json`。实际版本看宿主项目的锁文件、库的 `dependencies` 和依赖布局。开发与用户环境可能不同，需要缩窄范围时可用 `~` 或固定版本。
         6. 安全审计（检测并修复依赖中的已知安全漏洞）
 
             1. `npm audit`：扫描依赖树，检查并报告已知安全漏洞
@@ -383,10 +374,10 @@ npm（Node Package Manager）。
 
             非`-`开头的参数可以忽略`--`而传递。e.g. `npm run gulp runCss`等价于：`npm run gulp -- runCss`
 
-            >执行的命令，优先找本地`node_modules/.bin`的命令，然后才找`$PATH`的命令（暂时未找到绕过**先找本地的**方法）。
+            >命令先查本地 `node_modules/.bin`，再查 `$PATH`。
         2. [npx](https://docs.npmjs.com/cli/v11/commands/npm-exec/)
 
-            npm 7 起，npx 由 npm exec 实现。请求的包在本地有匹配版本时可直接使用；缺少时可安装到 npm 缓存，并将其 bin 临时加入本次命令的 PATH。缓存可供后续调用复用。
+            npm 7 起，`npx` 由 `npm exec` 实现。先用本地匹配的版本，没有就可装到 npm 缓存，把 bin 临时加进本次命令的 PATH。下次能复用缓存。
         3. `npm exec -- <命令> [参数]`：用 `--` 区分 npm 的参数与要执行的命令。
         4. `npm init <initializer>` 会执行对应的初始化包。以下箭头表示两侧命令等价：
 
@@ -422,8 +413,8 @@ npm（Node Package Manager）。
 
         >[node_modules 困境](https://zhuanlan.zhihu.com/p/137535779)。
 
-        1. 安装依赖（`npm install`）是从（项目根目录）最外层往（引用处）最里层安装，若本层已经有同名但不同版本的库文件夹，则往里层尝试安装；
-        2. 引用依赖是从（引用处）最里层往（项目根目录）最外层引用，一旦找到库目录就检索完毕。
+        1. `npm install` 默认尽量把依赖放外层，遇到同名不同版本就往里放。
+        2. 代码找依赖方向相反，从引用处往外找，找到就停。
 
         <details>
         <summary>e.g.</summary>
@@ -519,7 +510,7 @@ npm（Node Package Manager）。
         配置`peerDependencies`行为的选项。
     7. `optionalDependencies`
 
-        如果一个依赖关系可以被使用，但你希望npm在找不到它或安装失败的情况下继续进行，那么你可以把它放在optionalDependencies对象中。optionalDependencies中的条目会覆盖dependencies中同名的条目，所以通常最好只放在一个地方。
+        允许找不到或装不上也继续安装的包，放进 `optionalDependencies`。它会覆盖 `dependencies` 里的同名项，写一处就够。
     8. `overrides`
 
         可以重写项目依赖的依赖，及其依赖树下某个依赖的版本号，进行包的替换。overrides 支持任意深度的嵌套。
@@ -527,7 +518,7 @@ npm（Node Package Manager）。
         >npm 只读取根项目的 overrides。Yarn 使用根 package.json 的 [resolutions](https://yarnpkg.com/configuration/manifest#resolutions)。现代 pnpm 可在根 pnpm-workspace.yaml 中声明 overrides，旧版项目也常用 package.json 的 pnpm.overrides。
     9. `bundleDependencies`
 
-        指定的包也将在发布或`npm pack`的时候一并被打包（当其他人使用这个包时，就可以直接使用打包在项目内的依赖，而不需要在通过包管理器去下载）。
+        执行 `npm pack` 或发布时把这些依赖一起打进包里，使用者不用再单独下载。
     10. `main`
 
         代码入口，默认：`index.js`。
@@ -546,7 +537,7 @@ npm（Node Package Manager）。
 
         可执行脚本，用`npm run 脚本名`执行。
 
-        - scripts的钩子（Hooks）机制（无需手动`npm run`就可触发；但也支持手动单独执行；`--ignore-scripts`忽略钩子触发）
+        - `scripts` 钩子通常自动触发，也能用 `npm run` 单独执行。`--ignore-scripts` 可跳过自动触发。
 
             1. 自定义脚本钩子（配对机制）
 
@@ -557,7 +548,7 @@ npm（Node Package Manager）。
                 >兼容性：Yarn@2+ 已废弃对自定义脚本的`pre/post`自动触发支持。
             1. 内置命令钩子（自动触发）
 
-                触发机制：与`npm install/publish/pack`等内置核心命令绑定（前后缀`pre<event>`、`post<event>` 或特殊的钩子`prepare`、`prepublishOnly`、`dependencies`）。
+                `npm install/publish/pack` 等内置命令会触发对应的 `pre<event>`、`post<event>` 或 `prepare`、`prepublishOnly`、`dependencies` 等特殊钩子。
 
                 执行方式：在对应的 npm 生命周期节点由系统自动触发。
 
@@ -710,7 +701,7 @@ npm（Node Package Manager）。
         `@scope/project-name`
 4. [`.npmrc`](https://docs.npmjs.com/cli/configuring-npm/npmrc)
 
-    `npm config set xxx=yyy` 默认写入用户配置。`--location=project` 写入项目配置，`--location=global` 写入全局配置。用 `npm config get xxx` 查看当前生效的值。
+    `npm config set xxx=yyy` 默认写用户配置，`--location=project` 写项目配置，`--location=global` 写全局配置。查生效值用 `npm config get xxx`。
 
     >`npm config ls -l`查看所有已有配置和默认配置。
 
@@ -743,8 +734,8 @@ npm（Node Package Manager）。
           "「别名」": "npm:「[<@scope>/]<pkg>[@<version>]」"
         }
         ```
-    3. 使用时，根据「别名」进入指定的版本中。例如依赖声明里同时写 `"chalk4": "npm:chalk@4"` 和 `"chalk5": "npm:chalk@5"`，在 ES module 中即可分别使用 `import chalk4 from "chalk4"` 与 `import chalk5 from "chalk5"`。
-2. 包装模块可声明指定版本的目标依赖，再从自己的公共入口导出功能。调用方引用包装模块的入口，不依赖 node_modules 的具体布局。
+    3. 按别名导入。e.g. 声明 `"chalk4": "npm:chalk@4"` 和 `"chalk5": "npm:chalk@5"` 后，分别写 `import chalk4 from "chalk4"`、`import chalk5 from "chalk5"`。
+2. 也可以写包装模块，让它依赖指定版本并导出功能。调用方只认公共入口，不用猜 `node_modules` 的目录结构。
 3. Monorepo
 
     各工作区可声明不同版本。物理布局及依赖提升取决于包管理器和配置。
@@ -756,12 +747,15 @@ npm（Node Package Manager）。
 
     1. npm@2-
 
-        直接按照包依赖的树形结构下载填充本地目录结构，嵌套的node_modules结构（嵌套地狱）。
+        依赖几层，`node_modules` 就嵌套几层。
     2. npm@3+
 
-        `扁平化嵌套`（副作用：~~不确定性~~、依赖分身、幽灵依赖）。尽量把依赖提升（hoist）到项目目录的node_modules（**幽灵依赖**），提升只能提升依赖的一个版本（不确定性，不确定提升哪个版本；之后`package-lock.json`解决，按照`package-lock.json`文件安装），后面再遇到相同包的不同版本，依然还是用嵌套的方式，可能相同版本在不同依赖位置嵌套安装多次（**依赖分身**）。
+        尽量把依赖提升（hoist）到顶层 `node_modules`。同名包在顶层只能放一个版本，冲突的版本仍往里放。`package-lock.json` 记录实际布局。
 
-        >一些安装方式（可能与引用不同版本或循环引用之类的有关），会导致没有把依赖包安装到node_modules顶层，而是直接安装到嵌套的内部。尝试：`npm i npm-package-i@0.0.13 vue-eslint-parser@9.4.2`，然后观察`eslint-plugin-vue`被安装到了/node_modules/npm-package-i/node_modules/，而没有平铺在最外层。
+        - **幽灵依赖**。别的包把 A 带到顶层，我没声明 A 却能用。下次安装布局一变就可能找不到。
+        - **依赖分身**。同一个版本在不同子目录里装了多份，运行时可能拿到不同实例。
+
+        >e.g. 执行 `npm i npm-package-i@0.0.13 vue-eslint-parser@9.4.2`，观察 `eslint-plugin-vue`。它可能装在 `node_modules/npm-package-i/node_modules/`，没有提升到顶层。
 2. yarn
 
     Yarn Classic 默认使用 node_modules 和依赖提升。现代 Yarn 默认使用 Plug'n'Play，通过映射表解析依赖，也可配置 nodeLinker 使用 node_modules。
@@ -769,19 +763,18 @@ npm（Node Package Manager）。
     >`yarn.lock`只包含版本锁定，并不确定依赖结构，需要结合`package.json`确定依赖结构。
 3. pnpm
 
-    pnpm install：项目直接依赖，作为软链接平铺安装在`./项目/node_modules` -> 真实依赖代码，从内容可寻址的 store 导入本地虚拟 store（可使用写时复制、硬链接或复制）（`./项目/node_modules/.pnpm`） -> 真实依赖内部 需要依赖其他仓库的，都通过 软链接 指向本地虚拟store。
+    `pnpm install` 从按内容存储的 store 把文件导入项目的虚拟 store（`node_modules/.pnpm`）。导入方式可以是写时复制、硬链接或复制。项目通过软链接找到这些包。
 
     1. hard link（硬链接）
 
-        store 以内容标识文件；同一文件系统上选择硬链接导入时，项目中的文件与 store 中的文件共享 inode。不同包版本中内容相同的文件也可复用。
+        同一文件系统可用硬链接。e.g. `ln A B` 后，A、B 两个名字对应同一个 inode（索引节点），指向同一份数据。删任一名字，另一个仍能访问。
 
-        >1. hard links指通过索引节点来进行连接。在 Linux 的文件系统中，保存在磁盘分区中的文件不管是什么类型都给它分配一个编号，称为索引节点号(Inode Index)。在 Linux 中，多个文件名指向同一索引节点是存在的。比如：A 是 B 的硬链接（A 和 B 都是文件名`ln A B`），则 A 的目录项中的 inode 节点号与 B 的目录项中的 inode 节点号相同，即一个 inode 节点对应两个不同的文件名，两个文件名指向同一个文件，A 和 B 对文件系统来说是完全平等的。删除其中任何一个都不会影响另外一个的访问。
-        >2. inode通过唯一的编号（inode number）标识文件，系统通过此编号而非文件名操作文件。inode是文件系统的基石，通过分离文件名与元数据实现了高效的文件管理。
+        >项目文件与 store 中的文件也能这样共享 inode。不同版本的包里，内容相同的文件可以复用。
     2. symbolic link（软链接）
 
         >`ln -s A B`
 
-        真实依赖内部 需要依赖其他仓库的 和 项目直接依赖，都通过 软链接 指向本地虚拟store（`./项目/node_modules/.pnpm`）。
+        项目通过 `node_modules` 下的软链接找到 `.pnpm` 里的直接依赖，包与包之间的依赖也靠软链接连接。
 
     >独立链接布局让项目直接看到自己声明的依赖，提升配置、不同的 peer 组合也会影响实际可见性和包实例数量。
 
@@ -790,9 +783,9 @@ npm（Node Package Manager）。
     - 部署工具若不能保留软链接，可评估 pnpm 的 hoisted 布局。避免直接编辑 node_modules 中的文件，需修改依赖时可使用包管理器的 patch 功能。
 
 ---
-### [CommonJS规范](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS模块化方案/README.md#commonjs规范)
+### [CommonJS规范](../JS模块化方案/README.md#commonjs规范)
 
-`require()` 同步加载模块。模块初始状态下，`exports` 和 `module.exports` 指向同一对象，所以添加属性可以使用 `exports.name = value`。需要整体导出函数或替换对象时，给 `module.exports` 赋值。单独给 `exports` 重新赋值只会改变模块内部的局部变量。
+`require()` 同步加载模块。起初 `exports === module.exports`，所以 `exports.name = value` 能导出属性。要整体换成函数或新对象，给 `module.exports` 赋值。只改 `exports` 改的是局部变量。
 
 ```js
 // sum.cjs
@@ -819,10 +812,10 @@ console.log(sum(2, 3)); // 5
 2. 解析后的代码，能够与操作系统进行交互。
 
     >以文件读取为例：JS 调用 node:fs → Node.js 的原生绑定 → libuv → 操作系统。
-3. [libuv](https://github.com/libuv/libuv)负责事件循环和异步 I/O。网络 I/O 通常依靠操作系统的就绪或完成通知，文件系统等部分操作使用线程池。主线程通过[Event Loop（事件循环）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Node.js学习笔记/README.md#nodejs的事件循环event-loop)处理相应的回调。
+3. [libuv](https://github.com/libuv/libuv) 负责事件循环和异步 I/O。网络 I/O 通常靠操作系统通知，部分文件操作用线程池。主线程在[Event Loop（事件循环）](#nodejs的事件循环event-loop)里执行回调。
 4. V8引擎再将结果返回给应用程序。
 
->异步 I/O 的错误按接口约定传递：回调检查 err，Promise 使用 await 配合 try/catch，流可通过 pipeline 统一处理错误。资源的关闭应放在对应的清理路径。
+>回调里检查 `err`，Promise 在 `try` 里 `await`、用 `catch` 处理拒绝，流用 `pipeline` 统一处理错误。出错时也要关闭资源。
 
 ![Node.js系统图](./images/nodejs-system-1.png)
 
@@ -846,7 +839,7 @@ console.log(sum(2, 3)); // 5
     </details>
 
 ### Node.js的`事件循环（event loop）`
-与[浏览器的`事件循环（event loop）`](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#浏览器的事件循环event-loop)类似。由libuv引擎实现。
+与[浏览器的`事件循环（event loop）`](../JS学习笔记/README.md#浏览器的事件循环event-loop)类似。由libuv引擎实现。
 
 ```text
 main
@@ -873,7 +866,7 @@ event loop ─→ │  ┌─────────────┴────
 over
 ```
 
->注意：从 Node.js 20（libuv 1.45.0）开始，timers 只在 poll 阶段之后运行；上图仍可作为阶段模型理解，但不要把旧版“poll 前后都可能运行 timers”的细节当作当前行为。
+>从 Node.js 20（libuv 1.45.0）起，timers 只在 poll 之后运行。上图用来看阶段，旧版 poll 前后都可能跑 timers。
 
 1. main
 
@@ -882,12 +875,12 @@ over
 
     检查系统中是否有异步任务，决定是否进入事件循环。
 
-    1. 事件循环按阶段处理回调；每个阶段会处理该阶段队列中的回调，但受系统上限、I/O状态和回调耗时影响，不应理解为无条件清空整个队列。
+    1. 各阶段依次处理回调。受系统上限、I/O 状态和回调耗时影响，一轮未必清空队列。
     2. poll 阶段
 
         1. 有 I/O 回调就依次执行，直到队列耗尽或达到系统限制。
         2. 队列为空且有 setImmediate() 回调时，进入 check。否则可以等待 I/O，等待时间受定时器等条件限制。
-        3. 在同一个 I/O 回调里安排 setImmediate() 与 setTimeout(fn, 0)，通常先进入 check 执行 immediate。入口顶层的这两个回调不应依赖固定先后顺序。[Node.js 事件循环](https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick)
+        3. 同一个 I/O 回调里同时排入 `setImmediate()` 和 `setTimeout(fn, 0)`，通常先到 check 跑 immediate。写在入口顶层就别依赖先后顺序。[Node.js 事件循环](https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick)
 3. over
 
     当没有维持事件循环的活动句柄、请求或待处理的回调时，进程可自然退出。
@@ -896,9 +889,13 @@ over
 
 4. 微任务
 
-    在普通事件循环回调返回后，Node.js 先清空 `process.nextTick` 队列，再处理 Promise 回调和 `queueMicrotask`。CommonJS 入口的顶层代码也遵循这个顺序。
+    `process.nextTick` 和微任务谁先跑，要看在哪儿排队。[Node.js 微任务顺序](https://nodejs.org/api/process.html#when-to-use-queuemicrotask-vs-processnexttick)
 
-    直接运行 ES 模块或通过 `import()` 加载时，模块顶层在微任务中执行，此时排入的 Promise 回调和 `queueMicrotask` 会先于 `process.nextTick` 执行。如果在 CommonJS 入口顶层用 `require()` 同步加载 ES 模块，则模块顶层排入的 `process.nextTick` 先执行。[Node.js 微任务顺序](https://nodejs.org/api/process.html#when-to-use-queuemicrotask-vs-processnexttick)
+    | 排队位置 | 先执行 |
+    | --- | --- |
+    | 普通事件循环回调、CommonJS 入口顶层 | 清空 `process.nextTick` 队列，再处理 Promise 回调和 `queueMicrotask` |
+    | 直接运行的 ES 模块、`import()` 加载的模块顶层 | 模块本身就在微任务里，Promise 回调和 `queueMicrotask` 先于 `process.nextTick` |
+    | CommonJS 入口顶层用 `require()` 同步加载 ES 模块 | 模块顶层排入的 `process.nextTick` 先执行 |
 
 ### 特性
 1. 单线程
@@ -926,14 +923,14 @@ over
     >    3. `child_process.execFileSync`
     ></details>
 
-    一个事件循环线程可处理多个并发连接。长时间执行的 JS 会推迟该线程上其他请求的回调。CPU 密集型任务可分配给 worker_threads，文件系统等操作可使用 libuv 线程池。
+    一个事件循环线程能处理多个连接。JS 跑太久，其他请求的回调就得等。重计算可交给 `worker_threads`，部分文件操作由 libuv 线程池处理。
 2. 非阻塞I/O
 
     回调函数异步执行，通过事件循环检查已完成的I/O进行依次处理。
 
     >1. 阻塞I/O、非阻塞I/O的区别：阻塞调用会占用调用线程直到操作返回；非阻塞调用允许该线程继续处理其他工作。
     >2. I/O主要指由[libuv](https://github.com/libuv/libuv)支持的，与系统磁盘和网络之间的交互。
-    >3. 大多数Node.js核心API所提供的异步方法都遵从惯例：**错误信息优先**的回调模式（Error-first Callback，第一个参数是错误信息，若不报错则其值为`null`）。
+    >3. 核心 API 常用错误优先回调（Error-first Callback）。第一个参数放错误，成功时为 `null`。
     >
     >    `EventEmitter`类事件函数不属于此范畴。
 3. 事件驱动
@@ -947,7 +944,7 @@ over
 >只有打通和后端技术的桥梁、实现互联互通，Node.js才能在公司业务中有更长远的发展。
 
 ### Node.js[核心模块](https://nodejs.org/api/)（需要`require`引入）
->核心模块随 Node.js 提供，支持 CommonJS require 和 ES module import。使用 node: 前缀可明确引用内置模块；require 从 Node.js 14.18.0 / 16.0.0 起支持该前缀。有些模块必须写前缀，如 node:test。
+>核心模块随 Node.js 提供，可用 `import` 或 `require`。`require` 从 Node.js 14.18.0 / 16.0.0 起支持 `node:` 前缀，`node:test` 等模块必须带上。
 
 1. `http`：HTTP 请求相关 API
 
@@ -1047,7 +1044,7 @@ over
 3. `https`
 4. `fs`：以标准POSIX函数为模型的方式与文件系统进行交互
 
-    大多数文件操作提供回调、同步（方法名以 Sync 结尾）和 Promise（node:fs/promises）三种接口。下面是同一次重命名的三种独立写法，请任选其一。
+    同一次重命名有三种写法，选一种跑即可。多数文件操作都提供回调、同步（`Sync` 结尾）、Promise（`node:fs/promises`）接口。
 
     ><details>
     ><summary>e.g.</summary>
@@ -1085,11 +1082,11 @@ over
 
     - 尽量选择使用**流**读写文件的内容
 
-        >（不使用流的）读操作都会在返回数据之前将文件的全部内容读取到内存中，这意味着大文件会对内存的消耗和程序执行的速度产生重大的影响；（不使用流的）写操作都是在将全部内容写入文件之后才会将控制权返回给程序（在异步的版本中，这意味着执行回调）。
+        >`readFile` 读完才给数据，大文件要占一整份内存。`writeFile` 的回调也要等整份数据写完。想边读边处理就用流。
 
         - 导出文件需求：
 
-            1. 后端返回 JSON（一次 JSON.stringify 整个对象需要相应内存；逐条生成时可采用 NDJSON 等流式格式），前端根据数据生成文件并[创建下载](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#原生js点击下载)。
+            1. 后端给 JSON，前端生成文件并[创建下载](../JS方法积累/实用方法/README.md#原生js点击下载)。一次 `JSON.stringify` 整个对象要占相应内存，能逐条生成时可用 NDJSON。
             2. 后端直接返回文件，前端请求下载文件（get请求）
 
                 1. 可选择先在服务端生成文件，也可直接把生成的数据流交给响应；
@@ -1105,18 +1102,16 @@ over
     >e.g. 当前文件所在目录的相对位置：`require('path').resolve(__dirname, '../../xx/xxx.txt')`
 7. `stream`：数据流
 
-    流是一种以高效的方式处理读/写文件、网络通信、或任何类型的端到端的信息交换。
-
-    >e.g. 在传统的方式中，当告诉程序读取文件或通信时，这会将文件或信息从头到尾读入内存，然后进行处理。若使用流，则可以逐个片段地读取并处理（而无需全部保存在内存中），能够一边读取一边处理更加高效。
+    流把文件、网络数据分块传。e.g. 边读文件边处理，不用等整个文件进内存。
 
     1. 经典 Node.js stream 继承 EventEmitter。Web Streams 使用另一套接口。
-    2. Node.js提供了多种流对象（`fs`、`http`、`process`等都有流操作方式），除非要创建新类型的流实例，否则极少需要直接使用`stream`。
+    2. `fs`、`http`、`process` 等已有流接口。自己实现新类型的流时再直接用 `stream`。
     3. 流类型：可读（Readable）、可写（Writable）、可读可写（Duplex）、可修改或转换数据（Transform）。
 
-    >将可读流复制到可写流时，可用 node:stream/promises 的 pipeline 处理背压、结束和错误。手动写入时，write() 返回 false 表示应等 drain 再继续。
+    >可读流接可写流，用 `node:stream/promises` 的 `pipeline` 处理背压、结束和错误。手动写时，`write()` 返回 `false` 就先停，等 `drain` 再继续。
 8. `readline`：用于一次一行地读取可读流中的数据
 
->Buffer是数据以二进制形式临时存放在内存中的物理映射，stream为搬运数据的传送带和加工器，有方向、状态、缓冲大小。
+>`Buffer` 存字节，stream 负责传递、处理数据，有方向、状态和缓冲大小。
 
 9. `buffer`：缓冲区
 
@@ -1159,7 +1154,7 @@ over
     提供几个对象属性。
 26. `timers`
 
-    >Node.js中的定时器函数实现了与网络浏览器提供的定时器API类似的API，但使用的是围绕Node.js事件循环构建的不同的内部实现。
+    >定时器 API 和浏览器相似，底层用 Node.js 自己的事件循环。
 
     1. 定时器函数是全局的，所以不需要调用 ~~`require('node:timers')`~~ 来使用该API。
     2. 提供了一组可返回Promise对象的可供选择的定时器函数：`require('node:timers/promises')`。
@@ -1235,7 +1230,7 @@ over
     3. `URL`、`URLSearchParams`
     4. `Error`
 
-        >默认情况下，未捕获的异常会导致进程以非零状态退出。需要在退出前同步记录异常时，可以监听 `uncaughtExceptionMonitor`，保留默认退出行为。未处理的 Promise 拒绝还受 `--unhandled-rejections` 配置影响。
+        >未捕获的异常默认让进程以非零状态退出。想在退出前同步记录且保留默认行为，监听 `uncaughtExceptionMonitor`。未处理的 Promise 拒绝还看 `--unhandled-rejections` 配置。
         >
         >1. 将未捕获的异常同步追加到当前目录的日志文件
         >
@@ -1288,10 +1283,10 @@ over
         如：MySQL、Redis、MongoDB、等。
     3. 异常处理、错误报警
 
-        按 API 的错误通道处理 I/O 失败（同步抛错、await 拒绝、回调 err 或流 error），并需要把错误上报（打日志`console`或借助第三方监控告警）。
+        I/O 失败时，按 API 处理同步异常、`await` 拒绝、回调 `err` 或流 `error`。用 `console` 记日志或接监控告警。
 1. 与浏览器JS的区别
 
-    除了全局变量、提供的模块、模块系统、API不同之外，在Node.js中，可以控制运行环境：除非构建的是任何人都可以在任何地方部署的开源应用程序，否则开发者知道会在哪个版本的Node.js上运行该应用程序——与浏览器环境（无法选择访客会使用的浏览器）相比起来非常方便。
+    两边的全局变量、模块系统和 API 不同。自己部署服务能选 Node.js 版本，访客用什么浏览器、开源程序被装到什么环境就未必能控制。
 1. Node.js运行环境退出（命令行执行完毕后自动退出）：
 
     活跃的服务器、被引用的定时器及待完成的 I/O 可维持进程运行。仅创建一个永远 pending 的 Promise 通常不会维持事件循环。
@@ -1305,8 +1300,8 @@ over
     ```
 
     1. 不带参数执行以启动交互式解释器。
-    2. `-`：标准输入的别名。 类似于在其他命令行工具中使用 -，这意味着脚本是从标准输入读取的，其余的选项将传给该脚本。
-    3. `--`：指示 node 选项的结束。 将其余参数传给脚本。 如果在此之前没有提供脚本文件名或评估/打印脚本，则下一个参数用作脚本文件名。
+    2. `-` 从标准输入读脚本，后续参数传给脚本。
+    3. `--` 结束 Node 选项。若还没给脚本或用 `-e/-p`，接下来第一个参数当文件名，其余参数传给脚本。
 
     >`node -e "「js代码文本」"`：eval执行字符串；`node -p "「js代码文本」"`：eval执行字符串（`-e`）并打印。
 1. 抓包Node.js发起的http/https请求
@@ -1356,10 +1351,10 @@ over
         </details>
 1. 最外层`return`语句
 
-    CommonJS 文件由 Node.js 包装在函数中，顶层 return 会结束当前模块的求值，其他活动任务可继续运行。ES module 中的顶层 return 是语法错误。
+    CommonJS 文件外有函数包装，顶层 `return` 只结束当前模块，其他任务照跑。ES 模块顶层写 `return` 是语法错误。
 1. Node.js可以用ES6 Module规范运行文件
 
-    .mjs 总是 ES module，.cjs 总是 CommonJS。.js 通常由最近的 package.json 的 type 决定。缺少明确类型时，Node.js 20.19.0 / 22.7.0 起默认对有歧义的输入检测 ESM 专属语法。建议包作者显式声明 type。[模块判定规则](https://nodejs.org/api/packages.html#syntax-detection)
+    `.mjs` 是 ES 模块，`.cjs` 是 CommonJS。`.js` 通常看最近的 `package.json` 的 `type`，建议显式写明。Node.js 20.19.0 / 22.7.0 起，类型不明确时默认检测 ESM 专属语法。[模块判定规则](https://nodejs.org/api/packages.html#syntax-detection)
 
 ---
 ## 工具使用
@@ -1528,7 +1523,7 @@ over
     → didReady → serverDidReady → beforeClose
     ```
 
-    耗时初始化放在异步生命周期中，资源在 `beforeClose` 中释放。定时任务放在 `app/schedule`；`worker` 表示每台机器选择一个 Worker 执行，并非整个集群只执行一次。集群级唯一任务应使用分布式锁、消息队列或独立调度平台。
+    耗时初始化放进异步生命周期，`beforeClose` 释放资源。定时任务放 `app/schedule`。`worker` 表示**每台机器**选一个 Worker 跑。整个集群只想跑一次，要用分布式锁、消息队列或独立调度平台。
 
 8. 日志、安全与部署：
 
@@ -1581,22 +1576,16 @@ over
     app.listen(3000)
     ```
 
-    >1. 为了能够更好的链式调用中间件，要使用`await next()`或`return next()`的方式，否则虽然会`next`进入下一个中间件，但下一个中间件的异步代码会导致请求先返回之后再处理异步后代码。
+    >1. 只写 `next()`，下游异步任务还没做完，请求就可能返回。要等它完成，用 `await next()` 或 `return next()`。
     >2. 是否继续由当前中间件决定。匹配到路由的处理函数也可以调用 next()。
     >3. 不允许一个中间件中执行多次`next`（[koa-compose源码](https://github.com/koajs/compose/blob/master/index.js#L36)）。
 
-    - 洋葱模型优点：
-
-        1. 可读性和可维护性：洋葱模型将中间件按照顺序组织成层次结构，使得代码更具可读性和可维护性。每个中间件函数只需关注自身的特定任务，降低了代码的复杂性。
-        2. 异步流程控制：洋葱模型使得开发人员可以方便地控制异步请求的处理流程。每个中间件函数可以在执行下游中间件之前和下游处理完成之后执行特定的操作，处理验证、日志记录、错误处理等任务。
-        3. 错误处理：洋葱模型在处理错误时非常灵活。中间件函数可以通过`try-catch`捕获和处理错误，从而避免错误导致整个应用程序崩溃或中断请求处理流程。
-        4. 中间件的扩展和定制：洋葱模型允许开发人员在请求的处理流程中动态地添加、删除或修改中间件函数。这种灵活性使得可以根据具体需求定制中间件的功能，从而满足不同的业务需求。
-        5. 中间件能使用之后的中间件所添加的东西，方便中间件之间互相组合使用。
+    - e.g. 最外层记日志，中间层做鉴权，最内层处理业务。请求进来按顺序执行，`await next()` 返回时顺序倒过来。外层就能读到下游写的结果、记录耗时，也能用 `try-catch` 统一接住下游异常。想换鉴权方式，改对应那层即可。
 2. `const app = new Koa()`实例
 
     1. `app.context`
 
-        上下文，可以添加新值
+        各请求的 `ctx` 共用的原型，适合挂数据库连接池等共享服务。
     2. `app.env`
 
         获取`NODE_ENV`的值（默认：`'development'`）
@@ -1627,7 +1616,7 @@ over
 
         >[koa的错误处理](https://github.com/koajs/koa/blob/master/docs/error-handling.md)。
 
-        若请求的中间件链抛出异常或返回被拒绝的 Promise（包括 `await next()` 传回的错误），Koa 默认会触发 `app` 的 `error` 事件。脱离请求链的异步任务需要自行处理错误。
+        请求链里抛错或返回的 Promise 拒绝（含 `await next()` 传回的错误），Koa 默认触发 `app` 的 `error` 事件。脱离请求链的异步任务自己处理错误。
     7. `app.keys = `
 
         设置签名的cookie密钥
@@ -1656,30 +1645,21 @@ over
         8. `app.response`
 3. 上下文（context）
 
-    >`app.context`、中间件的第一个参数。
+    每个请求有自己的 `ctx`，同一次请求的中间件共用它。`app.context` 上的对象会被所有请求共享，所以当前用户等信息放到 `ctx.state`。
 
-    每一个请求都将创建一个新的上下文（来自`app.context`），并在中间件间引用传递和新赋值。
+    ```js
+    // 假设已有连接池 db 和查询用户的方法 getCurrentUser
+    app.context.db = db
 
-    - 对上下文的写入和读取
+    app.use(async (ctx, next) => {
+      ctx.state.user = await getCurrentUser(ctx.db, ctx)
+      await next()
+    })
 
-        1. 写入：
-
-            1. 统一写入`app.context.新属性 = 值`
-            2. 中间件写入
-
-                ```js
-                app.use(async (ctx, next) => {
-                  ctx.新属性 = 值
-                  await next()
-                })
-                ```
-        2. 读取：
-
-            ```js
-            app.use((ctx) => {
-              console.log(ctx.新属性)
-            })
-            ```
+    app.use(ctx => {
+      ctx.body = ctx.state.user?.name ?? '未登录'
+    })
+    ```
 
     - HTTP响应的内容：所有中间件执行结束之后的`ctx.body`值
 
@@ -1808,7 +1788,7 @@ over
 
 ### [express](https://github.com/expressjs/express)
 1. 路由按注册时的路径与 HTTP 方法匹配。普通中间件可结束响应，或调用 next() 把控制交给后续匹配项。
-2. 错误处理中间件使用四个参数 `(err, req, res, next)`，放在路由之后。Express 4 中要将异步拒绝传给 next(err)；Express 5 会自动转发处理函数返回的 Promise 的拒绝。[Express 错误处理](https://expressjs.com/en/guide/error-handling/)
+2. 错误处理中间件放在路由后，保留四个参数 `(err, req, res, next)`。Express 4 的异步拒绝手动传 `next(err)`，Express 5 会自动转发处理函数返回的 Promise 拒绝。[Express 错误处理](https://expressjs.com/en/guide/error-handling/)
 
 - express 与 koa 对比
 
@@ -1895,7 +1875,7 @@ over
         5. `delete all或进程名或进程id或执行文件或配置脚本`
         6. `reload all或进程名或进程id或配置脚本`
 
-            如果是在cluster mode，reload会依序升级重启每一个程序，应用正确报告就绪并排空请求时可减少中断，重载超时可能回退到 restart
+            cluster 模式的 `reload` 依次重启各进程。应用要正确报告就绪、排空请求才能减少中断。重载超时可能回退到 `restart`。
         7. `start/stop/restart/startOrRestart/delete/reload 配置脚本 --only 「进程名」`
 
             仅对某一个进程进行操作。

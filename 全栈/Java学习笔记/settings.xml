@@ -37,7 +37,10 @@
 
     <!--
         Maven 按实际连接目标的 id 查找 server。走镜像时填 mirror.id，直连时填 repository.id，发布时填 distributionManagement 中的目标 id。
-        servers 还可设置传输参数和部署文件权限。密码或令牌可取自 ${env.变量}。Maven 3 用 mvn -emp 加密主密码，用 mvn -ep 加密服务器密码。
+        servers 还可设置传输参数和部署文件权限。密码或令牌可取自 ${env.变量}。
+        Maven 3 也可用 mvn -emp 加密主密码。首次配置时，把输出（含花括号）填到 ~/.m2/settings-security.xml 的
+        <settingsSecurity><master>这里</master></settingsSecurity>，再用 mvn -ep 加密服务器密码，把结果填入本机 settings.xml 的 password。
+        Maven 3 用固定密钥保护主密码。两个文件都按明文密码保管，仅限本人读写，不提交带凭证的配置。
     -->
     <servers>
         <!--

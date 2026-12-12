@@ -19,8 +19,14 @@ python3 -m unittest discover -s ai/scripts -p 'test_*.py'
 node --test ai/scripts/test_*.cjs
 ```
 
-入口、链接、编号或目录变化运行结构检查。设计 tokens、规范标记或页面登记变化，先改 [design.md](../prototypes/design.md)，运行 `python3 ai/scripts/sync_design.py` 后再 `--check`。Python 工具变化跑对应单测；原型交互或共享脚本变化跑 Node 测试并实际操作受影响页面。
+- 改入口、链接、编号、目录，跑结构检查。
+- 改设计 tokens、规范标记、页面登记，先改[design.md](../prototypes/design.md)，跑 `python3 ai/scripts/sync_design.py`，再加 `--check` 核对。
+- 改 Python 工具，跑对应单测。改原型交互或共享脚本，跑 Node 测试，再实际操作受影响页面。
 
 结构检查默认读取根入口及 `spec/`、`prototypes/`、`ai/` 的 Markdown。来源与人工待定文件仅核目标存在，不读正文；`--check-file <项目相对路径.md>` 可追加其他项目 Markdown，拒绝保护文件及符号链接绕过。
 
-工具检查简单单行内联链接的本地目标、已读 Markdown 的 ATX 标题和显式锚点，也检查页面登记及设计值与版本是否同步。规格内的编号查重只识别标题开头的 `REQ-数字` 和表格首格的 `AC-数字-数字`。每项需求是否有对应验收场景，需在评审时核对。远程链接、HTML 页内锚点、Mermaid 语法、布局和真实接口另行核对。图表变化须在本地实际渲染；临时工具和产物不入库。结果在当前对话说明。
+结构检查覆盖单行内联链接的本地目标、已读 Markdown 的 ATX 标题和显式锚点，以及页面登记、设计值与版本同步。编号只查规格内标题开头的 `REQ-数字` 和表格首格的 `AC-数字-数字` 是否重复。允许反引号和省略行首竖线。
+
+填好规格再跑 `python3 ai/scripts/check_context.py --coverage`，双向核对需求和验收场景的编号。只有占位符时，默认检查可通过，`--coverage` 会返回非零。业务含义和边界仍要人评审。
+
+远程链接、HTML 页内锚点、Mermaid 语法、布局和真实接口另行核对。图表变化须在本地实际渲染。临时工具和产物不入库。结果在当前对话说明。

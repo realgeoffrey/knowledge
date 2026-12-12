@@ -1,7 +1,6 @@
 # demo
 
 ## 目录
-
 1. [【无废话】2小时带小白快速入门SpringBoot！](#无废话2小时带小白快速入门springboot)
 1. [一小时带你从0到1实现一个SpringBoot项目开发](#一小时带你从0到1实现一个springboot项目开发)
 
@@ -10,7 +9,7 @@
 ### [【无废话】2小时带小白快速入门SpringBoot！](https://www.bilibili.com/video/BV1Nb7W6pE4N)
 
 0. <details>
-    <summary>Spring 提供应用开发的基础能力，Spring Boot 在此基础上简化配置、整合和启动</summary>
+    <summary>用 Spring Boot 能省哪些配置？</summary>
 
     以 Spring MVC + MyBatis 项目为例。
 
@@ -24,36 +23,24 @@
     | MyBatis | 创建 `SqlSessionFactory`，配置 Mapper 扫描 | MyBatis Starter 根据数据源创建 `SqlSessionFactory`，默认扫描 `@Mapper` 接口 |
     | 启动部署 | 使用外部 Tomcat 时，需安装容器、配置端口、部署 WAR | 默认内嵌 Tomcat，运行 `main` 或 `java -jar demo.jar` 即可，改端口只需设置 `server.port` |
 
-    **仍需自己做的事**包括编写接口、业务逻辑和 SQL，以及用 `@Transactional` 等方式划定事务边界。
+    接口、业务和 SQL 还得自己写。哪些操作要一起提交或回滚，用 `@Transactional` 等划清范围。
 
     </details>
-1. @SpringBootApplication（等价于 @SpringBootConfiguration + @EnableAutoConfiguration + @ComponentScan）
+1. `@SpringBootApplication` 组合了 `@SpringBootConfiguration`、`@EnableAutoConfiguration`、`@ComponentScan`。
 
-    它标记应用配置类，开启自动配置，并默认扫描该类所在包及子包下的 `@Component`、`@Controller` 等组件。类名没有要求。对于使用默认 Servlet Web starter 的独立应用，启动时会自动配置 Spring MVC 并启动内置 Tomcat。
-
-    启动类可以放在不同的包里，但放在哪里会影响默认扫描范围。 所以，最省事的做法是把启动类放在业务代码的共同父包里。否则，应用即使启动成功，也可能漏掉某个 Controller，导致对应接口返回 404。
+    类名随意，位置很重要。启动类放在业务代码的共同父包里，默认才能扫到下面的 `@Component`、`@Controller` 等组件。漏了 Controller，应用能启动，接口却可能返回 404。默认 Servlet Web Starter 的独立应用会自动配置 MVC 并启动内嵌 Tomcat。
 1. controller
 
-    `@RestController` 组合了 `@Controller` 和 `@ResponseBody`。处理请求的方法可以直接返回响应体，Spring MVC 根据返回类型和协商出的媒体类型选择消息转换器。例如，返回字符串 `"ok"` 通常得到纯文本，返回对象并选用 JSON 转换器时才会序列化为 JSON。
-
-    @RequestMapping("前缀")：映射请求路径前缀，可限定 method、consumes、produces。类上写前缀，方法上写具体路径。
-
-    `@GetMapping`、`@PostMapping`、`@PutMapping`、`@DeleteMapping`、`@PatchMapping` 分别匹配 GET、POST、PUT、DELETE、PATCH 请求。例如，`@PutMapping` 等价于 `@RequestMapping(method = RequestMethod.PUT)`。
-
-    查询参数可以写成 `@RequestParam(name = "param1", defaultValue = "") String param1`。路径 `/user/{id}` 用 `@PathVariable("id") long userId` 绑定，注解中显式指定名称后，Java 形参可以另取名。JSON 请求体用 `@RequestBody` 接收。
-
-    @Resource @Autowired ：注入的是 Bean（如 mapper、service、DataSource），不是“数据库”。@Resource 属于 jakarta.annotation，@Autowired 属于 Spring。
+    - `@RestController` = `@Controller` + `@ResponseBody`。MVC 按返回类型和协商出的媒体类型选转换器。返回 `"ok"` 通常是纯文本，返回对象并选中 JSON 转换器才转 JSON。
+    - 类上写 `@RequestMapping("前缀")`，方法上写具体路径。还可限定 `method`、`consumes`、`produces`。
+    - `@GetMapping`、`@PostMapping`、`@PutMapping`、`@DeleteMapping`、`@PatchMapping` 按 HTTP 方法匹配。如 `@PutMapping` 等价于 `@RequestMapping(method = RequestMethod.PUT)`。
+    - 查询参数用 `@RequestParam(name = "param1", defaultValue = "") String param1`。路径 `/user/{id}` 用 `@PathVariable("id") long userId`，写明 `id` 后形参可另取名。JSON 请求体用 `@RequestBody`。
+    - `@Resource` 来自 jakarta.annotation，`@Autowired` 来自 Spring。注入的是 mapper、service、DataSource 等 Bean，数据库本身在应用外。
 1. service
 
-    - 三层结构：请求 -> controller -> service -> mapper -> DB -> 再原路返回响应
+    Controller 接请求 → Service 处理业务 → Mapper 读写数据库。Mapper 可返回实体，Controller 按接口约定挑字段返回。
 
-        Controller 接收请求，Service 处理业务，Mapper 读写数据库。Mapper 可以返回实体对象，Controller 根据接口约定选择要返回的字段。
-
-    采用“接口 + 实现类”时，在组件扫描范围内的实现类上加 `@Service`，Controller 就可以通过构造器注入该接口。需要让多次数据库操作一起提交或回滚时，可在实现类对应的公共业务方法上加 `@Transactional`。
-
-    - impl文件夹
-
-        @Service
+    接口和实现分开时，`impl/` 下的实现类标 `@Service` 并纳入扫描，Controller 就能用构造器注入接口。几次数据库操作要一起提交或回滚，就在实现类的公共业务方法上标 `@Transactional`。
 1. entity 实体类
 
     MyBatis-Plus 默认识别名为 `id` 的主键。若表由数据库自增发号，可在字段上标注 `@TableId(type = IdType.AUTO)`。只写 `@TableId` 会沿用全局主键策略。字段名与列名不符合默认映射规则时，用 `@TableField("数据库列名")` 指定对应列。
@@ -61,7 +48,7 @@
     Jackson 的 `@JsonFormat` 控制 JSON 格式，例如用 `@JsonFormat(pattern = "yyyy-MM-dd")` 指定日期字段的格式。
 1. 环境配置
 
-    激活 `dev` 环境时，在 `application.properties` 中写 `spring.profiles.active=dev`，在 `application.yaml` 中写 `spring.profiles.active: dev`。要激活 `prod`，将示例中的 `dev` 换成 `prod`。
+    激活开发环境，在 `application.properties` 写 `spring.profiles.active=dev`，或在 `application.yaml` 写 `spring.profiles.active: dev`。生产环境把 `dev` 换成 `prod`。
 1. Mybatis、Mybatis-Plus 持久层 mapper
 
     @TableName("表名") 定义实体类对应数据库表名
@@ -70,43 +57,28 @@
 
 1. 配置 config
 
-    1. Mybatis配置
-
-        Mapper 分布在多个包时，可以在配置类上用 `@MapperScan({"com.example.order.mapper", "com.partner.mapper"})` 指定扫描范围。显式配置会替代 Starter 的默认扫描，因此要覆盖所有需要扫描的 Mapper 包。按包扫描时，接口可以省略 `@Mapper`。
-
-        @Configuration：标记当前类是配置类，可配合 @Bean 注册组件。
-
-    @Component
+    `@Configuration` 标配置类，用 `@Bean` 注册组件。Mapper 分散在不同包时可配 `@MapperScan({"com.example.order.mapper", "com.partner.mapper"})`，接口就能省 `@Mapper`。这会替代默认扫描，别漏掉其他 Mapper 包。
 1. lombok
 
-    @Data：生成所有字段的 getter/setter、toString()、equals()、hashCode()，以及 RequiredArgsConstructor（对无 final/@NonNull 字段的类等价于无参构造）。
+    `@Data` 为实例字段生成 getter，非 `final` 的还生成 setter，跳过静态字段。`final long id` 只有 `getId()`，普通实例字段 `String name` 有 `getName()`、`setName(...)`。还会生成 `toString()`、`equals()`、`hashCode()`。
 
-    @NoArgsConstructor 无参
+    没手写构造器时，`@Data` 默认按 `@RequiredArgsConstructor` 处理。未初始化的 `final` 或 `@NonNull` 实例字段要从构造器传入，没这类字段才是无参。
 
-    @AllArgsConstructor 有参
+    >e.g. 上面的 `final long id` 没赋初值，直接加 `@NoArgsConstructor` 会编译失败。可以给id初值。只有允许它默认为0时，才考虑 `@NoArgsConstructor(force = true)`。要全参构造器用 `@AllArgsConstructor`。
 1. handler
 
-    @RestControllerAdvice
+    `@RestControllerAdvice` 统一处理 Controller 抛出的异常。
 1. aspect
 
-    @Aspect：标记一个类是切面。
+    启用 Spring AOP 后，给切面标 `@Aspect`，再用扫描范围内的 `@Component` 或配置类的 `@Bean` 注册。
 
-    @Before：切面里的一个通知（Advice）方法——表示"在目标方法执行之前执行"这段逻辑。e.g. `@Before("execution(* com.example.demo.controller.*.*(..))")`。还有 @Around @After @AfterReturning @AfterThrowing
-- RBAC（Role-Based Access Control，基于角色的访问控制） 通过角色来管理权限。它回答的是“这个用户可以做什么？”
+    `@Before` 通知（Advice）在目标方法执行前运行，如 `@Before("execution(* com.example.demo.controller.*.*(..))")`。还有 `@Around`、`@After`、`@AfterReturning`、`@AfterThrowing`。
 
-    用户 → 角色 → 权限（权限 = 资源 + 操作）。例如，在订单系统里：
+- 认证问「你是谁」，授权问「你能做什么」。RBAC（Role-Based Access Control）按角色授权。
 
-    角色	拥有的权限
+    **用户 → 角色 → 权限（资源 + 操作）**。同一笔订单，客服能看，财务能看、还能审批退款。系统要维护用户和角色、角色和权限这两组关系。复杂时再加角色继承（RBAC1）或互斥约束（RBAC2）。
 
-    客服	查看订单
-
-    财务	查看订单、审批退款
-
-    核心是用户-角色、角色-权限两条关联关系；复杂场景再加角色继承（RBAC1）和互斥约束（RBAC2）。
-- 权限管理系统：一套完整的系统，含认证、授权、菜单/资源管理、数据权限、组织架构、审计日志等。
-
-    RBAC 只是其中“授权”部分常用的一种模型。二者在角色、权限、用户-角色/角色-权限上重合；认证、数据权限、组织、审计等超出 RBAC。若只做“用户 → 角色 → 菜单/按钮”，基本就是 RBAC 的落地。
-- 认证：你是谁，登录验证身份。授权：你能做什么，权限判断操作范围
+    用户 → 角色 → 菜单或按钮，就是常见的 RBAC。完整的权限系统还要管认证、资源、数据权限、组织架构、审计日志等。
 
 ### [一小时带你从0到1实现一个SpringBoot项目开发](https://www.bilibili.com/video/BV1gm411m7i6)
 
@@ -156,11 +128,9 @@ java -jar target/demo-0.0.1-SNAPSHOT.jar --server.port=8081
       --server.port=8081 --spring.profiles.active=prod
     ```
 
-    把 `-Xmx512m`、`-XX:…` 和 `-Dkey=value` 写在 `-jar` 之前，JVM 才会应用这些设置。jar 文件名之后的参数传给应用，Spring Boot 默认将 `--key=value` 加入应用配置。在 jar 文件名之后写 `-Xmx512m`，JVM 的堆大小会沿用原设置。
-
-    同一个端口属性，命令行参数 `--server.port=8081` 优先于 JVM 系统属性 `-Dserver.port=8081`，其次是环境变量 `SERVER_PORT=8081`，再其次是应用配置文件。`--server.port=0` 表示随机端口，实际端口看启动日志。
-
-    默认情况下，Spring Boot 会在进程的工作目录及其 `config/` 子目录中查找 `application.properties`、`application.yml` 或 `application.yaml`。要追加其他目录，可传 `--spring.config.additional-location=file:./settings/`。同一位置的 `application-prod.yml` 在激活 `prod` 时覆盖 `application.yml` 的同名属性。按默认加载顺序，jar 外的普通配置也能覆盖 jar 内的环境专用配置。
+    - `-Xmx512m`、`-XX:…`、`-Dkey=value` 放 `-jar` 前。把 `-Xmx512m` 放在 jar 名后，它就传给了应用，JVM 堆大小没变。Boot 默认把 `--key=value` 加入应用配置。
+    - 同一个端口，优先级从高到低是 `--server.port=8081` → `-Dserver.port=8081` → `SERVER_PORT=8081` → 配置文件。`--server.port=0` 随机选端口，看启动日志。
+    - Boot 默认会在工作目录和 `config/` 子目录找 `application.properties`、`application.yml`、`application.yaml`。追加目录用 `--spring.config.additional-location=file:./settings/`。同一位置启用 `prod` 时，`application-prod.yml` 覆盖 `application.yml` 的同名项。按默认顺序，jar 外的通用配置也能覆盖 jar 内的环境专用配置。
 
 1. 运行与停止
 

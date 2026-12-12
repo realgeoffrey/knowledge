@@ -36,25 +36,17 @@
         2. `wrap`：换行，第一行在上方。
         3. `wrap-reverse`：换行，第一行在下方。
 
-    - `flex-flow`：`flex-direction`（可选）、`flex-wrap`（可选）的简写形式，默认：`row nowrap`（因为2个值传的内容不同，所以可以任意省略其中一个值）。
+    - `flex-flow` 合写 `flex-direction` 和 `flex-wrap`，默认 `row nowrap`。两个值都能单独写。
 
-    3. `align-content`：多行容器中各条flex行在侧轴上的对齐方式。`nowrap`时无效；`wrap`时即使实际只有一行也可生效。
-
-        与`flex-wrap: wrap/wrap-reverse;`同时使用。
+    3. `align-content` 管**各行**在侧轴上怎么排。`nowrap` 无效，`wrap` 或 `wrap-reverse` 时即使只排出一行也能生效。
 
         >假设侧轴的方向为从上到下，起点就是上、终点就是下。
 
-        1. `stretch`（默认）：
-
-            将侧轴剩余空间平均分配给各行。下面以侧轴竖直、子项使用默认拉伸对齐为例。
-
-            1. 若子项未设置高度（或为：`auto`），则将占满容器分配的高度；
-            2. 若子项设置了高度，则按照设置的高度去占据容器的高度；
-            3. 若设置了`min/max`高度，则占据容器高度不能超出`min/max`设置的高度。
+        1. `stretch`（默认）把侧轴剩余空间平分给各行。行里每个子项是否跟着拉伸，看下面的 `align-items`。
         2. `flex-start`：与侧轴的起点对齐。
         3. `flex-end`：与侧轴的终点对齐。
         4. `center`：侧轴的居中。
-        5. `space-between`：将侧轴剩余空间均分到行与行之间，首尾两行贴近两端。实际只有一行或侧轴剩余空间为负时，按`safe flex-start`对齐。
+        5. `space-between` 首尾贴边，行间平分剩余空间。只有一行或剩余空间为负时按 `safe flex-start` 对齐。
         6. `space-around`：每行两侧分得相同空间，行间距是首尾空白的两倍。
     4. `justify-content`：子项在主轴上的对齐方式（与轴的方向有关）。
 
@@ -64,95 +56,50 @@
         2. `flex-end`：终点对齐。
         3. `center`：居中。
 
-            >Flex容器出现滚动条且`justify-content: 居中`会导致左边溢出无法查看，可以用外面嵌套一层处理。
-        4. `space-between`：两端对齐，子项之间的间隔都相等。(第一个项位于起点，最后一个项位于终点)
-        5. `space-around`：每个子项两侧的间隔相等。（子项之间的间隔比子项与边框的间隔大一倍）
+            >容器能横向滚动时，`justify-content: center` 可能让左边内容溢出、滚不回来。试试在外面再包一层。
+        4. `space-between` 首尾贴边，子项之间等距。
+        5. `space-around` 每项两侧留白相等，项间距是边缘留白的两倍。
 
-    - `place-content`：`align-content值 justify-content值`（简写形式。若仅传一个值，则对两个传相同值），默认：`normal normal`。
+    - `place-content` 合写 `align-content` 和 `justify-content`，默认 `normal normal`。只写一个常用对齐值，两者共用。
 
-    5. `align-items`：子项在侧轴上的对齐方式（与轴的方向有关）。
+    5. `align-items` 管**每行里的子项**在侧轴上怎么排。
 
         >假设侧轴的方向为从上到下，起点就是上、终点就是下。
 
         1. `normal`（默认）
-        2. `stretch`：
-
-            拉伸所有子项来填满剩余空间。
-
-            1. 若子项未设置高度（或为：`auto`），则将占满容器分配的高度；
-            2. 若子项设置了高度，则按照设置的高度去占据容器的高度；
-            3. 若设置了`min/max`高度，则占据容器高度不能超出`min/max`设置的高度。
+        2. `stretch` 拉伸。高度没设或为 `auto` 就撑满这一行，写了高度按指定值，仍受 `min-height`、`max-height` 限制。
         3. `flex-start`：起点对齐。
         4. `flex-end`：终点对齐。
         5. `center`：居中。
         6. `baseline`：子项的第一行文字的基线对齐。
-    6. `gap: row-gap值 column-gap值`（简写形式。若仅传一个值，则对两个传相同值）、`row-gap`、`column-gap`：行与列之间的间隙，数值或百分比。
+    6. `gap` 依次写 `row-gap`、`column-gap`，只写一个值，行列共用。可用长度或百分比。
 2. Flex子项：Flex容器内的子元素。
 
     >[MDN：控制Flex子元素在主轴上的比例](https://developer.mozilla.org/zh-CN/docs/Web/CSS/CSS_Flexible_Box_Layout/Controlling_Ratios_of_Flex_Items_Along_the_Main_Ax)。
 
-    1. `flex-grow`：子项的拉伸因子（放大比例）。
+    1. `flex-grow` 决定子项在 `flex-basis` 之外还能分到多少主轴空间。默认 `0` 不放大。
 
-        >主轴方向上。
+        1. 都是 `1`，平分**剩余空间**。
+        2. 一个是 `2`，其他是 `1`，前者分到的剩余空间是其他各项的 2 倍。
+    2. `flex-shrink` 管主轴空间不够时怎么缩，默认 `1`。
 
-        1. 默认：`0`（若存在剩余空间，也不放大）。
+        - 按「`flex-shrink` × 子项内部 flex 基础尺寸」的比例分摊缺口，仍受最小尺寸等约束。同一行还参与收缩的系数之和小于 1 时，本轮最多分摊「初始缺口 × 该和」，所以还可能溢出。
 
-        - 子项会以`flex-basis`为基础，沿主轴方向拉升剩余空间（若有剩余空间）。
+            1. 都是 `1`，各项等比例缩小。
+            2. 一个是 `0`，其他是 `1`，前者不缩。
+            3. 基础尺寸相同、没碰到尺寸限制时，`flex-shrink: 2` 缩掉的长度是 `flex-shrink: 1` 的 2 倍。
+            4. e.g. 150px 容器只放一个 200px 子项，差 50px。设 `flex-shrink: 0.5`，没其他限制就只缩 `50 × 0.5 = 25px`，最后宽 175px。
+    3. `flex-basis` 是伸缩前的主轴基础尺寸，用来算还剩多少、差多少。默认 `auto`，横向看 `width`，纵向看 `height`。
 
-            1. 若所有子项的`flex-grow`属性都为1，则它们将平分剩余空间（若有的话）。
-            2. 若一个子项的`flex-grow`属性为2，其他子项都为1，则前者占据的剩余空间是其他子项的2倍。
-    2. `flex-shrink`：子项的缩小比例。
+    - `flex` 依次合写 `flex-grow`、`flex-shrink`、`flex-basis`。整个属性不写和只写部分值，结果不一样。
 
-        >主轴方向上。
+        1. 初始值 `0 1 auto`。下面省略 basis 时按规范写成 `0`，浏览器常展开为 `0%`，容器主轴尺寸不确定时两者可能不同。
+        2. `auto` 等于 `1 1 auto`，`none` 等于 `0 0 auto`。
+        3. 单值。数字当 grow，e.g. `flex: 2` 对应 `2 1 0`。基础尺寸当 basis，e.g. `flex: 20px` 对应 `1 1 20px`。
+        4. 双值。第一个是 grow。第二个是数字就当 shrink，e.g. `flex: 2 3` 对应 `2 3 0`。给基础尺寸就当 basis，e.g. `flex: 2 20px` 对应 `2 1 20px`。
+        5. 三值全写，e.g. `flex: 2 3 20px;`。
 
-        1. 默认：`1`（若空间不足，则该子项将缩小）。
-
-        - 空间不足时，各子项按「`flex-shrink` × 子项的内部flex基础尺寸」的比例分摊缺口，同时受最小尺寸等约束。若同一行仍参与收缩的子项的`flex-shrink`之和小于1，本轮最多分摊「初始缺口 × 该和」，因此仍可能溢出。
-
-            1. 若所有子项的`flex-shrink`属性都为1，则当空间不足时，都将等比例缩小。
-            2. 若一个子项的`flex-shrink`属性为0，其他子项都为1，则当空间不足时，前者不缩小。
-            3. 若子项的基础尺寸相同且未触及尺寸限制，`flex-shrink: 2`的子项缩小的长度是`flex-shrink: 1`子项的2倍。
-            4. 若150px宽的容器中只有一个基础宽度为200px的子项，`flex-shrink: 0.5`且无其他尺寸约束，则50px的缺口只分摊25px，子项最终宽175px。
-    3. `flex-basis`：在分配多余空间或空间不足缩小之前，子项占据的主轴空间。
-
-        >主轴方向上。
-
-        1. 默认：`auto`（子项的原本占据空间，横轴为`width`，纵轴为`height`）。
-
-        >浏览器根据这个属性，计算主轴是否有多余空间或是否空间不足。
-
-    - `flex`：`flex-grow`（初始`0`，省略默认`1`）、`flex-shrink`（初始`1`，省略默认`1`）、`flex-basis`（初始`auto`，省略默认`0`）的简写形式。
-
-        1. 默认：`0 1 auto`
-        2. 快捷值：
-
-            1. `auto`（`1 1 auto`）
-            2. `none`（`0 0 auto`）
-        3. 单值：
-
-            1. 是一个`flex-grow`的有效值，会扩展为`flex: flex-grow值 1 0;`
-            2. 是一个`flex-basis`的有效值，会扩展为`flex: 1 1 flex-basis值;`
-        4. 双值：
-
-            1. 第一个值必须是一个`flex-grow`的有效值
-            2. 第二个值：
-
-                1. 是一个`flex-shrink`的有效值，会扩展为`flex: flex-grow值 flex-shrink值 0;`
-                1. 是一个`flex-basis`的有效值，会扩展为`flex: flex-grow值 1 flex-shrink值;`
-        5. 三值：
-
-            `flex: flex-grow值 flex-shrink值 flex-basis值;`
-
-    4. `align-self`：单个子项覆盖父元素的`align-items`。
-
-        >与`align-items`类似。
-
-        1. `auto`（默认）：继承父元素的`align-items`属性。
-        2. `stretch`
-        3. `flex-start`
-        4. `flex-end`
-        5. `center`
-        6. `baseline`
+    4. `align-self` 单独调整某个子项。默认 `auto` 跟随父级 `align-items`，也可设 `stretch`、`flex-start`、`flex-end`、`center`、`baseline`。
     5. `order`：子项的排列顺序。数值越小，排列越靠前（整数值、允许负值），默认：`0`。
 
         ><details>
@@ -196,15 +143,15 @@
 
     - `margin`：控制子项的间距。
 
-        >`flex-basis`设置基础空间，再根据`margin`占用空间之后，剩下的容器空间才是剩余空间。
+        >算剩余空间，除了 `flex-basis` 还要扣掉 margin。
 
         1. `「正数或负数」`
-        2. `auto`：占据所有剩余空间。若多个子项都是`auto`，则平分所有剩余空间。
+        2. `auto` 吸收剩余空间。多个 auto 外边距一起平分。
 
-            - 仅有唯一的Flex子项，设置`margin: auto`可以使其**垂直水平居中**（`margin: auto`使`justify-content`和`align-items`失效，剩余空间全部分配给`margin`）
+            - 只有一个子项，设 `margin: auto` 就能**水平垂直居中**。空位都给了 margin，`justify-content` 和 `align-items` 就没空间可分。
     - <details>
 
-        <summary>Flex子项使用<code>min-height/width: 0</code>解决<strong>Flex子项内容溢出父容器问题</strong></summary>
+        <summary>明明能收缩，为什么子项还撑破容器？试试 <code>min-width: 0</code> 或 <code>min-height: 0</code>。</summary>
 
         ```html
         <div class="parent"><!-- flex父级 -->
@@ -215,12 +162,12 @@
         </div>
         ```
 
-        >`​min-height/width: auto`的作用机制​：当Flex子项的内容高度 > 父容器分配的高度时，子项会无视height/width或flex-shrink的限制，优先扩展以容纳内容。
+        >主轴上的最小尺寸默认是 `auto`，可能按内容算出下限。即使开了 `flex-shrink` 也缩不过这个下限。
 
         </details>
     - `visibility: hidden/collapse`针对Flex子项效果完全一致
 
-- Flex容器内的子元素也可以设置为`display: flex;`，继续在其内部处理其子级的布局问题。
+- 子项自己也能设 `display: flex;`，继续排它的子级。
 
 >测试flex效果的网站：[1](https://demo.agektmr.com/flexbox/)、[2](https://the-echoplex.net/flexyboxes/)、[3](https://codepen.io/justd/pen/yydezN)。
 

@@ -375,14 +375,6 @@
     "when": "editorTextFocus && !textCompareEditorActive"
   },
   {
-    "key": "f4",
-    "command": "merge.goToPreviousUnhandledConflict"
-  },
-  {
-    "key": "f5",
-    "command": "merge.goToNextUnhandledConflict"
-  },
-  {
     "key": "f5",
     "command": "editor.action.dirtydiff.next",
     "when": "editorTextFocus && !textCompareEditorActive"
@@ -437,11 +429,23 @@
   },
   {
     "key": "f4",
-    "command": "workbench.action.editor.previousChange"
+    "command": "workbench.action.editor.previousChange",
+    "when": "editorTextFocus && !textCompareEditorActive && !isMergeEditor"
   },
   {
     "key": "f5",
-    "command": "workbench.action.editor.nextChange"
+    "command": "workbench.action.editor.nextChange",
+    "when": "editorTextFocus && !textCompareEditorActive && !isMergeEditor"
+  },
+  {
+    "key": "f4",
+    "command": "merge.goToPreviousUnhandledConflict",
+    "when": "isMergeEditor"
+  },
+  {
+    "key": "f5",
+    "command": "merge.goToNextUnhandledConflict",
+    "when": "isMergeEditor"
   },
   {
     "key": "cmd+i",
@@ -1248,10 +1252,6 @@
     "command": "-workbench.action.selectTheme"
   },
   {
-    "key": "cmd+k cmd+\\",
-    "command": "workbench.action.splitEditorDown"
-  },
-  {
     "key": "cmd+r cmd+\\",
     "command": "-workbench.action.splitEditorDown"
   },
@@ -1266,24 +1266,12 @@
     "when": "activeEditorCanSplitInGroup"
   },
   {
-    "key": "cmd+k cmd+\\",
-    "command": "workbench.action.splitEditorLeft"
-  },
-  {
     "key": "cmd+r cmd+\\",
     "command": "-workbench.action.splitEditorLeft"
   },
   {
-    "key": "cmd+k cmd+\\",
-    "command": "workbench.action.splitEditorOrthogonal"
-  },
-  {
     "key": "cmd+r cmd+\\",
     "command": "-workbench.action.splitEditorOrthogonal"
-  },
-  {
-    "key": "cmd+k cmd+\\",
-    "command": "workbench.action.splitEditorRight"
   },
   {
     "key": "cmd+r cmd+\\",

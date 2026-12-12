@@ -10,21 +10,19 @@
 1. [前端项目中 文件、依赖库的精简](#前端项目中-文件依赖库的精简)
 
 ---
->1. 好的程序员能够独立的解决某个技术难题，主动的关心项目进度与潜在瓶颈，能够负责模块小组，合理地分配任务，与项目经理、产品经理、美工、测试、服务端的同事高效包容地沟通。
->2. 好的架构师的标准则是整个项目的工程化程度：[前端工程化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/README.md#前端工程化)。
+>1. 自己能攻克技术难题，带小组还要会分工、跟进度、早发现瓶颈，跟项目、产品、设计、测试、服务端说清问题。
+>2. 看架构，得看整个项目的[前端工程化](#前端工程化)做得怎样。
 
 ### 前端涉及内容
 ![前端涉及内容图1](./images/fe-tech-1.png)
 
 >更详细的线路图：[Frontend Roadmap](https://github.com/kamranahmedse/developer-roadmap/blob/master/readme.md#-frontend-roadmap)。
 
-1. 从本质上讲，所有Web应用都是一种运行在网页浏览器中的软件，这些软件的GUI（Graphical User Interface，图形用户界面）即为前端。
-2. 服务端Node.js与各种终端的涌现，让前端进入了大前端范畴，这时的前端，已远远不只是浏览器端的页面实现技术，而是后端服务与人机界面的连接器。
+1. 在浏览器里，用户看到、操作的图形界面（GUI）就是 Web 应用的前端。
+2. 加上 Node.js 和各种终端，前端还要把后端服务接到不同的人机界面上。
 
     ![前端涉及内容图2](./images/fe-tech-2.png)
-3. 前端涉及：
-
-    性能（用户体验），稳定性（监控告警），开发效率（工具，开发、构建流程，开发者体验）
+3. 日常关心三件事，用户用起来快不快（性能），出错能否及时发现（监控告警），开发构建顺不顺（工具和流程）。
 
     - <details>
 
@@ -32,12 +30,13 @@
 
         >来自：[如何识别牛逼的前端工程师](https://zhuanlan.zhihu.com/p/22026860)。
 
-        1. 初级前端看功能，中级前端看测试，高级前端看监控。
-        2. 前端做监控的目的就是在产品上线之后要从用户端拿到第一手的数据，毕竟用户端好用才是真正的好用。
-        3. 目前多数公司对于前端的监控做的是不够的。在前后端分离的技术架构之下，前端要有自身的一整套监控体系才行。
-        4. 很多时候后台监控到的是结果，结合前端监控才能分析出原因。我举个例子，比如后台监控到实时订单量骤减，这个是最终的结果，如果有前端的监控，我们就要看一下前端的可用性状况、各个页面的UV、加载性能、每个交互环节的点击量，各个接口的性能和出错占比、前端代码报错的量和位置，然后定位出问题所在。
-        5. 真正经历过大型项目并且做过技术架构的工程师都会重视监控系统的建设。
-        6. 做好监控需要有很好的大局观，一方面是产品的大局观，包括思考用户会如何使用产品，如何量化这些行为，每个环节数据的预期变化。另一方面是技术的大局观，要了解到整个技术架构不同模块是如何协作的，怎样测量它们是否正常工作。
+        e.g. 后台发现订单量骤减。用户在哪一步没走下去？沿下单过程查前端监控。
+
+        1. **进得来吗？** 对比各页 UV、可用性和加载耗时。
+        2. **点得动吗？** 看每一步的点击量，找出从哪一步开始低于预期。
+        3. **请求成功了吗？** 对照接口耗时、错误率和前端报错的位置、次数。
+
+        上线前先按用户操作定好每一步的预期，再按模块分工埋点。前后端分开开发，只看服务端数据容易漏掉请求发出前的问题。
         </details>
 
 - 行业趋势总结
@@ -102,7 +101,7 @@
 
     **分而治之**
 
-    1. [JS模块化方案](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS模块化方案/README.md)：
+    1. [JS模块化方案](../JS模块化方案/README.md)：
 
         CommonJS/AMD/CMD/ES6 Module/UMD
     2. CSS模块化方案：
@@ -141,9 +140,15 @@
 </details>
 
 ### 网站性能优化
->性能优化是一个[工程](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/README.md#前端工程化)问题。所有优化都是梳理完整个执行链路后，逐步优化链路中每个环节。
+>性能优化是一个[工程](#前端工程化)问题。所有优化都是梳理完整个执行链路后，逐步优化链路中每个环节。
 
-先区分用户遇到的是内容显示慢、操作响应慢，还是加载时布局跳动。线上按移动端和桌面端分别看真实访问的第 75 百分位；Core Web Vitals 的良好阈值为 LCP ≤ 2.5 秒、INP ≤ 200 毫秒、CLS ≤ 0.1。再用本地录制定位请求、长任务或位移来源。[Web Vitals 指标说明](https://web.dev/articles/vitals)
+先分清用户觉得哪儿慢。移动端和桌面端分别看真实访问的第 75 百分位，Core Web Vitals 的良好标准如下。[Web Vitals 指标说明](https://web.dev/articles/vitals)
+
+| 用户看到的现象 | 指标 | 本地录制重点看 |
+| --- | --- | --- |
+| 主要内容出来晚 | LCP ≤ 2.5 秒 | 关键请求 |
+| 操作后反应慢 | INP ≤ 200 毫秒 | 长任务 |
+| 加载时页面跳动 | CLS ≤ 0.1 | 位移来源 |
 
 1. <details>
 
@@ -154,19 +159,19 @@
     1. 服务器开启gzip（如：nginx）。
 
         >前端查看Response头是否有：`Content-Encoding: gzip`。
-    2. 优先开启使用[HTTP/3或HTTP/2](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTTP相关/README.md#http协议迭代http3http2http1)（替代HTTP/1.1、HTTP/1.0）
+    2. 优先开启使用[HTTP/3或HTTP/2](../HTTP相关/README.md#http协议迭代http3http2http1)（替代HTTP/1.1、HTTP/1.0）
     3. 减少DNS查找，设置合适的TTL值，避免重定向。
     4. 使用CDN。
-    5. [静态资源和API分开域名放置](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/基础知识.md#静态资源使用额外域名的原因)；尽量减少保存进cookie的数据种类和大小（浏览器会随请求发送符合域名、路径、Secure、SameSite等条件的cookie）；合理减少HTTP头数量。
+    5. [静态资源和API分开域名放置](./基础知识.md#静态资源使用额外域名的原因)，少存 cookie，精简 HTTP 头。浏览器会随请求带上符合域名、路径、Secure、SameSite 等条件的 cookie。
     6. 对资源进行缓存：
 
         1. 多页复用的 JS、CSS 适合独立缓存。少量首屏关键样式可内联，代价是随每份 HTML 重复传输。
-        2. 使用[缓存相关HTTP头](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTTP相关/README.md#http缓存)
+        2. 使用[缓存相关HTTP头](../HTTP相关/README.md#http缓存)
 
             `Expires` `Cache-Control` `Last-Modified/If-Modified-Since` `ETag/If-None-Match`
-        3. 把内容哈希写入静态资源 URL，内容变化时生成新地址。对这类资源可设置 `Cache-Control: public, max-age=31536000, immutable`。
+        3. 静态资源 URL 带内容哈希，内容一改就换地址。可配 `Cache-Control: public, max-age=31536000, immutable`。
 
-            >经常更新的 HTML 入口可用 `Cache-Control: no-cache` 配合 `ETag`，允许存储但要求复用前验证。先发布新资源，再切换入口，并为仍在使用旧入口的客户端保留旧资源。
+            >HTML 入口常变，用 `Cache-Control: no-cache` 配 `ETag`，缓存后每次复用前验证。先发新资源，再切入口。旧入口还有人用，就保留旧资源。
 
             [非覆盖式更新资源](https://github.com/fouber/blog/issues/6)。
 
@@ -179,26 +184,26 @@
     1. 减少关键资源、减少HTTP请求：
 
         1. 资源合并、去重。
-        2. 首屏主要内容可以服务端渲染（SSR）或静态生成，让浏览器在首份 HTML 中发现正文和主图。评估收益时同时看首字节时间、LCP 和交互所需的脚本。
+        2. SSR 或静态生成让浏览器从首份 HTML 发现正文和主图。看效果时对比首字节时间、LCP 和交互依赖的脚本。
         3. 非首屏资源延迟异步加载：
 
             1. 增量加载资源：
 
-                1. 非首屏图片可用 `loading="lazy"` 并声明宽高，给图片预留空间。首屏主图应尽早加载。[图片的延迟加载（lazyload）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#jquery图片延时加载lazyload)。
+                1. 非首屏图片可用 `loading="lazy"` 并声明宽高，给图片预留空间。首屏主图应尽早加载。[图片的延迟加载（lazyload）](../JS方法积累/实用方法/README.md#jquery图片延时加载lazyload)。
                 2. AJAX加载。
 
-                    如：[滚动加载](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#jquery滚动加载)、[IntersectionObserver判断DOM可见再发起异步加载](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#原生jsdom展示或消失执行方法intersectionobserver)。
+                    如：[滚动加载](../JS方法积累/实用方法/README.md#jquery滚动加载)、[IntersectionObserver判断DOM可见再发起异步加载](../JS方法积累/实用方法/README.md#原生jsdom展示或消失执行方法intersectionobserver)。
                 3. 功能文件按需加载（模块化、组件化）。
 
-                    [webpack的动态加载](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/webpack学习笔记/README.md#动态加载按需加载代码分割异步组件路由组件-懒加载)
+                    [webpack的动态加载](../webpack学习笔记/README.md#动态加载按需加载代码分割异步组件路由组件-懒加载)
             2. 使AJAX可缓存。
 
                 当用GET方式时添加缓存HTTP头：`Expires` `Cache-Control` `Last-Modified/If-Modified-Since`。
         4. 使用缓存替代每次请求。
 
             客户端： Web Storage（`localStorage`、`sessionStorage`）、cookie、IndexedDB等；服务端：Redis等。
-        5. 对当前页面较晚才会发现的关键资源用 `preload` 提早发起请求；后续导航可能用到的资源可考虑低优先级的 `prefetch`。[预加载](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#预加载)。
-        6. 第三方经典脚本有执行顺序依赖时用 `defer`，彼此独立时可用 `async`。只对当前页面确有需要的关键资源设置[`<link>`预加载](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#预加载)。
+        5. 当前页关键资源发现得晚，用 `preload`。下次跳转可能用到，用低优先级的 `prefetch`。[预加载](../JS学习笔记/README.md#预加载)
+        6. 第三方经典脚本相互依赖用 `defer`，独立执行用 `async`。只给关键资源加[`<link>`预加载](../JS学习笔记/README.md#预加载)。
         - 其他
 
             1. 利用CDN combo（利用构建打包工具，如webpack，把多个文件合并为一个文件，并使用特定的URL来请求该合并后的文件）。
@@ -207,17 +212,17 @@
 
         1. 压缩资源。
 
-            >[webpack性能优化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/webpack学习笔记/README.md#webpack性能优化)
+            >[webpack性能优化](../webpack学习笔记/README.md#webpack性能优化)
         2. 图片优化
 
             1. 压缩。
             2. 小图合并雪碧图。
 
                 >雪碧图减少小图请求，但修改其中一个图标会使整张图的缓存失效。是否合并，应结合图标复用情况和实际传输大小判断。
-            3. 合理使用：[Base64](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/程序员的自我修养/README.md#base64)、WebP 或 AVIF、`srcset`属性、[不同ppi的设备使用不同分辨率的图片](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/响应式相关.md#不同ppi的设备使用不同分辨率的图片)。
+            3. 合理使用：[Base64](../程序员的自我修养/README.md#base64)、WebP 或 AVIF、`srcset`属性、[不同ppi的设备使用不同分辨率的图片](../HTML+CSS学习笔记/响应式相关.md#不同ppi的设备使用不同分辨率的图片)。
 
                 >1. 服务端（或CDN）处理图片资源，提供返回多种图片类型的接口（如：[七牛](https://developer.qiniu.com/dora/manual/3683/img-directions-for-use)）。
-                >2. [判断浏览器是否支持WebP](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#原生js判断是否支持webp)，对不同浏览器请求不同的图片类型。
+                >2. [判断浏览器是否支持WebP](../JS方法积累/实用方法/README.md#原生js判断是否支持webp)，对不同浏览器请求不同的图片类型。
                 >3. 用 `<picture>` 中的 `<source type="…">` 提供不同格式，保留 `<img src="…">` 回退；用 `srcset` 和 `sizes` 帮助浏览器选择合适的图片宽度。
                 >4. ~~`navigator.connection`（实验中的功能，兼容性差、不靠谱、基本没用）获取浏览器网络情况，从而在不同网络（2G/3G/4G/wifi）使用不同尺寸的图片。~~
     3. 缩短CRP长度：
@@ -244,7 +249,7 @@
             </details>
         2. lazyload默认图
         3. loading图/进度条
-3. 载入页面后进行的[页面解析、渲染](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/README.md#页面解析渲染步骤)、线程执行性能：
+3. 载入页面后进行的[页面解析、渲染](#页面解析渲染步骤)、线程执行性能：
 
     >页面脚本、事件处理、样式计算和布局通常共享渲染进程的主线程。主线程被长任务占用时，下一次交互反馈可能延迟。
 
@@ -254,12 +259,12 @@
 
             1. 用直接表达数据形状的写法，如 `[3]` 表示一个数值元素，`Array(3)` 表示长度为 3 的稀疏数组。
             2. 在热点循环中复用查询到的 DOM 节点。缓存集合长度前，先确认循环期间集合不会增删。
-            3. [闭包合理使用](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#闭包closure)。
-            4. [避免内存泄漏](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#内存泄漏)（全局变量、闭包引用的变量、定时器、事件监听、DOM引用）。
+            3. [闭包合理使用](../JS学习笔记/README.md#闭包closure)。
+            4. [避免内存泄漏](../JS学习笔记/README.md#内存泄漏)（全局变量、闭包引用的变量、定时器、事件监听、DOM引用）。
             5. 已有字符串数组时可用 `parts.join('')`；少量片段用模板字符串或 `+` 即可。长字符串的性能取决于引擎和数据规模。
         2. 动态列表中可在稳定的父节点上代理会冒泡的事件，避免为每个新增条目重复绑定。
-        3. [定时器取舍，合理使用重绘函数替代](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#定时器--重绘函数)。
-        4. 高频事件（如：`scroll`、`mousemove`、`touchmove`）使用[函数防抖、函数节流](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#函数防抖函数节流)，避免在高频事件中进行运行时间长的代码。
+        3. [定时器取舍，合理使用重绘函数替代](../JS学习笔记/README.md#定时器--重绘函数)。
+        4. `scroll`、`mousemove`、`touchmove` 触发频繁，回调别做耗时操作。可用[函数防抖、函数节流](../JS学习笔记/README.md#函数防抖函数节流)。
         5. 将布局读取和 DOM 写入分批处理。在循环中修改宽度后立刻读取 `offsetWidth`，可能反复触发同步布局。
         6. 使用`Web Worker`处理复杂的计算。
 
@@ -267,13 +272,13 @@
         7. 正则表达式尽可能准确地匹配目标字符串，以减少不必要的回溯。
         8. 针对在用框架，使用合理的特性实现业务逻辑。
 
-            1. [vue性能优化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Vue.js学习笔记/README.md#vue性能优化)
-            2. [react性能优化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/React学习笔记/README.md#react性能优化)
+            1. [vue性能优化](../Vue.js学习笔记/README.md#vue性能优化)
+            2. [react性能优化](../React学习笔记/README.md#react性能优化)
         9. 长列表考虑虚拟列表（针对非可见区域先销毁，注意分析具体场景的重新创建优劣）
     2. CSS性能：
 
-        1. [CSS选择器性能](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#css选择器)。
-        2. [渲染性能](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#渲染性能rendering-performance)
+        1. [CSS选择器性能](../HTML+CSS学习笔记/README.md#css选择器)。
+        2. [渲染性能](../HTML+CSS学习笔记/README.md#渲染性能rendering-performance)
 
             1. 样式缩小计算范围、降低复杂度。
             2. 减少重绘和重排。
@@ -285,12 +290,12 @@
         2. 在拥有`target="_blank"`的`<a>`中添加`rel="noopener"`。
 4. 客户端配合优化
 
-    1. [WebView优化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Hybrid前端开发/README.md#webview性能)：
+    1. [WebView优化](../Hybrid前端开发/README.md#webview性能)：
 
         配合客户端开发落地优化方案。
     2. 首屏数据请求 提前至 页面加载前（利用客户端加载页面阶段，并行数据请求）
     3. 离线包（内置包、缓存包，运行前已提前下载准备好）
-    - [hippy流程和优化（前端）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Hippy学习笔记/README.md#hippy流程和优化前端)
+    - [hippy流程和优化（前端）](../Hippy学习笔记/README.md#hippy流程和优化前端)
 
 >- <details>
 >
@@ -298,14 +303,14 @@
 >
 >    1. （本地纠错）DevTools：
 >
->        - 或客户端的性能查看工具：[其他语言2Native调试](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/代码调试相关/README.md#其他语言2native调试)
+>        - 或客户端的性能查看工具：[其他语言2Native调试](../代码调试相关/README.md#其他语言2native调试)
 >
 >        1. 用 Performance 面板找到长帧和长任务，再从调用栈判断时间花在脚本、样式计算、布局还是绘制。
 >        2. Rendering、Layers查看CSS渲染情况。
 >        3. Memory、JavaScript Profiler、Performance monitor查询内存占用情况。
 >    2. 以真实用户数据观察分布和变化，再用以下工具定位具体页面的问题
 >
->        - 在客户端运行[`window.performance`](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/标准库文档.md#performance)查看页面从打开到加载完成的时间数据，或其他约定好的性能口径。
+>        - 在客户端运行[`window.performance`](./标准库文档.md#performance)查看页面从打开到加载完成的时间数据，或其他约定好的性能口径。
 >
 >        1. [lighthouse](https://github.com/GoogleChrome/lighthouse)
 >
@@ -384,7 +389,7 @@
         4. 样式重算的耗时取决于受影响的元素和规则数量，可在 Performance 面板查看。
 
         ><details>
-        ><summary>已经被提取的CSS（<code>&lt;link></code>、<code><style></code>、<code>style</code>内嵌样式），若再次修改或删除（或新添加），会再次影响CSSOM构造。</summary>
+        ><summary>增删或修改 <code>&lt;link&gt;</code>、<code>&lt;style&gt;</code>、行内样式，都会影响 CSSOM。</summary>
         >
         >以下代码可以实时在页面中编辑样式
         >```html
@@ -417,7 +422,7 @@
             ></details>
         4. 脚本执行完毕，继续 解析HTML（DOM构造）。
 
-            >[`<script>`的加载和执行时机](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/基础知识.md#script的加载和执行时机)。
+            >[`<script>`的加载和执行时机](./基础知识.md#script的加载和执行时机)。
 
     - 事件完成顺序
 
@@ -429,8 +434,8 @@
             2. 待阻塞该脚本的样式表就绪后执行。
         4. DOM构造完毕；
 
-            解析完成后，浏览器处理延迟执行的经典脚本和默认模块脚本，再触发 `document` 的 `DOMContentLoaded`。一般无需等待图片或 `async` 脚本。
-        5. 解析HTML完成、且会延迟`load`的资源结束加载（如普通图片、样式表、脚本）。启用脚本时，`loading="lazy"`的图片不延迟`load`。禁用脚本时，这些图片按普通图片加载，也可能延迟`load`。
+            浏览器处理完延迟执行的经典脚本和默认模块脚本后，`document` 触发 `DOMContentLoaded`，通常不等图片和 `async` 脚本。
+        5. HTML 解析完成，普通图片、样式表、脚本等资源也加载完，才触发 `load`。启用脚本时不等 `loading="lazy"` 的图片。禁用脚本时它们按普通图片加载，可能延迟 `load`。
 
             完毕后触发：`window`的`load`事件。
 2. 根据当时已有的 DOM 和 CSSOM 进行渲染，后续解析和样式变化仍可更新页面：
@@ -442,7 +447,7 @@
 
     - 每一帧需要哪些渲染步骤，取决于页面发生了什么变化
 
-        >[渲染细节和性能](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#渲染性能rendering-performance)。
+        >[渲染细节和性能](../HTML+CSS学习笔记/README.md#渲染性能rendering-performance)。
 
         改变元素宽度通常需要布局和绘制；已合成图层上的某些 `transform` 或 `opacity` 动画只需合成。静止页面无需每帧重新布局。
 
@@ -492,12 +497,8 @@
     </details>
 
 ### 前端「增量」原则
-1. 「增量」原则：
-
-    >「增量下载」是前端在工程上有别于客户端GUI软件的根本原因。
-
-    前端应用没有安装过程，其所需程序资源都部署在远程服务器，用户使用浏览器访问不同的页面来加载不同的资源，随着页面访问的增加，渐进式地将整个程序下载到本地运行。
-2. 由「增量」原则引申出的前端优化技巧几乎成为了**性能优化**的核心：
+1. 网页通常不用先安装。用户访问到哪一页，浏览器就把那页需要的资源下载到本地运行，这就是「增量下载」。
+2. 性能优化主要考虑什么时候下载、下多少、下次能不能复用。
 
     1. 加载相关：延迟加载、AJAX加载、按需加载、预加载、请求合并压缩等策略。
     2. 缓存相关：缓存更新、缓存共享、非覆盖式更新资源等方案。
@@ -506,23 +507,21 @@
 ### 前端架构
 1. [前端架构师需要考虑整个项目的工程化程度](https://www.zhihu.com/question/26187669/answer/140542149)
 
-    众所周知，现在前端进入了一种爆炸期，各种技术框架百花齐放，各种应用场景天差地别，前端工程化个人感觉不仅仅是选定某个技术框架、选定代码规范、选定测试方案等等，工程化的根本目标即是以尽可能快的速度实现可信赖的产品。尽可能短的时间包括开发速度、部署速度与重构速度，而可信赖又在于产品的可测试性、可变性以及Bug的重现与定位。笔者感觉遇见的最大的问题在于**需求的不明确、接口的不稳定与开发人员素质的参差不齐**。先不论技术层面，项目开发中我们在组织层面的希望能让每个参与的人无论水平高低都能最大限度的发挥其价值，每个人都会写组件，都会写实体类，但是他们不一定能写出合适的优质的代码。另一方面，好的架构都是衍化而来，不同的行业领域、应用场景、界面交互的需求都会引发架构的衍化。我们需要抱着开放的心态，不断地提取公共代码，保证合适的复用程度。同时也要避免过度抽象而带来的一系列问题。当我们落地到前端时，笔者在历年的实践中感受到以下几个突出的问题：
+    工程化做得好不好，看改需求、部署、重构快不快，代码能不能测，出了 bug 能不能复现和定位。需求和接口常变，团队经验也不一样。先解决碰到的具体问题，重复出现再抽公共代码。
 
-    1. 前后端业务逻辑衔接：在前后端分离的情况下，前后端是各成体系与团队，那么前后端的沟通也就成了项目开发中的主要矛盾之一。前端在开发的时候往往是根据界面来划分模块，命名变量，而后端是习惯根据抽象的业务逻辑来划分模块，根据数据库定义来命名变量。最简单而是最常见的问题譬如二者可能对于同意义的变量命名不同，并且考虑到业务需求的经常变更，后台接口也会发生频繁变动。此时就需要前端能够建立专门的接口层对上屏蔽这种变化，保证界面层的稳定性。
-    2. 多业务系统的组件复用：当我们面临新的开发需求，或者具有多个业务系统时，我们希望能够尽量复用已有代码，不仅是为了提高开发效率，还是为了能够保证公司内部应用风格的一致性。
-    3. 多平台适配与代码复用：在移动化浪潮面前，我们的应用不仅需要考虑到PC端的支持，还需要考虑微信小程序、微信内H5、WAP、ReactNative、Weex、Cordova等等平台内的支持。这里我们希望能够尽量的复用代码来保证开发速度与重构速度，这里需要强调的是，笔者觉得移动端和PC端本身是不同的设计风格，笔者不赞同过多的考虑所谓的响应式开发来复用界面组件，更多的应该是着眼于逻辑代码的复用，虽然这样不可避免的会影响效率。鱼与熊掌，不可兼得，这一点需要因地制宜，也是不能一概而论。
+    1. **前后端说的是同一件事，字段名却不同**。前端按页面分，后端按业务和数据库分。在接口层把字段转成页面用的名字，下次接口再改，页面不用跟着改。
+    2. **多个系统有同一套交互**。复用组件，省开发时间，也能保持风格一致。
+    3. **同一业务要上多个端**。PC、微信小程序、微信内 H5、WAP、React Native、Weex、Cordova 可以先共用业务逻辑。PC 和手机交互差别大时，我会分开写界面，即使要多花点时间。
 2. <details>
 
-    <summary>尽量在还未遇到问题之前或有痛点之后（栽进业务之前 或 就算在做着业务也要抽时间规划），根据以往的经验，规划好要支持的能力。这样能产生一个专门功能系统，而不是每次业务需要就重复拉资源开发</summary>
+    <summary>哪些能力值得提前规划，免得每次做业务都从头开发？</summary>
 
-    如：
-
-    1. 性能相关上报点预埋（才能够支持：如何验证性能好坏，判断秒开率、首屏时间，判断优化效果）
+    1. 预埋性能上报点，用秒开率、首屏时间对比优化前后。
     2. 监控区分到具体页面的数据
     3. 上报系统（页面级、功能组件级；特殊操作，如：营收）
     4. 与客户端交互方式和协议（互相监听事件、回调）
 
-        解决如何高效地由某一端程序员起草协议后，同步给其他端程序员。e.g. 类似[flutter pigeon](https://pub.dev/packages/pigeon)的生成所有端代码（前端、iOS、Android）。
+        一端起草协议，其他端同步生成代码。e.g. 用类似[flutter pigeon](https://pub.dev/packages/pigeon)的方案生成前端、iOS、Android 代码。
     5. 运营活动配置能力，降低活动研发成本
 
         （类似low-code）以组件维度开发，多个组件可以任意拼接后由运营人员配置发布，支持换肤、配置活动id（后台服务支持）。
@@ -539,32 +538,13 @@
 ### 前端项目中 文件、依赖库的精简
 1. 项目内文件（尤其是根目录文件）
 
-    基本是`依赖库、git/svn、CI/CD、IDE配置`需要的文件（夹），比较杂，需要学习具体知识才能知道某个文件（夹）的使用方式。大部分可以用文件名来推测是谁在使用（靠经验）；CI/CD的文件可能比较特殊又百花齐放，需要咨询前辈或阅读CI/CD工具文档（若有）。
-2. 依赖库添加到项目后，提供的功能
+    根目录里常见依赖、Git/SVN、CI/CD、IDE 的配置。先看文件名和谁在读它。流水线配置不明时，查构建任务或问维护人。
+2. 删依赖前，查三处。
 
-    1. 代码引用，项目内全局搜索依赖库完整名称
-    2. cli命令创建（安装在bin文件夹），查看依赖库的`package.json`的`bin`属性
-3. 依赖库可能需要的配置，添加在：
+    1. 项目里搜完整包名，看代码有没有引用。
+    2. 看依赖的 `package.json` 里 `bin` 提供了哪些命令。按命令名搜 `scripts` 和脚本文件。
+    3. 查根目录配置和 `package.json` 的专用字段。确认不用了，连配置一起删。
 
-    1. `package.json`特殊属性
-    2. 配置文件（大部分放在根目录）
+    >幽灵依赖。项目直接用 A，却靠 npm 把别的包依赖的 A 提升上来。换个安装布局或删掉间接依赖就会失败。哪个包直接用 A，就在哪个包里声明。
 
-    >若要删除某个依赖库，则要记得删除其配置。
-4. 判断一个依赖库是否不再使用
-
-    1. 项目内全局搜索依赖库全名，看是否有引用（依赖分析）
-    2. 若依赖库提供cli命令，则判断依赖库的`package.json`的`bin`属性提供的命令名是否被使用，查找：
-
-        1. `package.json`的scripts
-        2. 项目内全局（主要在脚本文件）
-
-    >幽灵依赖：某个包直接使用了 A，却没有在自己的依赖清单中声明 A。例如 npm 提升了另一个包依赖的 A，本地可能碰巧能解析；更换安装布局或清理间接依赖后就会失败。应在实际使用 A 的包中补上合适的依赖声明。
-
-    - `package.json`的scripts中命令使用场景（`npm run 命令`）
-
-        1. 本地开发使用
-        2. 脚本文件使用
-
-            1. 项目内全局能搜到的
-            2. 依赖库使用（不好的代码架构方式）
-        3. CI/CD链路中使用（需要搞懂CI/CD完整链路，哪里配置启动命令、构建命令等）
+    - 删 `package.json` 的 `scripts` 前，还要确认谁在跑 `npm run 命令`。除了本地开发和项目脚本，依赖库、CI/CD 里的启动和构建任务也可能调用。

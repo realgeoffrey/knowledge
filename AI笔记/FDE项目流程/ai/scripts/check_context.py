@@ -118,24 +118,28 @@ def protected_input(path, root):
     return None
 
 
-def record_errors(documents, root):
+def record_errors(documents, root, coverage=False):
     errors = []
     definitions = {}
     for path, text in documents.items():
         relative = path.relative_to(root)
         source = relative.as_posix()
         explicit = set()
-        requirement = relative.parts[0] == "spec"
-        for number, line in enumerate(mask_inline_code(markdown_body(text)).splitlines(), 1):
+        in_spec = relative.parts[0] == "spec"
+        body = markdown_body(text)
+        if in_spec:
+            # 只保留单独用反引号标出的编号。正文里的引用不在定义位置，不参与配对。
+            body = re.sub(r"(?<!`)`(REQ-\d+|AC-\d+-\d+)`(?!`)", r"\1", body)
+        for number, line in enumerate(mask_inline_code(body).splitlines(), 1):
             for anchor in EXPLICIT_ANCHOR.findall(line):
                 if anchor in explicit:
                     errors.append(f"{source}:{number}: 重复锚点 {anchor}")
                 explicit.add(anchor)
-            if not requirement:
+            if not in_spec:
                 continue
             match = re.match(r"^ {0,3}#{1,6}\s+(REQ-\d+)", line)
             if not match:
-                match = re.match(r"^\|\s*(AC-\d+-\d+)\s*\|", line)
+                match = re.match(r"^ {0,3}(?:\|\s*)?(AC-\d+-\d+)\s*\|", line)
             if match:
                 identifier = match[1]
                 location = f"{source}:{number}"
@@ -143,6 +147,19 @@ def record_errors(documents, root):
                     errors.append(f"{location}: 重复定义 {identifier}，原定义在 {definitions[identifier]}")
                 else:
                     definitions[identifier] = location
+    if coverage:
+        if not definitions:
+            errors.append("spec: 未识别到 REQ 或 AC，无法核对覆盖情况")
+        covered = set()
+        for case, location in definitions.items():
+            if case.startswith("AC-"):
+                requirement = "REQ-" + case.split("-")[1]
+                covered.add(requirement)
+                if requirement not in definitions:
+                    errors.append(f"{location}: {case} 缺少对应需求 {requirement}")
+        for identifier, location in definitions.items():
+            if identifier.startswith("REQ-") and identifier not in covered:
+                errors.append(f"{location}: {identifier} 缺少验收场景")
     return errors
 
 
@@ -171,6 +188,7 @@ def design_errors(root, documents):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--coverage", action="store_true", help="按编号双向核对需求与验收场景")
     parser.add_argument(
         "--check-file", action="append", default=[], metavar="项目相对路径.md",
         help="额外检查指定项目 Markdown，可重复；不读取原始资料或人工待定内容",
@@ -266,9 +284,11 @@ def main():
                     errors.append(f"{source}:{number}: Markdown 锚点不存在: {target}")
             except (OSError, RuntimeError, ValueError) as error:
                 errors.append(f"{source}:{number}: 无法检查目标 {target}: {error}")
-    errors.extend(record_errors(documents, root))
+    errors.extend(record_errors(documents, root, args.coverage))
     errors.extend(design_errors(root, documents))
     print("仅检查必需入口、本地链接与已读 Markdown 锚点、spec 中 REQ/AC 定义唯一性，以及页面登记与设计同步。")
+    if args.coverage:
+        print("按编号核对需求与验收场景是否成对，业务含义仍需评审。")
     print("来源目录和人工待定文件只检查路径是否存在；不读取正文，也不跟随符号链接读取文件。")
     print("不证明业务正确、用户确认或测试通过；不检查 HTML 动态路由、布局、远程链接或 Mermaid 语法。")
     print("支持简单单行内联链接、ATX 标题与显式锚点；不是完整 Markdown 解析器。")

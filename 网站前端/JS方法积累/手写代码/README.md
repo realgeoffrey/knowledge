@@ -117,285 +117,110 @@ function myNew(constructor, ...args) {
 ```
 
 ### 手写`Promise`、`Promise.prototype.then/catch/finally`
->fixme: 未处理包含then属性的对象
+先登记回调，拿到结果后再把回调放进微任务队列。若登记时已经有结果，直接排进微任务队列。
 
 ```js
 class MyPromise {
-  // 状态值
-  static PENDING = "pending";
-  static FULFILLED = "fulfilled";
-  static REJECTED = "rejected";
-
-  // 状态
-  status = MyPromise.PENDING;
-  // 用于存储 Promise 的结果值（完成、失败）
-  value = null;
-  // 用于存储 成功回调函数的队列
-  successCallbacks = [];
-  // 用于存储 失败回调函数的队列
-  errorCallbacks = [];
+  status = "pending";
+  value;
+  callbacks = [];
 
   constructor(executor) {
-    const resolve = (res) => {
-      if (this.status === MyPromise.PENDING) {
-        this.status = MyPromise.FULFILLED;
-        this.value = res;
+    if (typeof executor !== "function") throw new TypeError("executor 必须是函数");
+    this.run(executor);
+  }
 
-        // 处理pending时推入的回调
-        this.successCallbacks.forEach((fn) => fn(this.value));
+  run(executor) {
+    // 即使 resolve 收到的 Promise 还在等结果，之后再调 reject 也无效
+    let called = false;
+    const reject = (reason) => {
+      if (called) return;
+      called = true;
+      this.settle("rejected", reason);
+    };
+    const resolve = (value) => {
+      if (called) return;
+      called = true;
+      try {
+        if (value === this) throw new TypeError("不能用自身解决 Promise");
+        const then = value != null && (typeof value === "object" || typeof value === "function")
+          ? value.then : undefined;
+        if (typeof then === "function") {
+          queueMicrotask(() => this.run((ok, fail) => Reflect.apply(then, value, [ok, fail])));
+        } else {
+          this.settle("fulfilled", value);
+        }
+      } catch (error) {
+        this.settle("rejected", error);
       }
     };
-    const reject = (err) => {
-      if (this.status === MyPromise.PENDING) {
-        this.status = MyPromise.REJECTED;
-        this.value = err;
 
-        // 处理pending时推入的回调
-        this.errorCallbacks.forEach((fn) => fn(this.value));
-      }
-    };
     try {
-      // 执行（传入 执行成功回调函数 和 执行失败回调函数 作为参数）
       executor(resolve, reject);
-    } catch (e) {
-      reject(e);
+    } catch (error) {
+      reject(error);
     }
   }
 
-  // then 方法，用于注册成功回调函数和失败回调函数
+  settle(status, value) {
+    this.status = status;
+    this.value = value;
+    this.callbacks.forEach(callback => queueMicrotask(callback));
+    this.callbacks = [];
+  }
+
   then(onFulfilled, onRejected) {
     return new MyPromise((resolve, reject) => {
-      // 模拟microtask
-      setTimeout(() => {
-        const fun = (res) => {
-          if (res instanceof MyPromise) {
-            res.then(resolve, reject);
-          } else {
-            resolve(res);
-          }
-        };
-
-        const fulfilledCb = () => {
-          try {
-            if (typeof onFulfilled === "function") {
-              fun(onFulfilled(this.value));
-            } else {
-              resolve(this.value);
-            }
-          } catch (e) {
-            reject(e);
-          }
-        };
-        const rejectedCb = () => {
-          try {
-            if (typeof onRejected === "function") {
-              fun(onRejected(this.value));
-            } else {
-              reject(this.value);
-            }
-          } catch (e) {
-            reject(e);
-          }
-        };
-
-        switch (this.status) {
-          case MyPromise.FULFILLED: {
-            fulfilledCb();
-            break;
-          }
-          case MyPromise.REJECTED: {
-            rejectedCb();
-            break;
-          }
-          case MyPromise.PENDING: {
-            this.successCallbacks.push(() => {
-              fulfilledCb();
-            });
-            this.errorCallbacks.push(() => {
-              rejectedCb();
-            });
-            break;
-          }
+      const callback = () => {
+        const ok = this.status === "fulfilled";
+        const handler = ok ? onFulfilled : onRejected;
+        if (typeof handler !== "function") {
+          if (ok) resolve(this.value);
+          else reject(this.value);
+          return;
         }
-      });
+        try {
+          resolve(handler(this.value));
+        } catch (error) {
+          reject(error);
+        }
+      };
+
+      if (this.status === "pending") this.callbacks.push(callback);
+      else queueMicrotask(callback);
     });
   }
 
-  // catch 方法，用于注册失败回调函数（参考then）
   catch(onRejected) {
-    return this.then(null, onRejected);
+    return this.then(undefined, onRejected);
+  }
+
+  static resolve(value) {
+    if (value instanceof MyPromise) return value;
+    return new MyPromise(resolve => resolve(value));
+  }
+
+  finally(onFinally) {
+    if (typeof onFinally !== "function") return this.then();
+    // 清理成功，继续传原来的值或错误。清理失败，改传清理时的错误。
+    return this.then(
+      value => MyPromise.resolve(onFinally()).then(() => value),
+      reason => MyPromise.resolve(onFinally()).then(() => { throw reason; }),
+    );
   }
 }
+
+let finish;
+const p = new MyPromise(resolve => { finish = resolve; });
+p.then(() => console.log(1));
+finish();
+console.log(0);
+queueMicrotask(() => console.log(2)); // 依次输出 0、1、2
+
+new MyPromise((resolve, reject) => reject("X"))
+  .finally(() => {})
+  .catch(reason => console.assert(reason === "X"));
 ```
-
-<details>
-<summary>包含<code>Promise.prototype.finally</code></summary>
-
-```js
-class MyPromise {
-  // 状态值
-  static PENDING = "pending";
-  static FULFILLED = "fulfilled";
-  static REJECTED = "rejected";
-
-  // 状态
-  status = MyPromise.PENDING;
-  // 用于存储 Promise 的结果值（完成、失败）
-  value = null;
-  // 用于存储 成功回调函数的队列
-  successCallbacks = [];
-  // 用于存储 失败回调函数的队列
-  errorCallbacks = [];
-  // 用于存储 结束回调函数的队列
-  endCallbacks = [];
-
-  constructor(executor) {
-    const resolve = (res) => {
-      if (this.status === MyPromise.PENDING) {
-        this.status = MyPromise.FULFILLED;
-        this.value = res;
-
-        // 处理pending时推入的回调
-        this.successCallbacks.forEach((fn) => fn(this.value));
-        this.endCallbacks.forEach((fn) => fn());
-      }
-    };
-    const reject = (err) => {
-      if (this.status === MyPromise.PENDING) {
-        this.status = MyPromise.REJECTED;
-        this.value = err;
-
-        // 处理pending时推入的回调
-        this.errorCallbacks.forEach((fn) => fn(this.value));
-        this.endCallbacks.forEach((fn) => fn());
-      }
-    };
-    try {
-      // 执行（传入 执行成功回调函数 和 执行失败回调函数 作为参数）
-      executor(resolve, reject);
-    } catch (e) {
-      reject(e);
-    }
-  }
-
-  // then 方法，用于注册成功回调函数和失败回调函数
-  then(onFulfilled, onRejected) {
-    return new MyPromise((resolve, reject) => {
-      // 模拟microtask
-      setTimeout(() => {
-        const fun = (res) => {
-          if (res instanceof MyPromise) {
-            res.then(resolve, reject);
-          } else {
-            resolve(res);
-          }
-        };
-
-        const fulfilledCb = () => {
-          try {
-            if (typeof onFulfilled === "function") {
-              fun(onFulfilled(this.value));
-            } else {
-              resolve(this.value);
-            }
-          } catch (e) {
-            reject(e);
-          }
-        };
-        const rejectedCb = () => {
-          try {
-            if (typeof onRejected === "function") {
-              fun(onRejected(this.value));
-            } else {
-              reject(this.value);
-            }
-          } catch (e) {
-            reject(e);
-          }
-        };
-
-        switch (this.status) {
-          case MyPromise.FULFILLED: {
-            fulfilledCb();
-            break;
-          }
-          case MyPromise.REJECTED: {
-            rejectedCb();
-            break;
-          }
-          case MyPromise.PENDING: {
-            this.successCallbacks.push(() => {
-              fulfilledCb();
-            });
-            this.errorCallbacks.push(() => {
-              rejectedCb();
-            });
-            break;
-          }
-        }
-      });
-    });
-  }
-
-  // catch 方法，用于注册失败回调函数（参考then）
-  catch(onRejected) {
-    return this.then(null, onRejected);
-  }
-
-  // finally 方法，用于注册结束回调函数
-  finally(onReached) {
-    return new MyPromise((resolve, reject) => {
-      // 模拟microtask
-      setTimeout(() => {
-        const finallyFun = () => {
-          this.status === MyPromise.FULFILLED && resolve(this.value);
-          this.status === MyPromise.REJECTED && reject(this.error);
-        };
-
-        const fun = (res) => {
-          if (res instanceof MyPromise) {
-            res.then(finallyFun, reject);
-          } else {
-            finallyFun();
-          }
-        };
-
-        switch (this.status) {
-          case MyPromise.PENDING: {
-            this.endCallbacks.push(() => {
-              try {
-                if (typeof onReached === "function") {
-                  const res = onReached();
-                  fun(res);
-                } else {
-                  finallyFun();
-                }
-              } catch (e) {
-                reject(e);
-              }
-            });
-            break;
-          }
-          default: {
-            try {
-              if (typeof onReached === "function") {
-                const res = onReached();
-                fun(res);
-              } else {
-                finallyFun();
-              }
-            } catch (e) {
-              reject(e);
-            }
-            break;
-          }
-        }
-      });
-    });
-  }
-}
-```
-</details>
 
 ### 手写`Promise.resolve/reject/all/any/race/allSettled`
 1. `Promise.resolve`
@@ -616,18 +441,16 @@ Array.prototype.myReduce = function (callback, current) {
 ```
 
 ### 手写`JSON.stringify`
+>e.g. 订单号`9007199254740993n`，直接`JSON.stringify`会报错。若先转成`Number`，就变成了`9007199254740992`，查到的可能是别人的订单。所以这里约定前后端用字符串传订单号，下面的使用测试也只给这次`JSON.stringify`传`replacer`。
+
 ```js
 function stringify(data, weakmap = new WeakMap()) {
   // 处理带toJSON属性
   if (typeof data === "object" && data && typeof data.toJSON === "function") {
     return stringify(data.toJSON(), weakmap);
   }
-  if (typeof data === "bigint") {
-    if (typeof BigInt.prototype.toJSON === "function") {
-      return stringify(data.toJSON(), weakmap);
-    }
-    throw new TypeError("Do not know how to serialize a BigInt");
-  }
+  // 本例约定长整数存成十进制字符串，避免转 Number 时丢位
+  if (typeof data === "bigint") return JSON.stringify(String(data));
 
   // String
   if (typeof data === "string") { return JSON.stringify(data); } // 复用字符串转义
@@ -702,7 +525,7 @@ var obj = {
   d: 4,
   e: "e",
   f: Symbol("f"),
-  g: 7n,
+  g: 9007199254740993n,
   h: {
     h1: 8,
     h2: Symbol("h2"),
@@ -733,14 +556,13 @@ var obj = {
     [{ n: 1 }, 14],
   ]),
 };
-BigInt.prototype.toJSON = function () {
-  return Number(this);
-};
+const replacer = (key, value) => typeof value === "bigint" ? String(value) : value;
 // obj.h.h5 = obj;
 // obj.i.push(obj)
 
-console.log(JSON.stringify(obj));
-console.log(stringify(obj));
+const json = JSON.stringify(obj, replacer);
+console.assert(stringify(obj) === json);
+console.assert(BigInt(JSON.parse(json).g) === obj.g);
 ```
 </details>
 
@@ -748,34 +570,15 @@ console.log(stringify(obj));
 ### 深复制（深拷贝）
 ```js
 function cloneDeep(obj, weakmap = new WeakMap()) {
-  // 基本数据类型：`Undefined`、`Null`、`Boolean`、`Number`、`String`、`Symbol`、`BigInt`
-  if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) {
+  // 函数保留原引用，复制源码拿不到闭包里的变量
+  if (obj === null || typeof obj !== "object") {
     return obj;
-  }
-  // 引用数据类型
-  else {
+  } else {
     // 日期
     if (obj instanceof Date) { return new Date(obj); }
 
     // 正则
     if (obj instanceof RegExp) { return new RegExp(obj.source, obj.flags); }
-
-    // 函数
-    if (typeof obj === "function") {
-      const funcStr = obj.toString();
-
-      try {
-        // 或：return new Function("return " + funcStr)();
-        return eval("(" + funcStr + ")"); // 不支持：`a={b(){}};`中`a.b`方法（以及后面catch还报错的）
-      } catch {
-        try {
-          // 或：return new Function("return function " + funcStr)();
-          return eval("(function " + funcStr + ")"); // 不支持：任何native code方法（包括.bind新创建的函数）
-        } catch {
-          return obj; // 暂不处理、直接返回：任何native code方法（包括.bind新创建的函数）
-        }
-      }
-    }
 
     // fixme: Set、Map复制（也要考虑键、值都是引用数据类型的循环引用问题）
 
@@ -788,7 +591,7 @@ function cloneDeep(obj, weakmap = new WeakMap()) {
       // 处理自有属性
       for (const key in obj) {
         // 不处理原型链
-        if (obj.hasOwnProperty(key)) {  // 或：Object.hasOwn(obj, key)
+        if (Object.hasOwn(obj, key)) {
           newObj[key] = cloneDeep(obj[key], weakmap);   // 递归
         }
       }
@@ -853,6 +656,9 @@ obj.h.h2 = obj;
 console.log(obj);
 console.log(cloneDeep(obj));
 // console.log(structuredClone(obj))
+
+const add = x => y => x + y;
+console.assert(cloneDeep({ plusOne: add(1) }).plusOne(2) === 3);
 ```
 </details>
 
@@ -949,7 +755,7 @@ console.log(cloneDeep(obj));
     ```
 
     ><details>
-    ><summary>实现：一段时间内方法1只执行1遍，若再执行则执行方法2</summary>
+    ><summary>一段时间内，第一次调用执行方法 1，再调用执行方法 2。</summary>
     >
     >```js
     >function execute2(fn1, fn2, timeout) {
@@ -1006,7 +812,7 @@ console.log(cloneDeep(obj));
         ```
     2. 解法二
 
-        简化：第一次执行，之后需要在跨度时间结束后执行才有效，不记录失效期间的执行。
+        简版。第一次立即执行，间隔内的调用直接忽略，不重新计时。
 
         ```js
         function throttle(fn, delay) {
@@ -1023,30 +829,32 @@ console.log(cloneDeep(obj));
         ```
 
 ### 小数加法
-支持符号。微调可实现：减法、乘法。
+`0.29 * 100` 得到 `28.999999999999996`。手写时可以先对齐小数位，去掉小数点，按整数加完再把小数点放回去。
 
 ```js
+// 传普通十进制数或字符串，结果用字符串保留小数位，支持负数
 function decimalSum(...nums) {
-  // 获取最大精度
-  const precision = Math.max(
-    ...nums.map((num) => {
-      return getPrecision(num);
-    })
-  );
+  const parts = nums.map(num => {
+    const str = String(num);
+    if (!/^[+-]?\d+(\.\d+)?$/.test(str)) throw new TypeError("请传普通十进制数");
+    return str.split(".");
+  });
+  const places = Math.max(0, ...parts.map(([, fraction = ""]) => fraction.length));
+  const sum = parts.reduce((total, [integer, fraction = ""]) => {
+    return total + BigInt(integer + fraction.padEnd(places, "0"));
+  }, 0n);
 
-  return (
-    nums.reduce((before, num) => {
-      return before + num * Math.pow(10, precision);
-    }, 0) / Math.pow(10, precision)
-  );
+  if (!places) return String(sum);
+  const sign = sum < 0n ? "-" : "";
+  const digits = String(sum < 0n ? -sum : sum).padStart(places + 1, "0");
+  return sign + digits.slice(0, -places) + "." + digits.slice(-places);
 }
 
-// 获取小数的精度
-function getPrecision(num) {
-  const decimalPart = String(num).split(".")[1];
-  return decimalPart ? decimalPart.length : 0;
-}
+console.assert(decimalSum("0.29", "-0.28") === "0.01");
+console.assert(decimalSum("-1.2", "0.25") === "-0.95");
 ```
+
+要处理科学计数法，可以直接用 decimal.js。传原始字符串，例如 `new Decimal("1e-7").plus("0.29").toFixed(7)` 得到 `"0.2900001"`。
 
 ### 大数加法
 ><https://bigfrontend.dev/zh/problem/add-BigInt-string>
@@ -1216,7 +1024,7 @@ const timeoutReject = (ms) => {
 ### 函数组合compose、pipe
 >compose：<https://leetcode.cn/problems/function-composition/description/>；pipe：<https://bigfrontend.dev/zh/problem/what-is-composition-create-a-pipe>。
 
->compose由后往前执行，pipe由前往后执行，实现逻辑颠倒一下数组顺序即可。第一个函数可传多个参数，之后函数参数是前一个函数返回值。
+>`compose(f, g)` 先 g 后 f，`pipe(f, g)` 先 f 后 g。反转函数数组就能换方向。最先执行的函数可接多个参数，后面的只接上一步的返回值。
 
 1. 解法一
 
@@ -1551,7 +1359,7 @@ schedular.add(task(50, 4)).then(res => console.log(res));
     ```
 
 ### 调度器任务并发（多任务插入）
-实现传入`(多个urls, 并行数量max)`，返回Promise实例，值包含每个urls按顺序请求后结果（请求方式无所谓，可以用`fetch`模拟）。
+给一组 URL 和并发上限 `max`，返回 Promise。最多同时请求 `max` 个，结果按输入顺序排。请求可用 `fetch` 模拟。
 
 ```js
 batchFetch([n个url], 10).then((data)=>{ 按顺序n个url的结果 })
@@ -1560,48 +1368,26 @@ batchFetch([n个url], 10).then((data)=>{ 按顺序n个url的结果 })
 1. 解法
 
     ```js
-    function batchFetch(urls, max) {
-      return new Promise((resolve) => {
-        // 正在运行的任务数量
-        let runningCount = 0;
-        // 任务
-        const tasks = [];
-        // 结果
-        const result = [];
+    async function batchFetch(urls, max) {
+      if (!Number.isInteger(max) || max < 1) throw new RangeError("并发数必须是正整数");
+      const result = [];
+      // 先复制一份。第1个请求还没结束时，外面可能已经把原数组重新排序了
+      const entries = urls.slice().entries();
 
-        urls.forEach((url) => {
-          tasks.push(async () => {
-            // 真正执行任务
-            const res = task(1000 * Math.random(), url)
-
-            await res.catch(() => {})
-
-            runningCount--;
-
-            // 执行当前任务后继续尝试执行剩下任务
-            run();
-
-            return res
-          })
-        });
-
-        function run() {
-          while (tasks.length > 0 && runningCount < max) {
-            runningCount++;
-
-            const promise = tasks.shift()(); // 取出队列中的任务、执行
-            result.push(promise);
-          }
-
-          // 完成条件
-          if (result.length === urls.length) {
-            resolve(Promise.allSettled(result));
+      // 共用一个迭代器，谁先空闲谁拿下一项
+      async function worker() {
+        for (const [index, url] of entries) {
+          try {
+            const value = await task(1000 * Math.random(), url);
+            result[index] = { status: "fulfilled", value };
+          } catch (reason) {
+            result[index] = { status: "rejected", reason };
           }
         }
+      }
 
-        // 启动执行
-        run();
-      });
+      await Promise.all(Array.from({ length: Math.min(max, urls.length) }, worker));
+      return result;
     }
     ```
 
@@ -1623,32 +1409,33 @@ batchFetch([n个url], 10).then((data)=>{ 按顺序n个url的结果 })
       });
     };
 
-    batchFetch(Array.from({ length: 10 }).map((item, index) => index), 2)
+    const urls = Array.from({ length: 10 }, (_, i) => i);
+    batchFetch(urls, 2)
       .then((data) => {
-        console.log(data, '完成了');
+        console.assert(data.length === 10 && data.every((item, i) =>
+          (item.status === 'fulfilled' ? item.value : item.reason) === i
+        ));
       });
+    urls.reverse(); // 不影响已经交给batchFetch的任务
     ```
     </details>
 
 ### 多任务同时执行且按顺序输出结果
-多任务尽快并行执行，但输出要按照原本调用顺序（意味着后面的任务要等待前面的任务完成后才能输出）。
+多个任务尽早并行启动。后面的任务先完成，也得等前面的结果输出后再输出。
 
 ```js
 async function batchTasks(...tasks) {
-  const promiseResult = [];
+  // 启动时就接住失败，否则等第 1 项时，第 2 项可能已经报错了
+  const results = tasks.map(async task => {
+    try {
+      return ["完成输出->", await task()];
+    } catch (error) {
+      return ["失败输出->", error];
+    }
+  });
 
-  for (const task of tasks) {
-    promiseResult.push(task());
-  }
-
-  for (const result of promiseResult) {
-    await result
-      .then((data) => {
-        console.log("完成输出->", data);
-      })
-      .catch((err) => {
-        console.log("失败输出->", err);
-      });
+  for (const result of results) {
+    console.log(...await result);
   }
 }
 ```
@@ -1823,7 +1610,7 @@ uncompress('3(ab)') // 'ababab'
 uncompress('3(ab2(c))') // 'abccabccabcc'
 ```
 
-- 数字 `k` 之后如果有一对括号，意味着括号内的子字符串在原来的状态中重复了k次。`k`是正整数。
+- `k(内容)` 表示把括号里的内容重复 `k` 次，`k` 是正整数。嵌套时先展开里层。
 - 测试用例的输入均为有效字符串，原始字符串中不存在数字
 
 1. 解法一
@@ -1887,9 +1674,7 @@ uncompress('3(ab2(c))') // 'abccabccabcc'
 ### HEX转换为RGBA
 ><https://bigfrontend.dev/zh/problem/convert-HEX-color-to-RGBA>
 
-假如你在写一些CSS，需要决定[颜色码](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value)。你可以选择16进制表示的#fff 或者 函数格式rgba(255,255,255,1)。
-
-请完成一个函数，将16进制格式的颜色转换为函数格式。
+把 CSS 十六进制[颜色码](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value)转成 `rgba(...)`，e.g. `#fff` 转成 `rgba(255,255,255,1)`。
 
 ```
 hexToRgb('#fff')      // 'rgba(255,255,255,1)'
@@ -2108,7 +1893,7 @@ console.log(ltr(arr), [1, 2, 6, 3, 7, 11, 4, 8, 12, 5, 9, 13, 10, 14, 15]);
 ```
 </details>
 
->来回变化顺序遍历：[对角线遍历](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/数据结构与算法/LeetCode记录/README.md#对角线遍历)。
+>来回变化顺序遍历：[对角线遍历](../../数据结构与算法/LeetCode记录/README.md#对角线遍历)。
 
 ### 添加千位分隔符
 ><https://bigfrontend.dev/zh/problem/add-comma-to-number>
@@ -2168,7 +1953,7 @@ console.log(ltr(arr), [1, 2, 6, 3, 7, 11, 4, 8, 12, 5, 9, 13, 10, 14, 15]);
 ### 下划线转驼峰
 ><https://bigfrontend.dev/zh/problem/convert-snake_case-to-camelCase>
 
-连续的下划线`__`，打头的下划线`_a`和结尾的下划线`a_`需要被保留。
+连续、开头和结尾的下划线要保留，e.g. `__`、`_a`、`a_`。
 
 1. 解法一
 
@@ -2446,8 +2231,8 @@ export function useDebounce<T>(value: T, delay: number): T {
 ### `useTimeout`
 ><https://bigfrontend.dev/zh/react/usetimeout>
 
-1. reset the timer if delay changes
-2. DO NOT reset the timer if only callback changes
+1. `delay` 变了，重新计时。
+2. 只有回调变了，沿用原来的计时。
 
 ```ts
 import { useEffect, useRef } from "react";
@@ -2464,28 +2249,39 @@ export function useTimeout(callback: (...props: any[]) => any, delay: number) {
 ```
 
 ### `useScroll`
-滚动后更新x、y。
+滚动后更新x、y。若列表一开始隐藏，等接口返回后才展示，怎么监听它的滚动？
+
+>渲染时读到的`ref.current`还可能是`null`，等到DOM挂载后才指向列表。修改`ref.current`又不会触发渲染，所以用回调ref把节点存到state，节点变了再绑定。
 
 ```js
 import { useEffect, useState } from "react";
 
-export function useScroll(scrollRef) {
+export function useScroll(dom) {
   const [pos, setPos] = useState([0, 0]);
 
   useEffect(() => {
-    const dom = scrollRef.current;
-
+    if (!dom) return;
     function handleScroll() {
       setPos([dom.scrollLeft, dom.scrollTop]);
     }
 
-    dom?.addEventListener("scroll", handleScroll, false);
-    return () => {
-      dom?.removeEventListener("scroll", handleScroll, false);
-    };
-  }, [scrollRef, scrollRef.current]);
+    handleScroll();
+    dom.addEventListener("scroll", handleScroll);
+    return () => dom.removeEventListener("scroll", handleScroll);
+  }, [dom]);
 
   return pos;
+}
+```
+
+```jsx
+// 用回调 ref 把节点存进 state，条件渲染、替换节点时也能重新绑定
+function List({ show, children }) {
+  const [node, setNode] = useState(null);
+  const [x, y] = useScroll(node);
+  return show && <div ref={setNode} style={{ height: 200, overflow: "auto" }}>
+    {x}, {y}{children}
+  </div>;
 }
 ```
 
@@ -2641,30 +2437,23 @@ export function usePrevious<T>(state: T): T | undefined {
 ### `useUpdateEffect`
 ><https://bigfrontend.dev/zh/react/useUpdateEffect>
 
-实现：与`useEffect`类似，但跳过第一次渲染。
+跳过挂载，更新时才执行。开发环境根节点开启 StrictMode 后，挂载时会额外执行一次清理和建立。
 
 ```ts
-import { DependencyList, EffectCallback, useEffect, useRef } from "react";
+import { type DependencyList, type EffectCallback, useEffect, useRef } from "react";
 
 export function useUpdateEffect(effect: EffectCallback, deps?: DependencyList) {
-  const isFirstRender = useRef(true);
-
-  const cb = useRef(effect);
-  cb.current = effect;
+  const mounted = useRef(false);
 
   useEffect(() => {
-    let cleanUpCallback: ReturnType<typeof effect>;
-
-    if (!isFirstRender.current) {
-      cleanUpCallback = cb.current();
-    } else {
-      isFirstRender.current = false;
-    }
-
-    return () => {
-      cleanUpCallback && cleanUpCallback();
-    };
+    if (mounted.current) return effect();
   }, deps);
+
+  // 放在上一个 Effect 后面，重新挂载时也从 false 开始
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 }
 ```
 
@@ -2744,7 +2533,7 @@ func1('', 1)    // 任意位置调用
 </details>
 
 ### `useCountdown`
-hook倒计时组件，支持执行倒计时结束的回调，展示成”00:00:00”的格式。
+用 Hook 倒计时，显示为 `00:00:00`，结束时执行回调。
 
 ```ts
 import { useEffect, useRef, useState } from "react";
@@ -2785,9 +2574,12 @@ export const useCountdown = (
 };
 
 function formatTime(ms: number) {
-  const hours = Math.floor(ms / (1000 * 60 * 60));
-  const minute = Math.floor((ms / (1000 * 60)) % 60);
-  const second = Math.round((ms / 1000) % 60);
-  return `${hours < 10 ? `0${hours}` : hours}:${minute < 10 ? `0${minute}` : minute}:${second < 10 ? `0${second}` : second}`;
+  const total = Math.ceil(Math.max(0, ms) / 1000);
+  return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+    .map(n => String(n).padStart(2, "0"))
+    .join(":");
 }
+
+console.assert(formatTime(59600) === "00:01:00");
+console.assert(formatTime(3599600) === "01:00:00");
 ```

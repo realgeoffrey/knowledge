@@ -32,7 +32,7 @@
         1. `--dev`或`-D`加入devDependencies
         2. `--peer`或`-P`加入peerDependencies
 
-            peerDependencies的目的是提示宿主环境去安装满足插件peerDependencies所指定依赖的包，然后在插件`import`或`require`所依赖的包时，永远都是引用宿主环境统一安装的npm包，最终解决插件与所依赖包不一致的问题。
+            e.g. 插件要求宿主提供某个版本范围的React，就写进 `peerDependencies`。安装时检查版本是否兼容，避免插件和宿主各用一份不兼容的React。
         3. `--optional`或`-O`加入optionalDependencies
 
         >默认安装主版本下的最新版（1.x.y）。
@@ -262,7 +262,7 @@
         打印本地环境信息
 
 ### Monorepo方案
-Monorepo（单一仓库，monolithic repository）是一种软件开发管理策略，（相比于将每个组件、库或应用程序分别存储在独立的仓库中，）它将一个项目的多个组件、库或应用程序集中存储在一个版本控制仓库中（*版本控制无法细分每个组件，仓库很大*），共享 安装依赖、构建、部署（*耗时长：包含所有组件处理*），更方便组件间依赖管理`npm link`（*幽灵依赖*）。
+Monorepo把多个应用和公共库放在一个Git仓库。e.g. 改组件库时，顺手把用它的页面一起改了，一次提交就能看全。依赖、构建配置可以共用。代价是仓库变大，每次全量构建耗时，还要留意幽灵依赖。
 
 1. ~~Lerna + yarn workspace~~
 
@@ -275,7 +275,7 @@ Monorepo（单一仓库，monolithic repository）是一种软件开发管理策
 
     1. 通过使用workspace，yarn install会自动解决安装和`link`问题
 
-        >yarn install会将package下的依赖统一安装到根目录之下。这有利于提升依赖的安装效率和不同package间的版本复用（有些包是需要私有依赖的，而私有依赖会被多个包安装多次，而提升依赖可以解决这一问题）。
+        >用Yarn Classic的workspaces时，多个包依赖同一版本，`yarn install` 通常会把依赖提升到根目录的 `node_modules`，让它们共用一份。
 
         `yarn install # 等价于 lerna bootstrap --npm-client yarn --use-workspaces`
     2. 清理环境
@@ -308,19 +308,17 @@ Monorepo（单一仓库，monolithic repository）是一种软件开发管理策
 
             >npm@2-会嵌套安装node_modules（每个依赖都会在各自的node_modules内完整安装自己的依赖，嵌套地狱）
 
-            提升只能提升某个包的一个版本，后面再遇到相同包的不同版本，依然还是用嵌套的方式，可能相同版本在不同依赖位置嵌套安装多次。导致：
+            同一个包在根目录只能放一个版本，其他版本还得嵌套安装。同一版本也可能在不同子目录装好几份，带来两个问题。
 
-            1. 幽灵依赖（依赖提升会把各package下依赖的包全部提升到最外层，因此问题会被放大）
+            1. **幽灵依赖**（phantom dependencies）。A装了lodash，B没声明却也能用。哪天A不用了，B就可能跑不起来。
+            2. **依赖分身**。同一版本装了多份，代码可能拿到不同的实例。
 
-                >幽灵依赖（phantom dependencies，幻影依赖，隐式依赖）：一个库使用了不属于其dependencies里的Package。
-            2. 依赖分身（相同版本的依赖被重复安装）
-            3. ~~不确定性（同样的package.json文件，install依赖后可能不会得到同样的node_modules目录结构。`yarn.lock`已解决，之后`package-lock.json`也解决）~~
-        - pnpm都可以解决以上问题
+            >项目提交 `yarn.lock` 或 `package-lock.json`，把解析出来的版本固定下来。
 2. **pnpm**
 
-    >[依赖管理（npm、yarn、pnpm）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Node.js学习笔记/README.md#依赖管理npmyarnpnpm)。
+    >[依赖管理（npm、yarn、pnpm）](../Node.js学习笔记/README.md#依赖管理npmyarnpnpm)。
 
-    通过自动硬链接（hard link）和软链接（symbolic link）来实现模块依赖管理（包安装速度极快、磁盘空间利用非常高效），解决了~~幽灵依赖~~、~~依赖分身~~问题。
+    pnpm用内容寻址存储复用文件，常用硬链接、软链接组织依赖。默认隔离布局下，项目更难误用没声明的包。遇到不同的peer依赖组合，同一版本仍可能有不同实例。
 3. [rush](https://rushjs.io/zh-cn/)
 4. [nx](https://github.com/nrwl/nx)
 

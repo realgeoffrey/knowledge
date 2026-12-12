@@ -9,36 +9,28 @@
 1. [翻译输入输出case问题](#翻译输入输出case问题)
 
 ---
->ICU（International Components for Unicode）是一个庞大的底层基础库（C/C++ 和 Java），它主要致力于解决计算机如何正确处理人类语言和文化习惯这一根本问题。包含：1. 文本边界分析 (Text Boundary Analysis) / Break Iterator；2. 排序与检索 (Collation)；3. Unicode 规范化 (Normalization)；4. 音译 (Transliteration)；5. 双向文本算法 (BiDi / Bidi Algorithm)；6. 复杂的日期/数字/列表格式化；7. 多语言文案替换、消息格式化（Message Formatting）。
+>ICU（International Components for Unicode）是处理各地语言习惯的 C/C++、Java 库。能做文本分段（Text Boundary Analysis / Break Iterator）、排序和检索（Collation）、Unicode 规范化（Normalization）、音译（Transliteration）、双向排版（BiDi）、日期/数字/列表格式化和消息格式化（Message Formatting）。
 
 
 ### [ICU](https://github.com/unicode-org/icu)的国际化技术栈
-国际化技术栈的四个层次（自底向上）：
+e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上看。
 
-1.  Unicode——字符标准
+1. **Unicode** 定义字符和编码，给汉字、Emoji、拉丁字母等分配码点（Code Point）。日期怎么写不归它管。
+2. **CLDR**（Common Locale Data Repository）存各地的习惯。
 
-    作用：定义字符集和编码规则。为世界上几乎所有的字符（中文、Emoji、拉丁文等）分配唯一的码点（Code Point）。只规定字符是什么，不规定如何使用。
-2.  CLDR（Common Locale Data Repository）——本地化数据
+    XML 数据里有日期格式（美国 `MM/DD/YYYY`，英国 `DD/MM/YYYY`）、数字格式（中文用 `万`，英文用 `Million`）、复数规则等。
+3. **ICU** 读取 Unicode 字符，查 CLDR 数据，按规则算出结果。
 
-    作用：提供各语言地区的文化习惯数据（XML 格式）。例如：日期格式（美国`MM/DD/YYYY`，英国`DD/MM/YYYY`）、数字格式（中文用`万`，英文用`Million`）、复数规则等。
-3.  ICU（International Components for Unicode）——核心引擎
+    >Chrome（V8）、Safari（JavaScriptCore）和 Node.js 通常已经内置 ICU，不用另装一份。完整 ICU 有百万行级别的代码，编译后数据包通常有 20～30MB。
+4. **`Intl`** 是 JS 调用这些功能的接口。
 
-    定义：它是 C++ 和 Java 的库。ICU 使用 Unicode 的字符，查询 CLDR 的数据，然后通过复杂的算法计算出结果。它是真正干活的代码库。
-
-    >Chrome (V8)、Safari (JavaScriptCore) 等浏览器引擎内部都嵌入了 ICU 库（暴露接口`Intl`）。对于前端开发者来说，ICU 和 JS 的关系其实是 “底层引擎” 和 “表层接口” 的关系。我们不需要“安装”ICU 的 JS 代码，因为我们所处的环境（浏览器或 Node.js）已经帮我们内置好了（完整的ICU代码量在百万行级别，编译后的数据包通常在20MB - 30MB）。
-4.  Intl API——JS接口
-
-    作用：浏览器提供的JS API，封装 ICU 功能。
-
-    >ECMA-402 规定 `Intl` 的接口和行为；ICU 是常见的实现基础，不同运行环境自带的语言数据和版本可能不同。
-- intl-messageformat——封装实现
-
-    作用：Intl API 的封装，实现 ICU MessageFormat 标准。
+    >ECMA-402 规定 `Intl` 的接口和行为，ICU 是常见实现。各环境的版本、语言数据可能不同。
+- `intl-messageformat` 再封装 `Intl`，实现 ICU MessageFormat。
 
 ### [intl-messageformat](https://formatjs.github.io/docs/intl-messageformat)
-是一个 JS 库，它的核心作用是解析和格式化遵循行业标准 [ICU MessageFormat](https://unicode-org.github.io/icu/userguide/format_parse/messages/) 的字符串。它主要解决的是 “如何根据变量（如：**数量、性别、状态**等）动态生成符合特定语言语法的句子” 这一难题。
+`intl-messageformat` 解析 [ICU MessageFormat](https://unicode-org.github.io/icu/userguide/format_parse/messages/) 字符串，把**数量、性别、状态**等变量填进符合当地语法的句子。
 
->ICU MessageFormat的核心思想是将 数据逻辑 与 语言表现 分离。
+>代码给数据，译文决定怎么说。
 
 1. 占位符语法
 
@@ -48,12 +40,9 @@
         1. `key`：替换的对象属性名
         1. `type`（可选）：类型，决定如何处理该值
 
-            1. `number`：数字格式化（依赖 CLDR 数字规则）
-            1. `date`：日期格式化（依赖 CLDR 日期规则）
-            1. `time`：时间格式化（依赖 CLDR 时间规则）
-            1. `select`：基于值的分支选择（不依赖语言规则，完全依赖字符串匹配）
-            1. `plural`：基于数量的复数规则（依赖 CLDR 复数规则）
-            1. `selectordinal`：基于序数的复数规则（依赖 CLDR 序数规则）
+            1. `number`、`date`、`time` 按 CLDR 规则格式化数字、日期、时间。
+            1. `select` 按字符串精确选分支，和语言无关。
+            1. `plural` 按基数选分支，`selectordinal` 按序数选，都用 CLDR 规则。
         1. `format`（可选）：格式化选项，根据`type`不同而不同
     1. `{数字}`替换的数组下标
     1. 支持[部分 HTML/XHTML/XML 规范](https://formatjs.github.io/docs/intl-messageformat#formatvalues-method)
@@ -63,10 +52,9 @@
         3. 所有标签都必须在`format`有对应的值（否则报错）
 
             >e.g. `new IntlMessageFormat('我是 <em>{name1}</em>', 'en-US').format({ name1: 1, em: (chunks) => '<em>' + chunks + '</em>' })`
-    >变量`{key}`里应该只放动态数据（如：人名、数字、文件名），不要放句子结构的一部分（注意：名词若不是动态数据，也是句子结构），否则句子被分割，导致语序被破坏
+    >`{key}` 里放人名、数字、文件名等动态数据。固定名词也是句子的一部分，拆出去可能破坏语序。
     >
-    >1. 如何判断{key}是句子结构的一部分：①{key}需要被翻译吗？若不需要翻译则是动态数据，若需要翻译则是句子结构；②{key}能不能在不改变句子其他部分的情况下，随意替换？如会变格的名词、法语中的动词。若能随意替换则是动态数据，若替换了要修改翻译则是句子结构。
-    >2. ICU 的职责是：在 message 内部，统一处理语言结构。{key} 的职责是：传入语言无关的数据。一旦 {key} 本身需要翻译 或 会导致message变化，就说明它是语言的一部分，而不是数据。
+    >怎么判断该不该拆？先问这个词要不要翻译，再问换个值后，句子其他地方要不要跟着改。任一答案是「要」，就留在译文里。e.g. 要变格的名词、随宾语变化的法语动词。
 2. 逃逸标志`'`（以`'`结尾 或 覆盖到句子最后）
 
     主要转义`{`、`}`、`'`、`#`、`<标签>`。若需要输出单引号，则需要2个单引号`''`。
@@ -127,7 +115,7 @@
 >    ```
 >4. select
 >
->    根据变量值精确匹配分支（如`male`、`female`、`yes`、`no`）。不依赖语言规则，所有语言地区使用相同的分支逻辑。
+>    按字符串精确匹配，e.g. `male`、`female`、`yes`、`no`。各语言的分支逻辑相同。
 >
 >    分支输出可以是字面字符串，也可以嵌套其他占位符。
 >
@@ -171,11 +159,11 @@
 >    ```
 >5. plural
 >
->    根据数字值，使用 CLDR 定义的复数规则选择分支。依赖语言规则，不同语言地区对同一数字可能选择不同分支。e.g. `en`：1->one，其他->other；`zh`：所有->other。
+>    按 CLDR 的基数规则选。e.g. 同一个 1，英语选 one，中文选 other。其他常见正整数在英语里选 other，中文都选 other。
 >
 >    分支输出可以是字面字符串，也可以嵌套其他占位符。
 >
->    `zero`、`one`、`two`、`few`、`many`、`other`（必须）、`=value`（`=value`是精确匹配，优先级最高；`one`等，是CLDR匹配）
+>    先看 `=value` 是否精确命中，再按 CLDR 选 `zero`、`one`、`two`、`few`、`many`、`other`。`other` 必填。
 >
 >    在分支输出中，`#`表示原始数字值的占位符。
 >
@@ -208,11 +196,11 @@
 >    ```
 >6. selectordinal
 >
->    根据数字值，使用 CLDR 的序数规则选择分支。例如英语整数按末位 1、2、3 选 one、two、few，但末两位是 11、12、13 时选 other（21st、112th）；中文序数统一选 other。[CLDR 各语言规则](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
+>    按 CLDR 的序数规则选。英语整数末位 1、2、3 分别选 one、two、few，末两位 11、12、13 例外，选 other（21st、112th）。中文都选 other。[CLDR 各语言规则](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
 >
 >    分支输出可以是字面字符串，也可以嵌套其他占位符。
 >
->    `zero`、`one`、`two`、`few`、`many`、`other`（必须）、`=value`（`=value`是精确匹配，优先级最高；`one`等，是CLDR匹配）
+>    同样先匹配 `=value`，再走 CLDR 分类。`other` 必填。
 >
 >    在分支输出中，`#`表示原始数字值的占位符。
 >
@@ -232,40 +220,16 @@
 
 3. 库关系
 
-    1. `@formatjs/icu-messageformat-parser`（底层解析器）
-
-        功能：将 ICU Message 字符串解析为抽象语法树（AST）。
-
-        使用场景：库开发者使用，普通开发者无需直接使用。
-    2. `intl-messageformat`（核心引擎）
-
-        依赖：`@formatjs/icu-messageformat-parser`
-
-        功能：基于 AST，结合变量数据和格式化规则，生成最终字符串。
-
-        使用场景：纯 JS（无前端框架） 或 Node.js 环境。
-    3. `@formatjs/intl`（统一 API 层）
-
-        依赖：`intl-messageformat`
-
-        功能：封装`intl-messageformat`，提供统一的国际化 API（日期、时间、数字、相对时间等）。
-
-        使用场景：非 React 框架（Angular、Svelte、原生 JS）。
-    4. `react-intl`（React 适配器）
-
-        依赖：`@formatjs/intl`
-
-        功能：将国际化功能封装为 React 组件（`<FormattedMessage />`）和 Hooks（`useIntl`），处理 Context 传递和重新渲染。
-
-        使用场景：React 项目。
-    5. ~~`vue-intl`~~（已废弃）
-
-        说明：FormatJS 团队早期维护的 Vue 适配器，主要用于 Vue 2。Vue 生态更主流的选择是`vue-i18n`（与 FormatJS 无关）。
+    1. `@formatjs/icu-messageformat-parser` 把消息字符串解析成抽象语法树（AST），通常只有写库才直接用。
+    2. `intl-messageformat` 用上面的解析器拿到 AST，再结合变量和格式化规则生成字符串。纯 JS、Node.js 直接用它。
+    3. `@formatjs/intl` 封装 `intl-messageformat`，统一日期、时间、数字、相对时间等 API。Angular、Svelte、原生 JS 都能用。
+    4. `react-intl` 再封装 `@formatjs/intl`，提供 React 组件 `<FormattedMessage />` 和 Hook `useIntl`，处理 Context 传递和重渲染。
+    5. ~~`vue-intl`~~ 是 FormatJS 早期的 Vue 2 适配器，已废弃。Vue 项目常用 `vue-i18n`，它和 FormatJS 无关。
 
 ### vue-i18n
 [vue-i18n@8（for Vue 2）](https://github.com/kazupon/vue-i18n)、[vue-i18n@latest（for Vue 3）](https://github.com/intlify/vue-i18n)
 
-1. vue-i18n默认的消息模式：支持部分 ICU Message 格式，有自己特殊的[语法规则](https://vue-i18n.intlify.dev/guide/essentials/syntax.html)：
+1. vue-i18n 默认有自己的 [语法规则](https://vue-i18n.intlify.dev/guide/essentials/syntax.html)，只支持部分 ICU Message 写法。
 
     1. plural
 
@@ -279,7 +243,7 @@
         ```
     1. 变量插入
 
-        （除了也支持`{key}`、`{0}`之外，还）支持`@:其他key`专用引用语法（转义：`{'@'}`）
+        支持 `{key}`、`{0}`，还可用 `@:其他key` 引用词条。`@` 转义写 `{'@'}`。
     1. 不支持 ~~select~~、~~selectordinal~~
     1. 只有`{key}`写法，没有 ~~`{key,type,format}`~~ 写法
     1. `'`没有~~逃逸效果~~
@@ -287,14 +251,14 @@
     1. 不支持 HTML/XHTML/XML 规范（当做普通字符）
 1. vue-i18n@9.3+的`messageCompiler`（[Custom Message Format](https://vue-i18n.intlify.dev/guide/advanced/format)）、vue-i18n@8的`formatter`（[自定义格式](https://kazupon.github.io/vue-i18n/zh/guide/formatting.html#自定义格式)）可以配置自定义消息模式，设置为ICU Message语法
 
-    >注意：配置ICU MessageFormat后，原有的vue-i18n默认语法（如管道符`|`、`@:`引用）可能不再工作，需要统一使用ICU语法。建议在项目初期就决定使用哪种模式，避免后期迁移成本。
+    >最好一开始就选好。改用 ICU MessageFormat 后，原来的管道符 `|`、`@:` 引用等可能失效，得一起改。
 
 ### `Intl`例子
 1. `Intl.ListFormat`
 
     列表格式化，根据语言地区自动选择合适的连接词和格式。
 
-    >避免用`.join(固定分隔符)`，因为不同语言的列表连接方式不同（中文用"和"，英文用"and"，有些语言用逗号等）。
+    >别用 `.join(固定分隔符)`。中文用「和」，英语用「and」，还有的语言用逗号。
 
     ```js
     function formatList (list, options) {
@@ -333,7 +297,7 @@
 
 4. `Intl.DisplayNames`
 
-    针对`语言、地区、脚本、日历、、货币、日期时间字段`显示名称的一致翻译。
+    统一显示语言、地区、脚本、日历、货币、日期时间字段的本地名称。
 
     ```js
     const displayNames = new Intl.DisplayNames('zh-CN', { type: 'region' });
@@ -395,7 +359,7 @@
 
 9. `Intl.Segmenter`
 
-    文本分割，允许将一个字符串分割成有意义的片段（字、词、句），专门用于处理像中文、日文这种没有空格分隔词语的语言。
+    把文本切成字、词或句子。中日文不靠空格分词，尤其用得上。
 
     ```js
     const segmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' });
@@ -406,10 +370,10 @@
 
 ### 翻译内容中包含HTML标签
 >1. 以下用字符串`replace` 简化表示 ICU MessageFormat；假设`$t`是翻译方法
->2. 插入HTML（`innerHTML`）会导致XSS，应尽量避免
->3. 方案的关注点：①是否让翻译人员看到完整句子？②是否会破坏语言语序、是否分割完整句子？③是否会带来XSS风险？④是否会让机翻或人译误处理占位符或HTML标签？
+>2. 直接用 `innerHTML` 插入未经处理的译文有 XSS 风险。
+>3. 选方案先看译者能否看到整句、调整语序，再看有没有 XSS 风险，机翻或人译会不会误改占位符、标签。
 
-e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖到此处，或<em>点击上传</em>`
+e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击上传</em>`。
 
 <details>
 
@@ -421,10 +385,10 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
 
         1. **（直接翻译）`$t('将文件拖到此处，或<em>点击上传</em>')`**
 
-            翻译维护性差（若需修改HTML标签内容，则会新生成需要翻译的文案）
+            整段当翻译 key，改个标签也要重翻。
 
-            >若是机翻，则可能对HTML标签、占位符符号处理不好；若是经过培训的人工翻译，则能够解决翻译内容中包含HTML标签、占位符符号的情况。
-    1. ×XSS风险低（还是有），但翻译质量堪忧，不能针对所有语言
+            >机翻可能改坏标签和占位符。人工翻译要先约定好哪些符号不能改。
+    1. × 用占位符代替标签，XSS 风险低些，翻译仍容易出错。
 
         1. `$t('将文件拖到此处，或{0}点击上传{1}').解决xss().replace('{0}', '<em>').replace('{1}', '</em>')`
 
@@ -506,20 +470,20 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
 
 - 总结（按`vue-i18n`默认的消息模式举例）：
 
-    1. ×翻译内容包含HTML标签：XSS风险，内容和样式未分离，翻译维护性差（若需修改HTML标签内容，则会新生成需要翻译的文案）
+    1. × 把 HTML 写进译文，有 XSS 风险，改样式还得改译文。
 
         e.g. `你好，<em style="color: red;">{name1}</em>，我是 <em style="color: blue;">{name2}</em>。拉或<em>上传</em>`, `{ name1: 'Jack', name2: 'Geo' }`
-    2. ⍻翻译内容分割句子结构：变量`{key}`里应该只放动态数据（如：人名、数字、文件名），不要放句子结构的一部分，否则句子被分割、语序被破坏
+    2. ⍻ 把「上传」塞进 `{upload}`，译者就没法调整整句语序。占位符只放人名、数字、文件名等数据。
 
         e.g. `你好，{name1}，我是 {name2}。拉或{upload}`, `{ name1: "<em style='color: red;'>Jack</em>", name2: "<em style='color: blue;'>Geo</em>", upload: '<em>上传</em>' }`
-    3. ⎷利用`<i18n-t>`等组件实现：仅支持组件展示（无法仅输出字符串），稍微麻烦一些，其他没有问题
+    3. ⎷ 用 `<i18n-t>` 等组件保留完整译文。多写一点组件代码，不能只输出字符串。
 
 ### 翻译输入输出case问题
-在使用 ICU MessageFormat（或类似的现代 i18n 标准）之前，开发者经常会犯一些"硬编码逻辑"的错误。这些写法最大的问题在于：它们假设了所有语言的语法结构、语序和标点习惯都和英语（或中文）一样。
+同一句话换种语言，语序、语法、标点都可能变。下面这些写法容易把中文或英文的习惯写死。
 
 1. "拼积木"式拼接
 
-    开发者试图通过代码把词拼成句子，但**不同语言的语序不同**（主谓宾顺序）、书写顺序也不同。一句话分割后分别翻译也导致翻译**上下文丢失**。
+    不同语言的**语序和书写方向**不同。拆成几段翻，译者还会丢掉**上下文**。
 
     ```js
     // ❌ 错误示例
@@ -531,12 +495,12 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
     $t('共{count}条', { count: x })
     ```
 
-    >解决方案：避免任何形式的拼接，将完整句子作为翻译单元。翻译时提供完整上下文，让翻译人员根据目标语言的语序调整。
+    >交给译者一整句，方便按目标语言调整语序。
 2. 肢解句子
 
-    1. 为了在句子中间插入 HTML 标签（如链接、加粗），强行把一个完整的句子切碎。
+    1. 为了插链接、加粗，把一句话拆成几段。
 
-        除了导致"拼积木"式拼接问题外，还引入**XSS风险**。
+        除了语序问题，拼 HTML 还有 **XSS 风险**。
 
         ```js
         // ❌ 错误示例
@@ -554,7 +518,7 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
         // </i18n-t>
         ```
 
-        >解决方案：尽量避免句子中间插入 HTML 标签，若实在无法避免，查看[翻译内容中包含HTML标签](#翻译内容中包含html标签)。
+        >能不插就不插。需要保留标签时，看 [翻译内容中包含HTML标签](#翻译内容中包含html标签)。
 
     2. 占位符不仅是动态数据，还错误地包含句子结构的一部分。
 
@@ -574,10 +538,10 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
         }`, { conjunction: 'when或and', name: '雷锋' })
         ```
 
-        >解决方案：若一旦存在`结构`变量，则翻译必须**拥有整句控制权**。
+        >变量决定句式时，让译者**能改整句**。
 3. 嵌套翻译（在占位符中又包含翻译）
 
-    1. **变格问题**：在很多语言（德语、俄语、波兰语、芬兰语等）中，名词的形式取决于它在句子中的位置（主语、宾语、属格等）——变格。
+    1. **变格**。德语、俄语、波兰语、芬兰语等语言里，同一个名词作主语、宾语或用属格时，形式可能不同。
 
         ```js
         // ❌ 错误示例（俄语）
@@ -601,10 +565,10 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
         // 翻译人员可以在完整句子中正确处理性别变化
         ```
 
-    >解决方案：尽量避免，改造为翻译一句完整的话。如果这个`$t()`的结果在任何语言里"可能需要改写"（变格、性别、语序等），就禁止嵌套。使用ICU的`select`处理性别等分支逻辑。
+    >只要有一种语言需要变格、配合性别或调整语序，就别嵌套 `$t()`。翻译整句，性别等分支交给 ICU 的 `select`。
 4. 硬编码标点符号
 
-    1. 代码写死冒号，会导致英文界面出现全角冒号，或中文界面出现半角冒号，不专业。
+    1. 冒号写死，英文界面可能出现全角冒号，中文出现半角冒号。
     2. 语序：某些语言（如法语）在冒号前需要加空格。
     3. 特殊标点：西班牙语的疑问句前面有一个倒问号`¿`。
 
@@ -631,12 +595,10 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
     ```
     </details>
 
-    >解决方案：把标点符号包含进完整的翻译句子，让翻译人员根据目标语言的标点习惯调整。或使用`Intl.ListFormat`等标准API。
+    >标点交给译者随整句调整。列表连接可用 `Intl.ListFormat`。
 5. 手动 Replace 占位符
 
-    通过`String.prototype.replace`而非ICU的替换语法，无法处理复杂格式化需求（如：数字格式化、日期格式化、复数规则等）。
-
-    >解决方案：改用ICU占位符语法解决。ICU支持嵌套占位符、格式化选项、复数规则等复杂场景。
+    `String.prototype.replace` 只换字符串。要嵌套占位符、格式化数字和日期、处理复数，用 ICU。
 6. 占位符key的命名未语义化
 
     ```js
@@ -650,29 +612,20 @@ e.g. 针对一行文字中间插入了HTML标签的情况，如：`将文件拖�
     $t('共{count1}条记录，已选择{count2}条', { count1: 10, count2: 3 })  // 命名不清晰
     ```
 
-    >解决方案：ICU的key尽量语义化，提高可读性和维护性。翻译人员也能更好地理解上下文。
+    >key 取有含义的名字，译者才知道要填什么。
 7. 忽略ICU的格式化能力
 
-    1. 不使用ICU的`number`、`date`、`time`格式化，手动处理数字、日期格式，导致格式不符合目标语言习惯。
-
-        >解决方案：充分利用ICU的格式化能力，让数字、日期、时间格式自动适配目标语言地区。
+    1. 数字、日期、时间用 ICU 的 `number`、`date`、`time`，按语言和地区格式化。
     2. 逻辑里写复数
 
-        1. 基数规则按语言选择：中文只有 other，英语有 one、other；俄语和波兰语还会区分 few、many，小数也要单独考虑；阿拉伯语有六个类别。类别名称不能直接当作固定的数值区间。
-        2. 代码无法维护：不可能在代码里为每种语言写一套if/else。
+        1. 中文只有 other，英语有 one、other，俄语和波兰语还分 few、many，小数另算，阿拉伯语有六类。类别名不能当固定数值区间。
+        2. 用 `{count, plural, ...}`，免得每种语言各写一套 if/else。
 
-        >解决方案：使用ICU语法`{count, plural, ...}`解决。同理，6种类型的占位符type（plural、select、number、date、time、selectordinal），都是必要的功能，未使用或自实现一套一定会有遗漏。
+- 翻译前检查
 
-- 使用建议（要求）
-
-    1. 完整句子原则：将完整句子作为翻译单元，避免拆分拼接
-    2. 具名占位符：使用`{name}`而非 ~~`{0}`~~
-    3. 动态数据原则：占位符只放动态数据（数字、人名、文件名等），不放句子结构
-    4. 变量仅承载“数据值”，不得承载句法角色（句子结构）
-
-        若变量用于区分句式、语序或从句结构（如 `when`、`if`、`and`、`or`），必须使用`select`ICU占位符语法，且 `select`的每个分支必须是完整、可独立翻译的句法单元。
-    4. 避免嵌套：不在占位符值中调用`$t`
-    5. 利用 ICU 能力：使用 plural、select、number、date、time、selectordinal 等格式
-    6. HTML标签处理：使用`<i18n-t>`组件或ICU的HTML标签功能 而非字符串拼接，避免XSS风险并保持语序正确
-
-    >核心原则：永远把一整句话作为一个翻译单元（Translation Unit），不要在代码里拆解它。充分利用ICU的格式化能力，让翻译人员专注于语言表达，而非技术实现（关注点分离）。
+    1. 交给译者的是不是完整的一句（Translation Unit）？
+    2. 占位符有没有取名，里面放的是不是人名、数字、文件名等动态数据？e.g. `{name}` 比 `{0}` 清楚。
+    3. 遇到 `when`、`if`、`and`、`or` 等会改变句式的变量，有没有用 `select`，让每个分支都能独立翻译？
+    4. 占位符里有没有又套一层 `$t`？
+    5. 数量、序数、日期等有没有交给 `plural`、`selectordinal`、`number`、`date`、`time`？
+    6. 标签能不能交给 `<i18n-t>` 或 ICU 的富文本功能，避免拼 HTML？

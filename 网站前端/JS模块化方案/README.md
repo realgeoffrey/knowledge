@@ -12,30 +12,25 @@
 
 一个模块就是一个Node.js文件。
 
->主模块：通过命令行参数传递给Node.js以启动程序的模块，负责调度组成整个程序的其它模块完成工作。如：`node 文件名`、`package.json`的`main`。
+>`node 文件名` 启动的入口是主模块，负责调度其他模块。按包加载时还可能用到 `package.json` 的 `main`。
 
 - 概述（可对比ES6 Module）
 
-    1. 执行阶段（运行时）进行模块加载（同步加载文件，阻塞JS进程）：确定模块的依赖关系、输入和输出的变量。
-
-        因为本身就是**动态引入**，`module.exports`和`require`能够在任何位置使用（包括块级作用域）。
-    2. 有自己单独作用域，不污染全局作用域，必须`module.exports`才能输出给其他模块。
-
-        >不推荐`window.属性`。
+    1. 执行到 `require` 才同步加载，后面的代码得等它返回。可以写在 `if` 里，运行时再决定要不要加载。
+    2. 各模块有自己的作用域。用 `module.exports` 对外提供值，不必往 `window` 挂属性。
     3. 模块的加载逻辑：
 
-        1. 模块加载的顺序：按照其在代码中出现的顺序、引用则嵌套加载。
-        2. 模块包装函数提供局部变量 `exports`、`require`、`module`、`__filename`、`__dirname`。
-        3. 执行模块的源码：
+        1. 模块包装函数提供 `exports`、`require`、`module`、`__filename`、`__dirname` 这几个局部变量。
+        2. 以 a 加载 b 为例。
 
-            1. `require`第一次加载某模块，执行整个脚本，在内存生成一个缓存对象：
+            1. 首次加载先缓存模块对象，再执行源码。
 
                 `{ id: '...', exports: {...}, loaded: true/false, ... }`
-            2. a模块执行时出现`require(b)`则进入b模块代码中执行，执行完毕后再回到a模块继续向下执行。
-            3. 模块成功加载后，后续引用直接返回缓存中的导出值。执行抛错会清除该模块的缓存项，下一次引用会重新加载。
+            2. a 执行到 `require(b)` 就先跑 b。b 跑完，再接着跑 a。
+            3. 下次直接读缓存。执行抛错会清掉该模块的缓存，下次重新加载。
             4. 「循环加载」（circular dependency）：
 
-                引用之前已经被引用过的模块b，会直接返回模块b已导出的内容，而不会再进入模块b内执行。
+                b 又加载 a 时，a 还没跑完。b 只能拿到 a 此时已导出的内容。
 
                 <details>
                 <summary>e.g.</summary>
@@ -62,15 +57,11 @@
                 ... // ④
                 ```
                 </details>
-        4. 将模块的`exports`值输出至缓存，以供其他模块`require`获取（或「循环加载」时，部分已经执行产生的`exports`供其他模块引用）。
-        5. 若被`require`的模块没有`exports`，则仅执行一遍模块代码，返回`{}`。
-    4. `require(a模块)`返回内存中a模块的`module.exports`指向的值
+        3. 没手动导出时，模块正常执行一次，`require` 返回默认的 `{}`。
+    4. `require(a)` 拿到的是当时的 `module.exports`，遵循 JS 的[值传递](../JS学习笔记/README.md#内存机制)。用 `const` 或 `let` 接收即可（也可以用 `var`）。
 
-        1. `require(模块)`的变量可以设置为`let`或`const`（`var`也行，但不推荐）。
-        2. 内存中a模块的属性可以被任何模块（a模块或其他模块）修改
-
-            注意：修改 `导出的模块内` 值引用的部分不会修改导出的值。导出模块时出现的`引用:`或`赋值=`，就都遵循JS的[值传递](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#内存机制)。
-        3. 重新赋值 `module.exports` 后，先前的调用者仍持有原值，之后的 `require` 会从缓存的模块对象读取新的导出值。
+        - 导出对象时，各模块拿到同一个对象。改属性，大家都看得到。
+        - 模块内给局部变量重新赋值，不会改掉之前导出的值。换掉整个 `module.exports`，先前的调用者也还拿着旧值，之后 `require` 才拿到新值。
 
         ><details>
         ><summary>e.g.</summary>
@@ -105,12 +96,9 @@
         >console.log(obj.a, obj.b); // => 2 { value: 3 }
         >```
         ></details>
-    5. CommonJS是一个单对象输出、单对象加载的模型：
-
-        1. 所有要输出的对象统统挂载在`module.exports`上，然后暴露给外界。
-        2. 通过`require`加载别的模块，`require`的返回值就是模块暴露的对象。
-    6. 模块顶层的 `this` 指向最初的 `module.exports` 对象。重新赋值 `module.exports` 后，顶层 `this` 仍指向原对象。
-    7. Node.js 20.19 和 22.12 起对应版本线默认支持用 `require()` 加载同步 ES 模块。模块或其传递依赖含顶层 `await` 时，使用 `import()`。如果顶层加载形成跨 CommonJS 和 ES 模块的即时循环，Node.js 会抛出 `ERR_REQUIRE_CYCLE_MODULE`。可将环中的 `require()` 延迟到模块初始化之后调用。[Node.js 模块加载](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require) · [循环加载错误](https://nodejs.org/api/errors.html#err_require_cycle_module)
+    5. CommonJS 每个模块只导出一个值。想同时导出多个方法，可以把它们放在同一个对象上。
+    6. 顶层 `this` 指向初始的 `module.exports`，重新赋值也不跟着变。
+    7. Node.js 20.19 和 22.12 起，各版本线默认允许 `require()` 加载同步 ES 模块。依赖链有顶层 `await`，改用 `import()`。两种模块在初始化时互相加载，形成即时循环会报 `ERR_REQUIRE_CYCLE_MODULE`。可把环里的 `require()` 推迟到初始化后。[Node.js 模块加载](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require) · [循环加载错误](https://nodejs.org/api/errors.html#err_require_cycle_module)
 1. `module.exports`
 
     模块提供使用的`exports`值。
@@ -120,8 +108,7 @@
         1. `module.exports = 值`
         2. `module.exports.属性 = 值`
 
-        >1. 每个模块执行前，`exports`指向`module.exports`：`exports = module.exports`
-        >2. 若`exports = 值`或`module.exports = 值`则切断了`exports`与`module.exports`的连接，`exports`将没有导出效果（导出的永远是`module.exports`）。
+        >最初 `exports === module.exports`。`exports.a = 1` 改的是同一个对象。给任一变量另赋新对象，两者就分开了。最终导出的始终是 `module.exports`。
         >
         >    ```js
         >    // e.g.
@@ -145,7 +132,7 @@
     加载模块。读取并执行一个JS文件（`.js`后缀可以省略），返回该模块的`module.exports`值（没有导出内容则为`{}`）。
 
     >1. 被引入的内容就可以被各种解构。
-    >2. 注意文件名大小写，可能导致引用路径失败（针对：开发时的系统大小写不敏感，上线或其他机器运行时系统大小写又敏感的情况）。
+    >2. 文件名大小写要对。开发机可能不区分大小写，上线后就找不到文件。
 
     - <details>
 
@@ -158,22 +145,22 @@
         1. 若 X 以 `/`（绝对路径） 或 `./`、`../`（相对路径） 开头，则
 
             1. 根据 X 所在的父模块，确定 X 的绝对路径；
-            2. 先将 X 当成**文件**，依次查找下面文件，只要其中有一个存在，就返回该文件，不再继续执行；
+            2. 先当**文件**找，命中就停。
 
                 `X` -> `X.js` -> `X.json` -> `X.node`
-            3. 再将 X 当成**目录**，依次查找下面文件，只要其中有一个存在，就返回该文件，不再继续执行。
+            3. 没找到再当**目录**找，命中就停。
 
                 `X/package.json的main字段` -> `X/index.js` -> `X/index.json` -> `X/index.node`
         2. 若 X 是核心模块（内置模块），则返回该模块，不再继续执行。
 
             >e.g. `require('http')`、`require('node:http')`
 
-            可以使用`node:`前缀来识别核心模块（>=v16.0.0），在这种情况下它会绕过require缓存，不使用`node:`前缀就可以加载的核心模块列表暴露在`require('node:module').builtinModules`。
+            Node.js ≥ v16.0.0 可加 `node:` 前缀加载核心模块，绕过 `require` 缓存。无需前缀的核心模块见 `require('node:module').builtinModules`。
         3. 若 X 不带路径且不是核心模块，则
 
             >当作安装在本地的模块。
 
-            根据 X 所在的父模块，确定 X 可能的安装目录（node_modules/）：依次在每个安装目录node_modules中，将 X 当成**文件**（`X` -> `X.js` -> `X.json` -> `X.node`）或**目录**（`X/package.json的main字段` -> `X/index.js` -> `X/index.json` -> `X/index.node`）加载。若当前目录找不到，向上一层搜索 X，直到系统根目录。
+            从调用模块所在目录往上找 `node_modules/X`。每层都先按文件、再按目录尝试，找到就停，最远到根目录。
 
             ><details>
             ><summary>e.g.</summary>
@@ -339,7 +326,7 @@
 
     1. 预编译阶段进行模块加载（静态分析）：确定模块的依赖关系、输入和输出的变量。
 
-        `export`和`import`可以放在模块的任何位置，但必须处于模块顶层（若处于块级作用域内会报错）。
+        静态 `import` 和 `export` 只能写在模块顶层，写进 `if` 等语句块会报错。
 
         ><details>
         ><summary>预编译阶段无法解析<del>块级作用域</del>、<del>表达式</del>、<del>变量</del></summary>
@@ -362,21 +349,19 @@
         ></details>
 
         - **动态引入**可以在非模块顶层进行`import()`（返回Promise实例）
-    2. 有自己单独作用域，不污染全局作用域，必须`export`才能输出给其他模块。在[严格模式](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/标准库文档.md#严格模式)下运行。
+    2. 有自己单独作用域，不污染全局作用域，必须`export`才能输出给其他模块。在[严格模式](../前端内容/标准库文档.md#严格模式)下运行。
 
         >不推荐`window.属性`。
     3. 模块的加载逻辑：
 
-        1. 静态导入在求值前链接。对于没有环和顶层 `await` 的模块图，按源码中的导入顺序深度优先遍历依赖，先执行依赖模块，再执行引用它的模块。
-
-            >感官上：遇到`import`时，不会跳去执行其他模块（模块执行顺序已经在预编译阶段确定），而是直接利用其他模块的引用。
+        1. 静态导入先链接，再执行。没有循环和顶层 `await` 时，按源码里的导入顺序深度优先查找，先跑依赖，再跑引用它的模块。执行到 `import` 那一行时，依赖已经跑过了。
         2. 一个模块仅能执行一次，无论被多少模块引入。模块引用只是获得其他模块的引用地址。
         3. 「循环加载」（circular dependency）：
 
             1. 「循环加载」时忽略之前已经被依赖过的模块，最后加载最先出现的「循环加载」的模块。
 
                 ><details>
-                ><summary>循环依赖关系为<code>入口 -> a -> b -> a</code>，模块执行顺序为<code>b -> a -> 入口</code>，完整执行完一个模块才会进入下一个模块执行</summary>
+                ><summary>e.g. 依赖顺序 <code>入口 → a → b → a</code>，同步执行顺序 <code>b → a → 入口</code>。</summary>
                 >
                 >e.g.
                 >```js
@@ -406,7 +391,7 @@
                 1. 若`import`module实例，则module实例被声明。
                 2. 若`import`内容为`var`，则初始化为 `undefined`，执行赋值语句后才有新值。
                 3. 若`import`内容为`let/const`，则绑定在声明执行前处于暂时性死区，读取会抛出 `ReferenceError`。
-                4. 若`import`内容为`function`，则方法被声明，可以使用（后加载的模块内方法声明会提升至先加载模块中使用）。
+                4. `function` 声明已初始化，即使模块主体还没执行也能调用。
 
                     <details>
                     <summary>e.g.</summary>
@@ -447,10 +432,10 @@
         2. 导入/导出的内容 的属性可以被任何模块（自己或其他模块）修改。
         3. 命名导入绑定到导出模块的变量。导出方给变量重新赋值后，导入方再次读取时会看到新值。
 
-            >`import { a } from '模块'`可以理解为：`'模块'`是一个固定对象，`a`是这个对象的属性名，且属性名不能赋值（但可以修改`a`内部属性）。
-        4. 导出过之后，再次修改导出的变量会改变导出值。
+            >`import { a } from '模块'` 读到的是导出方此刻的 `a`。导入方不能重新给 `a` 赋值，但如果它是可变对象，就能改里面的属性。
+        4. 导出变量后再给它赋值，导入方能看到新值吗？
 
-            `export default obj` 在执行时求出表达式的值，随后重新赋值 `obj` 不会改变该默认导出；`export { obj as default }` 则直接导出 `obj` 的绑定。
+            `export default obj` 导出当时的值。`export { obj as default }` 导出变量绑定，之后给 `obj` 重新赋值也能看到。
 
         ><details>
         ><summary>e.g.</summary>
@@ -515,9 +500,9 @@
     3. `export {变量 as 外号变量[, 变量 as 外号变量]}`
 
         >避免重命名；可以同一个变量使用多个外号变量。
-    4. `export {变量[, 变量]} 或 {变量 as 外号变量[, 变量 as 外号变量]} 或 * form '模块'`
+    4. `export { A, B } from '模块'`、`export { A as a } from '模块'`、`export * from '模块'`
 
-        >`export * form '模块'`导出除了`default`的内容，可以用`export { default } from '模块'`单独导出`default`。
+        >`export * from '模块'` 不含默认导出。要一起转发，再写 `export { default } from '模块'`。
 
         将其他模块的变量导入再导出，但本模块无法使用。
 
@@ -558,7 +543,7 @@
 
     >导出`default`和导出`{变量}`的区别：[Stack Overflow: When should I use curly braces for ES6 import?](https://stackoverflow.com/questions/36795819/when-should-i-use-curly-braces-for-es6-import/36796281#36796281)。
 
-    5. `export default 表达式` === `export {变量 as default}`
+    5. 默认导出可写 `export default 表达式` 或 `export { 变量 as default }`。前者取值，后者保留绑定。
 
         ><details>
         ><summary>e.g.</summary>
@@ -617,7 +602,7 @@
         ></details>
     4. `import * as Module实例 from '模块'`
 
-        >导出的变量（包括`default`）都成为`Module`实例的属性（相当于导出命名空间），以`Module实例.导出的变量`使用。`Module实例`和`Module实例.导出的变量`都是只读的，不可以赋值改变。
+        >用 `Module实例.导出的变量` 访问，包括 `Module实例.default`。导入方不能改写命名空间绑定或给这些属性重新赋值。
     5. `import '模块'`
 
         不引入模块里导出的内容，仅执行该模块代码。
@@ -666,53 +651,20 @@
         export { namedExport };
         export default namedExport
         ```
-2. 引用目标差异
+2. 两种写法，主要看什么时候加载、拿到什么。
 
-    1. CommonJS
+    | 问题 | CommonJS | ES6 Module |
+    | --- | --- | --- |
+    | 什么时候加载 | 执行到 `require` 同步加载，命中缓存就直接取 | 静态 `import/export` 写在顶层，先链接依赖。浏览器异步取文件，再按依赖顺序执行 |
+    | 能按条件加载吗 | `if` 里直接 `require` | 动态 `import()` 返回 Promise |
+    | 拿到什么 | 当时的 `module.exports`。对象按引用共享 | 导入方只读的绑定，导出方改值后能看到 |
+    | 遇到循环 | 能读到已执行部分的导出 | 能拿到绑定，过早读未初始化的 `let/const` 会报错 |
+    | 顶层 `this` | 最初的 `module.exports` | `undefined`，默认严格模式 |
+    | 哪儿能用 | Node.js 各版本 | ES2015 新增，现代浏览器和受支持的 Node.js LTS 可用。老项目核对 Node 12 前后的支持、`package.json` 的 `type`、`.mjs` 或构建配置 |
 
-        `require` 返回当时的 `module.exports` 值。导出对象时，调用者取得同一对象的引用。
-    2. ES6 Module
-
-        `import`是对导出变量的引用。
-3. 引用执行逻辑不同
-
-    1. 依赖关系确定阶段不同，模块的加载逻辑不同
-
-        1. CommonJS
-
-            `require`是**运行时**执行，会在模块代码执行到`require`语句时加载下一个模块，若下个模块有缓存则返回缓存、若没有缓存则立即执行下一个模块中的代码（一个模块被执行过但没有执行完毕，也会缓存该模块供其他模块引用）。因此能够在任何位置使用`module.exports`和`require`（包括块级作用域）。
-        2. ES6 Module
-
-            静态 `import` 声明和 `export` 声明只能出现在模块顶层。模块求值前先链接依赖，动态 `import()` 则可以在运行时按条件调用。
-
-            >利用ES6 Module的静态解析的webpack功能：tree shaking、scope hoisting。
-    2. 同步、异步区别
-
-        1. CommonJS
-
-            `require`是同步执行（本地文件索引；后面的代码必须等待这个命令执行完，才会执行）。
-        2. ES6 Module
-
-            浏览器异步获取模块文件，再按依赖关系执行模块。动态 `import()` 返回 Promise。
-    3. 循环引用逻辑不同
-
-        详情看上面各自的循环引用逻辑（搜索`「循环加载」（circular dependency）`）。
-4. 其他细节
-
-    1. CommonJS
-
-        模块顶层的 `this` 指向初始的 `module.exports`。在支持 `require(esm)` 的 Node.js 版本中，同步加载要求依赖图中没有顶层 `await`，且加载时没有跨 CommonJS 和 ES 模块的即时循环。
-    2. ES6 Module
-
-        模块顶层的 `this` 是 `undefined`，模块在严格模式下运行。Node.js 支持通过默认导入取得 CommonJS 的 `module.exports`。
-5. 环境兼容
-
-    1. CommonJS
-
-        Node.js中使用的模块机制，适用于Node.js的所有版本。
-    2. ES6 Module
-
-        ECMAScript 2015新增，在现代浏览器和受支持的 Node.js LTS 版本中可用（node 12 之后）；旧 Node.js 版本需要结合`package.json`的`type`、`.mjs`或构建工具配置确认支持情况。
+    >Node.js 中，ES 模块默认导入可拿到 CommonJS 的 `module.exports`。反过来 `require(esm)` 要看版本，整条依赖链不能有顶层 `await` 或跨两种模块的即时循环。
+    >
+    >webpack 可利用静态模块关系做 tree shaking 和 scope hoisting。
 
 ### JS模块规范
 
@@ -721,7 +673,7 @@
 1. CommonJS规范
 2. ES6 Module
 
->在webpack打包时，可以在JS文件中混用`require`和`export`，但是不能 ~~混用`import`和`module.exports`~~。最好统一为某一种规范去使用，不要混用。
+>webpack 下有的文件会混用 `require` 和 `export`。建议一个文件只用一套规范，尤其别在用 `import` 的 ES 模块里给 `module.exports` 赋值。
 
 3. [UMD规范](https://github.com/umdjs/umd)的简单示例：
 

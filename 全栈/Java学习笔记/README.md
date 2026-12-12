@@ -1,17 +1,50 @@
 # Java学习笔记
 
 ## 目录
+1. [Java 概览](#java-概览)
 
-| 主题 | 章节 |
-| --- | --- |
-| Java 入门 | [平台与运行环境](#java-概览) · [编译与运行](#环境配置与运行) |
-| 语言基础 | [类型](#基本类型与引用类型) · [控制流](#语句表达式与控制流) · [方法](#方法) · [面向对象](#面向对象) · [异常与资源](#异常处理try-catch-finallythrowthrows) |
-| 常用 API | [泛型](#泛型) · [集合与 Stream](#集合与-stream) · [时间与 I/O](#时间文本与-io) · [并发](#多线程与共享状态) · [注解与反射](#注解反射) |
-| 构建与数据访问 | [Maven](#maven-项目与依赖) · [Gradle](#gradle-命令速查) · [JDBC](#jdbc-与数据库访问演进) |
-| SSM | [Spring 容器](#spring-framework-核心容器) · [Spring MVC](#spring-mvc-处理请求) · [MyBatis](#mybatis-访问数据库) · [MyBatis-Plus](#mybatis-plus-与-mybatis-的区别) |
-| Spring Boot | [整合与启动](#spring-boot-整合与启动) · [项目结构](#spring-boot-项目目录结构) · [微服务](#spring-cloud-微服务协作) |
-| 中间件与调度 | [数据库与缓存](#数据库缓存) · [消息队列](#消息队列) · [定时任务](#定时任务) |
-| 工程速查 | [默认约定](#约定大于配置) · [排障](#后端排障速查) · [测试](#测试与回归) · [术语](#名词解析) |
+    1. [环境配置与运行](#环境配置与运行)
+1. [Java SE 基础](#java-se-基础)
+
+    1. [基本类型与引用类型](#基本类型与引用类型)
+    1. [语句、表达式与控制流](#语句表达式与控制流)
+    1. [方法](#方法)
+    1. [面向对象](#面向对象)
+    1. [异常处理：`try-catch-finally`、`throw`、`throws`](#异常处理try-catch-finallythrowthrows)
+    1. [常用 API 与进阶主题](#常用-api-与进阶主题)
+
+        1. [泛型](#泛型)
+        1. [集合与 Stream](#集合与-stream)
+        1. [时间、文本与 I/O](#时间文本与-io)
+        1. [多线程与共享状态](#多线程与共享状态)
+    1. [注解、反射](#注解反射)
+1. [后端工程与数据中间件](#后端工程与数据中间件)
+
+    1. [构建与依赖管理](#构建与依赖管理)
+
+        1. [Maven 项目与依赖](#maven-项目与依赖)
+        1. [Gradle 命令速查](#gradle-命令速查)
+    1. [JDBC 与数据库访问演进](#jdbc-与数据库访问演进)
+    1. [Spring Boot 学习顺序](#spring-boot-学习顺序)
+
+        1. [Spring Boot 整合与启动](#spring-boot-整合与启动)
+        1. [Spring Boot 项目目录结构](#spring-boot-项目目录结构)
+        1. [Spring Framework 核心容器](#spring-framework-核心容器)
+        1. [Spring MVC 处理请求](#spring-mvc-处理请求)
+        1. [MyBatis 访问数据库](#mybatis-访问数据库)
+        1. [MyBatis-Plus 与 MyBatis 的区别](#mybatis-plus-与-mybatis-的区别)
+        1. [Spring Cloud 微服务协作](#spring-cloud-微服务协作)
+        1. [项目实战（视频笔记）](./demo/README.md)
+    1. [数据库、缓存](#数据库缓存)
+    1. [消息队列](#消息队列)
+    1. [定时任务](#定时任务)
+1. [约定大于配置](#约定大于配置)
+1. [后端排障速查](#后端排障速查)
+
+    1. [测试与回归](#测试与回归)
+1. [名词解析](#名词解析)
+
+---
 
 ## Java 概览
 
@@ -37,9 +70,9 @@
 | JRE | 运行环境，包含 JVM 和类库。Java 8 项目常单独安装 JRE |
 | JVM | 执行字节码。HotSpot 用 JIT 即时编译热点代码，用 GC 回收不可达对象 |
 
-- **编译与加载**　`javac` 把 `.java` 编译为 `.class`。JVM 按类路径在目录和 JAR 中查找类与资源。跨平台运行要求字节码、依赖和本地组件均与目标环境兼容。
-- **类的生命周期**　JVM 加载类后进行链接，包括验证字节码、为静态字段准备默认值、解析符号引用。解析可以推迟，类按需初始化。
-- **类的身份**　由类的二进制名和定义它的类加载器共同决定。
+- **编译与加载**　`javac` 把 `.java` 编成 `.class`。JVM 沿类路径查目录和 JAR，找类和资源。换平台时，字节码、依赖、本地组件都得兼容。
+- **生命周期**　加载 → 链接（验证字节码、给静态字段设默认值、解析符号引用）→ 按需初始化。解析可以推迟。
+- **类的身份**　同名类由不同加载器定义，JVM 就当成两个类型。判断时看二进制名和定义它的加载器。
 
 | 错误 | 排查重点 |
 | --- | --- |
@@ -51,8 +84,9 @@
 
 ### 环境配置与运行
 
-- **编译**　源码统一用 UTF-8，`javac -encoding` 指定源码编码。`-d` 指定输出目录，编译器按包名生成子目录。`--release` 同时约束目标版本的语法、字节码和标准库 API。
-- **运行**　`java -cp` 指定类路径，以含包名的完整类名启动。传统入口 `main` 为公开静态方法，返回 `void`，通过 `String[]` 接收类名后的参数。JDK 11 起，`java` 可直接接收单个 `.java` 文件名并运行源码。`System.out.println` 向标准输出写入一行。
+- **编译**　`javac -encoding UTF-8` 指定源码编码，`-d` 指定输出目录，子目录按包名生成。`--release` 同时限制语法、字节码和标准库 API 版本。
+- **运行**　`java -cp` 后跟类路径，再写含包名的类名和启动参数。JDK 11 起也能用 `java` 直接跑单个 `.java` 文件。
+- **入口**　传统写法是 `public static void main(String[] args)`。`args` 接收类名后的参数，`System.out.println` 向标准输出写一行。
 
 | 环境 | 配置与核对 |
 | --- | --- |
@@ -76,11 +110,9 @@
 | `char` | 16 位无符号 UTF-16 代码单元 | `Character` |
 | `boolean` | `true` 或 `false`，宽度由实现决定，不能与数值互转 | `Boolean` |
 
-`==` 比较基本类型的数值或布尔值。比较引用时，指向同一对象或同为 `null` 才相等。
-
-`Object.equals` 默认比较引用，`String.equals` 比较字符序列。`Objects.equals` 允许 `null`，非空时按对象的 `equals` 比较。
-
-`equals` 须满足自反、对称、传递和一致性，与 `null` 比较为 `false`。重写时须同时重写 `hashCode`。相等对象哈希值相同，反之未必。用作 `HashMap` 键时，参与比较的字段须稳定。
+- `==` 比较基本值。两个引用要指向同一对象或都为 `null` 才相等。
+- `Object.equals` 默认也比引用，`String.equals` 比内容。可能为 `null` 就用 `Objects.equals`，非空时仍按对象的 `equals` 比。
+- 重写 `equals` 要满足自反、对称、传递、一致，与 `null` 比为 `false`。同时重写 `hashCode`，相等的对象哈希值要相同，反过来不一定。放进 `HashMap` 后别改键里参与比较的字段，否则可能查不回来。
 
 #### 数值转换与浮点数
 
@@ -88,17 +120,17 @@
 
 - **拓宽与收窄**　`byte → short → int → long → float → double` 可逐级拓宽，`char` 可拓宽为 `int` 及其后各类型。`int → float`、`long → float/double` 可能丢失精度。整数收窄只保留低位，符号可能改变。
 - **运算类型**　二元算术按 `double`、`float`、`long`、`int` 的优先顺序统一类型。移位结果取左操作数提升后的类型。
-- **赋值与传参**　`int` 常量在目标范围内可直接赋给 `byte`、`short`、`char`，传参时不能隐式收窄。运算结果需收窄时，复合赋值自动转回左侧类型，普通赋值须显式转换。
+- **赋值与传参**　`byte b = 1` 可以，传给 `byte` 形参的 `int` 常量却不会自动收窄。范围内的 `int` 常量也能赋给 `short`、`char`。`b += 1` 自动转回 `byte`，`b = b + 1` 得显式转换。
 - **除法**　整数相除向零截断，除零抛出 `ArithmeticException`。浮点除零可能得到无穷大或 `NaN`，后者用 `Double.isNaN` 检测。正负零用 `==` 比较相等，`Double.compare` 可区分。
 - **溢出**　整数加减乘溢出会回绕，可用 `Math.addExact` 等检测。
-- **十进制精度**　用字符串构造 `BigDecimal` 可保留精确十进制值，除法按需指定精度和舍入方式。`equals` 比较数值和标度，`compareTo` 只比较数值。
+- **十进制精度**　用字符串构造 `BigDecimal`，除法按需指定精度和舍入。`1.0` 和 `1.00` 的 `compareTo` 为 0，`equals` 为 `false`，因为后者还比标度。
 
 #### 包装类型和字符串
 
-- **装箱与拆箱**　装箱把基本值转为包装对象，拆箱取出基本值。拆箱 `null` 抛出 `NullPointerException`。
-- **整数包装类**　解析整数字符串时，`Integer.parseInt` 返回 `int`，`Integer.valueOf` 返回 `Integer`。`Integer.valueOf(int)` 至少缓存 `-128` 到 `127`。包装对象用 `equals` 比较值，包装整数与基本整数用 `==` 比较时会拆箱。
+- **装箱与拆箱**　`int → Integer` 是装箱，反过来是拆箱。拆 `null` 会抛 `NullPointerException`。
+- **整数**　解析 `"1"` 时，`Integer.parseInt` 返回 `int`，`Integer.valueOf` 返回 `Integer`。`Integer.valueOf(int)` 至少缓存 `-128` 到 `127`。两个包装对象比值用 `equals`，包装整数跟基本整数用 `==` 会拆箱。
 - **`Void`**　无返回值任务可用 `Callable<Void>`，`void.class` 等于 `Void.TYPE`。
-- **字面量与拼接**　`char` 用单引号，`String` 用双引号。`+` 左结合，每一步只要一侧为字符串就拼接。字符串不可变，循环追加可用 `StringBuilder`。
+- **拼接**　`char` 用单引号，`String` 用双引号。`+` 从左算，碰到字符串就拼接。`1 + 2 + "3"` 得 `"33"`，`"1" + 2 + 3` 得 `"123"`。字符串不可变，循环追加用 `StringBuilder`。
 - **转义与文本块**　字符串中，`\n` 表示换行，`\\n` 表示反斜杠和字母 n。源码先处理 `\uXXXX` 转义。Java 15 起，文本块以 `"""` 加换行开头。
 - **长度**　`length()` 统计 UTF-16 代码单元，`codePointCount` 统计码点。基本多文种平面之外的码点占两个代码单元。
 
@@ -115,16 +147,16 @@
 
 JVM **栈帧**保存调用信息和局部变量，堆内的字段和数组元素也可存基本值。HotSpot 可通过逃逸分析和标量替换省去部分对象分配。
 
-Java **按值传参**。传对象时复制引用，修改对象对调用方可见，改写形参不影响调用方的引用。返回对象也传递引用值。
+Java **按值传参**。传对象复制的是引用。方法里改 `user.name`，外面看得到。把形参改成 `user = null`，外面的引用还在。返回对象也传引用值。
 
-Java 10 起，`var` 可推断局部变量的静态类型，包括循环和资源变量。单独的 `null` 或数组初始化列表不足以推断类型。用初始化列表时，须在列表前写 `new`、元素类型和 `[]`。字段、方法形参和返回类型须显式声明。Java 11 起，Lambda 形参可用 `var`。
+Java 10 起，`var` 能推断局部变量的静态类型，循环、资源变量也适用。`var a = new int[]{1, 2}` 可以，右边只写 `{1, 2}` 或 `null` 不行。字段、方法形参和返回类型仍要明写。Java 11 起 Lambda 形参可用 `var`。
 
 #### 数组
 
-- 数组长度固定，用 `length` 读取，下标从 0 开始。按长度创建时，元素取类型默认值。数组变量可改指另一数组。
-- 创建多维数组时可只指定外层长度，内层方括号留空，内层引用默认为 `null`。内层数组可长短不同。
+- 数组下标从 0 开始，`length` 固定，变量可以改指另一数组。按长度创建时元素取默认值。
+- `new int[3][]` 只建外层，里面 3 个引用都是 `null`，之后每行可以不等长。
 - `clone()` 和 `Arrays.copyOf` 都是浅复制，内层数组仍共享。`System.arraycopy` 按范围复制到已有数组。`Arrays.equals` 比较元素，`Arrays.deepEquals` 递归比较嵌套数组。
-- 引用类型数组支持**协变**，子类型数组可赋给父类型数组变量。写入时检查实际组件类型，不兼容则抛出 `ArrayStoreException`。
+- **协变**　`Object[] a = new String[1]` 能编译。写 `a[0] = 1` 时才检查实际元素类型，抛 `ArrayStoreException`。
 - 稀疏矩阵只需保存行列数和每个非零项的行、列、值。
 
 #### 常量、事实不可变与 `final`
@@ -132,7 +164,7 @@ Java 10 起，`var` 可推断局部变量的静态类型，包括循环和资源
 - `final` 变量只能赋值一次。引用固定后，对象仍可能改变。`List.copyOf` 固定列表结构，可变元素仍可修改。
 - 由常量表达式初始化的 `final` 基本类型或字符串变量是**编译期常量**。常量值可能编入调用方字节码，改值后须重编译调用方。
 - **空白 `final`** 没有初始化器。静态字段可在静态块赋值，实例字段可在实例块或构造器赋值。每条正常构造路径都须赋值。
-- Lambda、局部类和匿名类只能捕获 `final` 或**事实不可变**（effectively final）的局部变量和参数，即每条路径都遵守 `final` 的赋值限制。外部字段按成员规则访问。
+- Lambda、局部类、匿名类只能捕获 `final` 或**事实不可变**（effectively final）的局部变量和参数。没写 `final`，但每条路径都符合它的赋值限制，也算。外部字段按成员规则访问。
 
 ### 语句、表达式与控制流
 
@@ -147,9 +179,9 @@ Java 10 起，`var` 可推断局部变量的静态类型，包括循环和资源
 
 `void` 方法可用 `return;` 提前结束。有返回值的方法须返回兼容值，或以抛异常等方式退出。静态方法宜用类名调用。
 
-重载先匹配无需装拆箱的固定参数，再允许装拆箱，最后尝试可变参数。在首个匹配阶段选最具体的方法，无法唯一确定时调用有歧义。参数少的重载可补默认值，委托完整重载执行。
+重载按顺序找匹配项。先看固定参数，不行再允许装拆箱，最后试可变参数。在首个匹配阶段选最具体的方法，选不出唯一一个就有歧义。少参数版本可补齐默认值，再调完整版本。
 
-可变参数用 `...` 声明，须在末尾，方法内按数组处理。省略可变实参得到空数组。传对应类型的数组按固定参数匹配，也可传空引用。
+`...` 只能放最后，方法内当数组用。不传就收到空数组，直接传对应类型的数组按固定参数匹配，也能传空引用。
 
 #### Javadoc
 
@@ -171,10 +203,10 @@ Java 10 起，`var` 可推断局部变量的静态类型，包括循环和资源
 
 构造器与类同名，无返回类型，不被继承。`new` 调用构造器并返回对象引用。
 
-- **默认构造器与委托**　普通类未声明构造器时才有默认构造器。`this(...)` 委托本类，`super(...)` 委托父类。除 `Object` 外，省略两者会调用 `super()`，它须可访问。
-- **调用位置**　JDK 21 要求显式构造器调用位于首句。Java 25 起可在调用前校验、计算参数，或在限制下给本类无初始化器的实例字段赋值。
-- **类初始化**　在首次创建实例、调用本类声明的静态方法或读写本类非常量静态字段时触发。读编译期常量、取类字面量均不触发。顺序为本类静态常量 → 父类及声明默认方法的父接口 → 其余静态初始化（按源码顺序）。
-- **实例初始化**　字段先取默认值。JDK 21 从父到子逐层构造，每层按源码顺序运行字段初始化器和实例块，再执行构造器余下语句。`this(...)` 不重复运行本层初始化器。
+- **调哪个构造器？** 普通类没写构造器才有默认构造器。`this(...)` 调本类的，`super(...)` 调父类的。除 `Object` 外，都没写就调 `super()`，它必须可访问。
+- **写在哪？** JDK 21 要求显式调用放首句。Java 25 起，前面可校验、计算参数，或在限制下给本类没有初始化器的实例字段赋值。
+- **类何时初始化？** 首次创建实例、调用本类声明的静态方法或读写本类非常量静态字段时。读编译期常量、取类字面量都不会触发。顺序是本类静态常量 → 父类及声明默认方法的父接口 → 其余静态初始化（按源码顺序）。
+- **实例怎么初始化？** 字段先取默认值。JDK 21 从父到子，每层按源码顺序跑字段初始化器和实例块，再跑构造器剩余语句。`this(...)` 不会让本层初始化器再跑一次。
 
 父构造器若调用子类重写的方法，子类字段可能仍是默认值。构造器可用 `return;` 提前结束。
 
@@ -207,7 +239,7 @@ Java 10 起，`var` 可推断局部变量的静态类型，包括循环和资源
 
 子类引用赋给父类型变量即向上转型。向下转型可能抛出 `ClassCastException`，静态类型不可能兼容时编译失败。
 
-Java 16 起，`instanceof` 的类型名后可声明变量，只在匹配成功的作用域内可用。`null` 不匹配。若静态类型已保证泛型实参，匹配的目标类型可带具体实参。
+Java 16 起可写 `obj instanceof String s`，只在匹配成功的范围内用 `s`。`null` 不匹配。静态类型已保证泛型实参时，目标类型可带具体实参。
 
 #### 抽象类、接口与 Lambda
 
@@ -222,9 +254,7 @@ Java 16 起，`instanceof` 的类型名后可声明变量，只在匹配成功�
 
 函数式接口只有一个抽象方法契约，不能为 `sealed`。与 `Object` 公开实例方法同签名的不计数。可用 `@FunctionalInterface` 校验。
 
-Lambda 用 `->` 分隔形参与函数体，参数和返回类型由目标函数式接口决定。`Runnable` 表示无参、无返回值的任务，`Function<T, R>` 将输入映射为结果，`Predicate<T>` 判断条件，`Consumer<T>` 接收输入并执行操作。
-
-方法引用用 `::` 连接接收者或类型名与方法名，构造器引用以 `new` 结尾。
+Lambda 用 `->` 分开参数和函数体。参数和返回类型看目标接口。`Runnable` 无参无返回值，`Function<T, R>` 把 T 转成 R，`Predicate<T>` 判断条件，`Consumer<T>` 接收输入并执行操作。
 
 | 方法引用（`::`） | 参数来源 |
 | --- | --- |
@@ -233,7 +263,7 @@ Lambda 用 `->` 分隔形参与函数体，参数和返回类型由目标函数�
 | 未绑定的实例方法 | 首个参数是接收者，其余参数传给方法 |
 | 构造器、数组创建 | `::new` 接收构造参数或数组长度 |
 
-绑定实例方法引用时即对接收者求值，为 `null` 则抛异常。Lambda 执行时才访问接收者。Lambda 沿用外围的 `this`，匿名类有自己的 `this`。
+`obj::run` 创建时就取 `obj`，为 `null` 当场抛异常。`() -> obj.run()` 执行时才访问。Lambda 沿用外围的 `this`，匿名类有自己的 `this`。
 
 #### 嵌套类型、局部类型与匿名类
 
@@ -265,15 +295,14 @@ Lambda 用 `->` 分隔形参与函数体，参数和返回类型由目标函数�
 
 - `enum` 定义一组固定的命名实例，可用 `==` 比较。`values()` 按声明顺序返回所有常量，`valueOf` 按名称精确匹配，找不到时抛出 `IllegalArgumentException`。
 - 枚举继承 `Enum<本枚举>`，可实现接口，声明字段、私有构造器和泛型方法。常量可传构造参数，在自身类体中重写方法。`getDeclaringClass()` 返回枚举类型。
-- `ordinal()` 取声明位置，`name()` 取名称，`toString()` 可用于展示。持久化宜用稳定业务码。`EnumSet` 保存一组枚举常量，`EnumMap` 以枚举为键。
+- `name()` 取名称，`toString()` 可用于展示。`ordinal()` 是声明位置，调个顺序就变了，入库用稳定业务码。`EnumSet` 存枚举集合，`EnumMap` 用枚举作键。
 
 #### 记录 record
 
-Java 16 起，记录用固定组件表示数据。组件列在记录名后的圆括号内，各有私有 `final` 字段和同名访问器。编译器提供规范构造器、`equals`、`hashCode`、`toString`。记录隐式为 `final`，可实现接口、声明泛型和静态成员。
+Java 16 起可写 `record User(long id, String name) {}`。每个组件都有私有 `final` 字段和同名访问器，如 `user.id()`。编译器提供规范构造器、`equals`、`hashCode`、`toString`。记录隐式为 `final`，可实现接口、声明泛型和静态成员。
 
-紧凑构造器省略形参列表，可校验或调整组件参数，正常结束时由编译器将参数写入字段。其他构造器须经 `this(...)` 委托到规范构造器。
-
-组件字段固定，引用的对象仍可变。`List.copyOf` 可固定列表结构。数组等可变组件可在构造器和访问器中防御性复制。数组组件默认按引用比较，改为按内容比较须同时调整 `equals` 和 `hashCode`。
+- 紧凑构造器省略参数列表，负责校验或调整参数，正常结束时编译器把参数写入字段。其余构造器须经 `this(...)` 调到规范构造器。
+- 引用固定，对象仍可能变。列表可用 `List.copyOf` 固定结构，数组在构造和读取时都可复制。数组默认比引用，想比内容就一起改 `equals` 和 `hashCode`。
 
 #### 密封类型与模式匹配
 
@@ -283,7 +312,7 @@ Java 17 起，`sealed` 类型用 `permits` 列出直接子类型。所有直接�
 
 Java 21 的 `instanceof` 可使用记录模式。记录名后的括号按声明顺序匹配组件，通过访问器取值，可绑定变量或嵌套匹配。
 
-模式 `switch` 按顺序匹配，`when` 可附加条件。具体或带条件的模式须排在覆盖它的分支前。密封类型的所有可能子类型均已覆盖时可省略 `default`。`case null` 处理空引用，未处理时传入 `null` 会抛出 `NullPointerException`。
+模式 `switch` 从上往下匹配。具体分支、带 `when` 条件的分支放在覆盖它们的分支前。穷尽密封类型的子类型可省 `default`。没写 `case null` 时，传 `null` 会抛 `NullPointerException`。
 
 ### 异常处理：`try-catch-finally`、`throw`、`throws`
 
@@ -305,27 +334,29 @@ Java 21 的 `instanceof` 可使用记录模式。记录名后的括号按声明�
 
 #### 资源关闭 try-with-resources
 
-在 `try` 的圆括号中声明 `AutoCloseable` 资源，退出时按声明逆序关闭。提前返回、抛出异常或后续资源打开失败，已打开的资源都会关闭。
+把文件流、JDBC 连接等 `AutoCloseable` 资源写进 `try (...)`。先开 A 再开 B，退出时先关 B 再关 A。即使提前返回、抛异常或 B 打开失败，A 也会关闭。
 
-代码块和关闭操作都抛异常时，保留代码块异常，通过其 `getSuppressed()` 读取关闭异常。Java 9 起可直接使用已有的 `final` 或事实不可变的资源变量。文件流和 JDBC 资源均适用。
+代码块和关闭操作都失败时，先看到代码块异常，用它的 `getSuppressed()` 查关闭异常。Java 9 起可直接用已有的 `final` 或事实不可变的资源变量。
 
 ### 常用 API 与进阶主题
 
 #### 泛型
 
-泛型用类型形参描述不同类型共用的声明，供编译器检查实参、返回值及赋值的兼容性。`E`、`T`、`K`、`V` 通常表示元素、类型、键、值。
+泛型让编译器检查参数、返回值和赋值是否匹配。`E`、`T`、`K`、`V` 常代表元素、类型、键、值。
 
 1. **类型形参、边界与推断**
 
-   类型形参写在尖括号内。类、接口和记录将它放在类型名后。方法和构造器可声明独立的类型形参，分别放在返回类型和构造器名前。记录的规范构造器不能另声明类型形参。
+   类型形参 `<T>` 写在哪？类、接口和记录放在类型名后，泛型方法放在返回类型前，泛型构造器放在构造器名前。记录的规范构造器不能另声明类型形参。
 
    类型形参用 `extends` 声明上界。多个上界用 `&` 连接，类上界须排首位。类型实参可为引用类型（含基本类型数组）或通配符 `?`。枚举、注解接口、匿名类和 `Throwable` 的子类不能声明类型形参。
 
-   `<>` 根据目标类型和构造器实参推断类型。用 `var` 接收构造结果时没有目标类型，若构造器实参也未提供线索，无界类型形参推断为 `Object`。
+   `<>` 看目标类型和构造参数推断类型。`var list = new ArrayList<>()` 两头都没线索，无界形参就推成 `Object`。
 
 2. **不变性、通配符与 PECS**
 
-   **不变性**　类型实参之间的继承关系不会延伸至参数化类型。**PECS** 规定，提供元素用 `? extends T`，接收元素用 `? super T`。多个参数或返回值共享约束时，用同一命名形参。
+   `Integer` 是 `Number` 的子类，`List<Integer>` 却不能赋给 `List<Number>`。否则往后者放个 `Double`，前者就混进了小数。这就是**不变性**。
+
+   **PECS**　从集合读 T 用 `? extends T`，往集合写 T 用 `? super T`。多个参数或返回值要约束成同一类型，就共用一个类型形参。
 
    | 参数类型 | 读取类型 | 可写入的值 |
    | --- | --- | --- |
@@ -340,9 +371,9 @@ Java 21 的 `instanceof` 可使用记录模式。记录名后的括号按声明�
 
    参数化类型擦除为原始类型，类型变量擦除为最左上界，无界时为 `Object`。编译器按需插入强制转换。重写方法的签名擦除后不一致时，由桥接方法转调重写实现。
 
-   - 擦除后签名相同的方法不能重载。不能直接实例化类型形参，也不能获取类型变量或具体参数化类型的类字面量。
-   - 所有类型实参均为无界通配符的参数化类型可在运行时检查，可用于 `instanceof` 和创建数组。
-   - 原始类型、未经检查的强制转换及泛型可变参数可能造成堆污染，使引用的实际对象与声明的泛型类型不符。读取时，编译器插入的转换可能抛出 `ClassCastException`。反射可读取声明的泛型信息，通常无法还原实例的类型实参。
+   - 擦除后签名相同不能重载。不能直接 `new T()`，也不能写 `T.class`、`List<String>.class`。
+   - 全部实参都是无界通配符时，可在运行时检查，如 `instanceof List<?>`，也能建 `new List<?>[3]`。
+   - 原始类型、未检查的强转、泛型可变参数都可能造成堆污染。比如 `List<String>` 混进整数，读成字符串时才可能抛 `ClassCastException`。反射能读泛型声明，通常还原不了实例的类型实参。
 
 #### 集合与 Stream
 
@@ -356,17 +387,16 @@ Java 21 的 `instanceof` 可使用记录模式。记录名后的括号按声明�
 
 哈希键须遵守 `equals` 与 `hashCode` 的约定。`TreeSet` 和 `TreeMap` 将比较结果为 0 的元素或键视为相同。排序须满足传递性，通常应与 `equals` 一致。
 
-- **执行**　`filter`、`map`、`distinct` 是中间操作，分别用于筛选、转换和按相等性去重。终结操作才触发计算，流只能消费一次，`peek` 可能被优化掉。
-- **并行**　遍历时避免修改数据源。并行流避免写共享容器，归约运算须满足结合律。
-- **收集**　Java 16+ 的 `Stream.toList()` 保留流已有的顺序，返回不可修改的列表。`Collectors.toList()` 不保证可修改。需要可修改列表时，向 `Collectors.toCollection` 传入创建空 `ArrayList` 的工厂。`toMap` 遇重复键默认抛异常，可指定合并函数。每键保留多项用 `groupingBy`。
+- `filter` 筛选、`map` 转换、`distinct` 按相等性去重。终结操作才触发计算，流只能消费一次，`peek` 可能被优化掉。
+- 遍历时别改数据源。并行流避免写共享容器，归约运算要满足结合律。
+- 想改结果列表，直接用 `Collectors.toCollection(ArrayList::new)`。Java 16+ 的 `Stream.toList()` 保留原有顺序，列表不可改。`Collectors.toList()` 也不保证能改。
+- 遇到重复键，`toMap` 默认抛异常。要合并就传合并函数，全保留用 `groupingBy`。
 
 #### 时间、文本与 I/O
 
-`LocalDate` 表示日期，`LocalDateTime` 表示无时区的本地日期时间，`Instant` 表示时间线上的时刻。时刻转本地日期须先用 `atZone` 指定时区，再用 `toLocalDate` 取日期。
-
-跨夏令时，`ZonedDateTime.plusDays` 按日历加天，`Duration.ofHours` 表示固定小时数，一个日历日可能长于或短于 24 小时。测试用 `Clock.fixed` 固定时间。
-
-`Path` 表示路径。二进制数据用字节流，文本用 `Reader` 或 `Writer` 并指定字符编码，UTF-8 对应 `StandardCharsets.UTF_8`。小文件可用 `Files.readString` 一次读取，大文件用 `Files.newBufferedReader` 或 `Files.lines` 逐行读取，并用 try-with-resources 关闭资源。
+- **时间**　`LocalDate` 是日期，`LocalDateTime` 是不带时区的本地日期时间。`Instant` 是时刻，转日期要先选时区，`instant.atZone(zone).toLocalDate()`。
+- **加一天还是加 24 小时？** `ZonedDateTime.plusDays(1)` 按日历走，跨夏令时可能多或少一小时。`Duration.ofHours(24)` 固定 24 小时。测试可用 `Clock.fixed` 固定时间。
+- **文件**　`Path` 表示路径。二进制用字节流，文本用 `Reader` 或 `Writer` 并指定编码，如 `StandardCharsets.UTF_8`。小文件用 `Files.readString`，大文件用 `Files.newBufferedReader` 或 `Files.lines` 逐行读，记得用 try-with-resources 关闭。
 
 #### 多线程与共享状态
 
@@ -374,9 +404,9 @@ Java 21 的 `instanceof` 可使用记录模式。记录名后的括号按声明�
 | --- | --- |
 | 提交任务 | `Runnable` 无返回值，`Callable<V>` 可返回值或抛受检异常。`ExecutorService.submit` 返回 `Future` |
 | 关闭执行器 | `shutdown()` 拒收新任务，`awaitTermination` 等待终止。JDK 21 可用 try-with-resources 等待任务结束 |
-| 取消任务 | 成功取消的排队任务不会启动。对已启动的任务，`Future.cancel(false)` 允许其继续执行，`cancel(true)` 尝试中断，任务须配合退出。捕获 `InterruptedException` 后若无法上抛，通常应恢复当前线程的中断标记 |
+| 取消任务 | 取消成功，没开始的任务就不再启动。已开始的，`Future.cancel(false)` 允许继续跑，`cancel(true)` 尝试中断，还得任务配合。捕获 `InterruptedException` 又无法上抛时，通常要恢复中断标记 |
 | 可见性 | 同一 `volatile` 字段的写先行发生于（happens-before）后续读，同一监视器的解锁先行发生于后续加锁。`Future.get()` 返回后可见任务的修改 |
-| 原子性 | `volatile` 不能使读、改、写整体原子化，并发自增可能丢失更新。单变量计数可用 `AtomicInteger.incrementAndGet()`，需要一起执行的检查和更新用同一把锁保护 |
+| 原子性 | 两个线程都读到 1，再各写回 2，即使用了 `volatile`，也丢了一次自增。单变量计数用 `AtomicInteger.incrementAndGet()`，检查和更新要一起做就用同一把锁 |
 | 定时执行 | 进程内调度用 `ScheduledExecutorService`。日历调度与跨实例协调见“定时任务” |
 
 JDK 21 的 `Executors.newVirtualThreadPerTaskExecutor()` 为每个任务创建虚拟线程，适合阻塞 I/O。连接池或 `Semaphore` 可限制并发，CPU 密集型任务仍受核数限制。
@@ -385,7 +415,7 @@ JDK 21 中，虚拟线程在 `synchronized` 内阻塞时会占用载体线程。
 
 ### 注解、反射
 
-注解为程序元素附加元数据。反射可在运行时检查类型和成员、读取运行期注解、构造对象或调用方法。Spring 核心容器用这些机制注册组件、注入依赖。
+注解给代码加标记，反射让程序运行时能查类型、成员、运行期注解，创建对象或调方法。Spring 用它们注册组件、注入依赖。
 
 #### 注解（Annotation）
 
@@ -402,13 +432,13 @@ JDK 21 中，虚拟线程在 `synchronized` 内阻塞时会占用载体线程。
 
 | 需求 | API 与边界 |
 | --- | --- |
-| 获取类型 | `.class` 取得指定类型，基本类型与 `void` 也适用。`getClass()` 取实际类型。`Class.forName` 按名查找，单参数版本默认初始化。指定初始化参数为 `false` 或用 `ClassLoader.loadClass` 可跳过初始化 |
-| 判断类型 | `isInstance` 检查对象是否为该类型的实例。`目标类型.isAssignableFrom(源类型)` 判断类型是否相同，或源类型能否拓宽为目标引用类型 |
-| 查找成员 | `getFields()`、`getMethods()` 含继承的公开成员，`getConstructors()` 只查本类公开构造器。`getDeclaredField`、`getDeclaredMethod`、`getDeclaredConstructor` 只查本类声明，重载须匹配形参类型 |
+| 获取类型 | `.class` 取指定类型（含基本类型和 `void`），`getClass()` 取实际类型。`Class.forName` 按名查，单参数版默认初始化，初始化参数传 `false` 或用 `ClassLoader.loadClass` 可跳过 |
+| 判断类型 | `type.isInstance(obj)` 看对象是否为该类型的实例。`目标类型.isAssignableFrom(源类型)` 看类型是否相同或源类型能否拓宽到目标引用类型 |
+| 查找成员 | `getFields()`、`getMethods()` 含继承的公开成员，`getConstructors()` 只查本类公开构造器。`getDeclaredField`、`getDeclaredMethod`、`getDeclaredConstructor` 只查本类声明，重载要匹配形参类型 |
 | 调用或取值 | `Constructor.newInstance` 构造对象，`Field.get`、`Field.set` 读写字段，`Method.invoke` 调用方法。静态成员的目标对象可传 `null`，基本类型结果装箱，`void` 返回 `null` |
 | 泛型、数组与代理 | `getGenericType`、`getGenericSuperclass` 配合 `ParameterizedType` 读取泛型声明。`Array.newInstance` 创建数组，`Proxy.newProxyInstance` 配合 `InvocationHandler` 创建接口代理 |
 
-二进制名和定义类的加载器共同决定运行时类型。成员类的二进制名以 `$` 分隔外部类名和成员类名。编译时加 `-parameters` 可保留方法形参名。
+成员类的二进制名用 `$` 分隔，如 `Outer$Inner`。编译加 `-parameters` 可保留方法形参名。
 
 `trySetAccessible()` 尝试放宽访问检查。模块用 `exports` 公开 API，用 `opens` 或 `--add-opens` 开放深度反射。
 
@@ -444,14 +474,14 @@ POM 用 `${属性名}` 引用属性。替换资源文件中的占位符须开启
 | `system` | ✓ | ✓ | 由环境提供 | 通过本机 `systemPath` 指定 |
 | `import` | — | — | — | 导入 BOM |
 
-- **版本管理**　`dependencyManagement` 统一管理依赖版本，也可用 `type=pom`、`scope=import` 导入 BOM，实际用到的库仍须在 `dependencies` 声明。同层 BOM 冲突时先导入者优先，可显式覆盖。
+- **版本管理**　`dependencyManagement` 管版本，`dependencies` 才引入依赖。导入 BOM 用 `type=pom`、`scope=import`。同层冲突先导入的优先，也可显式覆盖。
 - **附加制品**　用 `type` 和 `classifier` 指定，`test-jar` 通常对应分类符 `tests`。
 - **传递**　`provided`、`test` 不向下游传递，`optional` 由下游按需引入。`exclusions` 仅排除当前路径上的依赖。
 - **仲裁**　未统一管理版本时，路径短者优先，同长取先声明者。用 `mvn dependency:tree -Dverbose` 核对。遇到 `NoSuchMethodError`，查运行时加载的同名类。
 
 #### Maven 仓库与发布
 
-Maven 3.x 的用户设置（默认 `~/.m2/settings.xml`）优先于全局设置。读取项目根目录的 `settings.xml` 须用 `-s` 指定，`-gs` 指定全局设置文件。`mvn help:effective-settings` 查看两者合并后的配置。
+Maven 3.x 用户设置（默认 `~/.m2/settings.xml`）优先于全局设置。项目根目录的文件要用 `-s settings.xml` 指定，`-gs` 指定全局文件。合并结果用 `mvn help:effective-settings` 看。
 
 | 配置 | 作用 |
 | --- | --- |
@@ -464,7 +494,7 @@ Maven 3.x 的用户设置（默认 `~/.m2/settings.xml`）优先于全局设置�
 
 #### Maven 生命周期与命令速查
 
-`clean`、`default`、`site` 是独立的生命周期。指定阶段（phase）会依次执行同一生命周期的前置阶段和该阶段。具体操作由绑定的插件目标（goal）完成。
+`clean`、`default`、`site` 是三套独立的生命周期。指定阶段（phase）会从本套第一步跑到这一步，具体工作交给绑定的插件目标（goal）。所以 `mvn package` 会跑测试，却不会自动 `clean`。
 
 `mvnw` 和 `mvnw.cmd` 按 `.mvn/wrapper/maven-wrapper.properties` 的 `distributionUrl` 选择 Maven 版本。环境决定运行 Maven 的 JDK，Toolchains 可指定构建用的 JDK。
 
@@ -478,7 +508,7 @@ Maven 3.x 的用户设置（默认 `~/.m2/settings.xml`）优先于全局设置�
 | `mvn help:effective-pom -Dverbose` / `mvn help:active-profiles` | 查看合并后的 POM 及配置来源 / 列出已激活的构建 profile |
 
 - `-P` 后指定要激活的 Maven profile，与 Spring 运行 profile 独立。Maven 3.9+ 支持 `MAVEN_ARGS`，此版本起 `.mvn/maven.config` 每行写一个参数。`MAVEN_OPTS` 和 `.mvn/jvm.config` 配置运行 Maven 的 JVM。
-- 多模块构建由 reactor 按依赖、插件和扩展关系排序，无先后约束时按 `modules` 顺序。单独构建下游前可先 `install` 上游，或用 `-pl` 配合 `-am` 一起构建。
+- 多模块构建由 reactor 按依赖、插件和扩展关系排序，无约束时按 `modules` 顺序。构建下游前先 `install` 上游，或用 `-pl` 配合 `-am` 一起构建。
 - `-DskipTests` 跳过 Surefire 测试，Failsafe 3.6.0 起用 `-DskipITs` 跳过集成测试。`-Dmaven.test.skip=true` 同时跳过测试编译。
 - 本地和 CI 统一 Wrapper、JDK、阶段和 profile。固定依赖与插件版本及 `project.build.outputTimestamp` 有助于复现构建。Maven 3 可用 `${revision}` 统一版本，发布时按需用 Flatten Maven Plugin。
 - IDEA 同步项目模型和依赖。HotSwap 通常可替换方法体，修改签名、字段、Bean 或配置通常须重启。
@@ -487,7 +517,7 @@ Maven 3.x 的用户设置（默认 `~/.m2/settings.xml`）优先于全局设置�
 
 `settings.gradle(.kts)` 声明项目，`build.gradle(.kts)` 声明插件和依赖。`./gradlew`（Windows 用 `gradlew.bat`）按项目指定的 Gradle 版本构建。
 
-使用 `java-library` 时，`api` 依赖对下游编译可见，`implementation` 供本项目编译和运行，`runtimeOnly` 仅在运行时需要。在 `implementation` 中用 `platform` 按组、制品名和版本导入 BOM，再声明所需依赖。
+`java-library` 的 `api` 对下游编译可见，`implementation` 供本项目编译和运行，`runtimeOnly` 仅运行时用。导入 BOM 可写 `implementation(platform("组:制品名:版本"))`，再声明所需依赖。
 
 | 命令或任务 | 用途 |
 | --- | --- |
@@ -508,15 +538,15 @@ JDBC 通过驱动访问数据库。MySQL 驱动 `com.mysql:mysql-connector-j` �
 | `ResultSet` | `next()` 前进一行。用 `getLong` 等方法读取基本类型后，用 `wasNull()` 判断是否为 SQL `NULL` |
 | `SQLException` | 检查 SQLState、厂商错误码和异常链 |
 
-查询时从连接创建 `PreparedStatement`，用 `setXxx` 绑定值，依次传入参数序号和值，再用 `executeQuery()` 获取结果集。`ResultSet.next()` 返回 `false` 表示没有下一行。用 try-with-resources 依次关闭结果集、语句、连接。
+查询顺序是创建 `PreparedStatement` → `setXxx(序号, 值)` → `executeQuery()` → 循环调 `next()`，直到返回 `false`。用 try-with-resources 依次关闭结果集、语句、连接。
 
 #### JDBC 事务与连接池
 
-ACID 指原子性、一致性、隔离性、持久性。新连接默认自动提交，`SELECT` 在结果集关闭后才算执行完毕。
+ACID 即原子性、一致性、隔离性、持久性。新连接默认自动提交，`SELECT` 到结果集关闭才算执行完。
 
-同一事务共用一个连接。先用 `setAutoCommit(false)` 关闭自动提交，成功后 `commit()`，失败则显式 `rollback()`。中途切换自动提交模式会提交当前事务。直接关闭连接时，未完成事务的处理方式取决于驱动。
-
-在事务开始前用 `setTransactionIsolation` 设置隔离级别。下表为 JDBC 的最低保证，数据库可提供更强隔离。
+1. 事务开始前用 `setTransactionIsolation` 设隔离级别。下表是 JDBC 的最低保证，数据库可以更严格。
+2. 在同一连接上调 `setAutoCommit(false)`。中途切换自动提交模式会提交当前事务。
+3. 成功就 `commit()`，失败就 `rollback()`。别靠关闭连接收尾，未完成的事务怎么处理取决于驱动。
 
 | `Connection.TRANSACTION_*` 级别 | 最低保证 |
 | --- | --- |
@@ -527,65 +557,64 @@ ACID 指原子性、一致性、隔离性、持久性。新连接默认自动提
 
 InnoDB 默认可重复读。此级别下，同一事务的普通一致性读复用首次一致性读的快照，也能看到本事务的写入。锁定读和更新按当前状态执行，锁范围取决于条件和索引。
 
-- **写入结果**　用 `executeUpdate()` 返回的影响行数判断目标行是否更新。批处理用 `addBatch()`、`executeBatch()`。`SUCCESS_NO_INFO` 表示成功但行数未知。`BatchUpdateException` 允许部分成功，驱动也可能继续执行。要保证整批操作的原子性，须在同一事务内执行，失败则回滚。
+- **写入结果**　已支付订单再改成已支付，`executeUpdate()` 也可能返回 1。MySQL Connector/J 默认返回匹配行数。想知道这次是否刚付，用 `UPDATE orders SET status = 'PAID' WHERE id = ? AND status = 'PENDING'`，再看是否更新了 1 行。
+- **批处理**　`addBatch()` 攒一批，`executeBatch()` 执行。`SUCCESS_NO_INFO` 表示成功但行数未知。抛 `BatchUpdateException` 时可能已有部分成功，驱动也可能继续执行。要么全成要么全撤，就放同一事务，失败回滚。
 - **连接池**　池化连接的 `close()` 会归还连接。连接、语句、结果集宜在同一线程使用。长事务持续占用连接，多实例上限约为实例数乘以 `maximumPoolSize`。
 - **HikariCP**　`connectionTimeout` 限制借连接的等待时间，查询和事务超时另设。`minimumIdle`、`idleTimeout`、`maxLifetime`、`keepaliveTime` 分别配置最少空闲连接数、空闲超时、连接寿命和保活间隔。
 - **Spring 事务**　由应用划定提交与回滚的边界。同一数据源的 `JdbcTemplate` 与 MyBatis-Spring 复用事务连接。手写 JDBC 用 `DataSourceUtils.getConnection` 和 `releaseConnection`。直接向原始连接池取连接会另借一条。
 
-Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转换异常。MyBatis 通常由开发者编写 SQL，MyBatis-Plus 扩展通用 CRUD。JPA（Jakarta Persistence）规定 Java 实体及其关联如何映射到关系数据库。Hibernate 是常用的 JPA 实现，可根据实体映射生成 SQL，调优时需核对生成的 SQL 和查询次数。Spring Boot 按依赖和条件装配组件。
+用 `JdbcTemplate`、`JdbcClient`，Spring JDBC 帮忙管资源、绑参数、转异常。用 MyBatis，通常自己写 SQL，MyBatis-Plus 补通用 CRUD。用 JPA（Jakarta Persistence），按规范映射实体和关联，Hibernate 等实现能生成 SQL。调优还得看生成了什么、查了几次。
 
 ### Spring Boot 学习顺序
 
-**SSM** 由 Spring Framework、Spring MVC 和 MyBatis 组成，分别负责对象与依赖管理、Web 请求处理、SQL 映射与执行。Spring Boot 可用 Starter 和自动配置整合三者。
+**SSM** 里，Spring Framework 管对象和依赖，Spring MVC 接请求，MyBatis 找到并执行 SQL。Boot 用 Starter 引入成组依赖，按条件自动配置这三者。
 
-**SSM 数据库请求的典型顺序**　Servlet 容器与 Filter → `DispatcherServlet` 与 Interceptor → Controller 绑定并校验参数 → Service 处理业务与事务 → Mapper 通过 JDBC、`DataSource` 访问数据库 → MVC 处理返回值并响应。
+跟一次查库请求走。Servlet 容器和 Filter → `DispatcherServlet` 和 Interceptor → Controller 绑参数、做校验 → Service 管业务和事务 → Mapper 经 JDBC、`DataSource` 查库 → MVC 返回结果。
 
 #### Spring Boot 整合与启动
 
-`SpringApplication.run` 准备环境并创建应用上下文。`@SpringBootApplication` 声明配置类、启用自动配置，并从启动类所在包扫描组件。Servlet MVC 应用通常装配 Tomcat 和 `DispatcherServlet`。上下文刷新后，`ApplicationRunner` 接收解析后的命令行参数，`CommandLineRunner` 接收原始参数。
+启动时，`SpringApplication.run` 准备环境、创建应用上下文。上下文刷新后，`ApplicationRunner` 拿到解析过的命令行参数，`CommandLineRunner` 拿到原始参数。
 
-- **环境与依赖**　Boot 3.x、4.x 均要求 Java 17 或更高版本。Servlet MVC 在 3.x 常用 `spring-boot-starter-web`，4.x 使用 `spring-boot-starter-webmvc`，旧名称自 4.0 起弃用。参数校验需引入 `spring-boot-starter-validation`，MyBatis 需引入对应 Starter 和数据库驱动。
-- **自动配置**　`@ConditionalOnClass` 检查类是否存在，`@ConditionalOnProperty` 检查配置项，`@ConditionalOnMissingBean` 检查指定 Bean 是否缺失。`--debug` 或 Actuator 的 `conditions` 可查看条件匹配结果。实体、Mapper 和配置对象各有扫描规则。
-- **配置绑定**　单值用 `@Value`。成组属性用 `@ConfigurationProperties`，通过 `@ConfigurationPropertiesScan` 或 `@EnableConfigurationProperties` 注册。Actuator 的 `env` 查来源，`configprops` 查绑定结果。
-- **配置优先级**　常见来源从低到高依次为包内通用、包内 profile、包外通用、包外 profile、环境变量、JVM 属性、命令行参数。同一位置的 `.properties` 优先于 YAML。
-- **打包与运行**　普通 JAR 通过外部 classpath 加载依赖。Boot 可执行 JAR 将应用类放在 `BOOT-INF/classes/`，依赖放在 `BOOT-INF/lib/`，用 `java -jar` 启动。Maven 用 `repackage` 打包，仅导入 BOM 时需另配插件执行。Gradle 用 `bootJar`。同时发布两种 JAR 时用 `classifier` 区分，部署 WAR 需核对容器版本。
-- **开发与部署**　Flyway 或 Liquibase 管理数据库迁移，Docker Compose 启动本地依赖，Testcontainers 可配合 `@ServiceConnection` 提供测试依赖。生产配置放在包外，限制 Actuator 访问，配置健康探针、优雅停机和日志脱敏。使用 AOT 或 Native Image 时检查反射和代理兼容性。
+- **先配依赖**　Boot 3.x、4.x 都要 Java 17+。Servlet MVC 在 3.x 常用 `spring-boot-starter-web`，4.0 起旧名弃用，改用 `spring-boot-starter-webmvc`。校验加 `spring-boot-starter-validation`，MyBatis 加对应 Starter 和数据库驱动。
+- **为什么没装上？** `@ConditionalOnClass` 看有没有类，`@ConditionalOnProperty` 看配置，`@ConditionalOnMissingBean` 看缺不缺指定 Bean。用 `--debug` 或 Actuator 的 `conditions` 查匹配结果。实体、Mapper、配置对象各有扫描规则。
+- **配置从哪来？** 单值用 `@Value`，成组用 `@ConfigurationProperties`，通过 `@ConfigurationPropertiesScan` 或 `@EnableConfigurationProperties` 注册。Actuator 的 `env` 查来源，`configprops` 查绑定结果。
+- **怎么跑？** 普通 JAR 从外部 classpath 找依赖。Boot 可执行 JAR 用 `java -jar` 跑，类在 `BOOT-INF/classes/`，依赖在 `BOOT-INF/lib/`。两种 JAR 一起发布用 `classifier` 区分。
+- **开发测试**　Flyway 或 Liquibase 管数据库迁移，Docker Compose 起本地依赖，Testcontainers 可搭配 `@ServiceConnection` 提供测试依赖。
+- **上线**　配置放包外，限制 Actuator 访问，配置健康探针、优雅停机和日志脱敏。用 AOT 或 Native Image 要查反射和代理兼容性。
 
 #### Spring Boot 项目目录结构
 
 1. **Maven 基础布局与启动类**
 
-   Maven 从根目录的 `pom.xml` 读取依赖和构建配置。`src/main/java/` 放应用源码，`src/main/resources/` 放随应用打包的资源。`src/test/java/` 放测试类，通常与被测类同包。`src/test/resources/` 放测试配置和数据。资源、测试目录按需建立。
+   根目录 `pom.xml` 管依赖和构建。沿用 Maven 目录，资源和测试按需建。
 
-   启动类通常位于应用根包，标注 `@SpringBootApplication`，在 `main` 中调用 `SpringApplication.run`。默认组件扫描覆盖该包及其子包。
-
-   - **应用配置**　`application.properties` 或 `application.yaml` 位于 `src/main/resources/` 或其 `config/` 子目录。部署时，工作目录中的 `./config/application.properties` 可覆盖包内同名配置项。自定义启动横幅放在 `src/main/resources/banner.txt`。
-   - **SQL 映射**　Mapper 接口放在 Java 源码目录，XML 可集中在 `src/main/resources/mapper/`。MyBatis Starter 用 `mybatis.mapper-locations` 指定映射位置，该目录下的 XML 可用 `classpath:/mapper/*.xml` 匹配。MyBatis-Plus 默认为 `classpath*:/mapper/**/*.xml`，可用 `mybatis-plus.mapper-locations` 调整。
-
-   根包下的包名和层数由项目决定，常按技术职责或业务功能组织。
+   - **入口**　启动类放业务根包，标 `@SpringBootApplication`，在 `main` 中调 `SpringApplication.run`。默认扫描本包和子包。
+   - **测试**　测试类通常与被测类同包，测试配置和数据放 `src/test/resources/`。
+   - **配置**　如 `src/main/resources/application.properties`，部署时可用 `./config/application.properties` 覆盖同名项。启动横幅放 `src/main/resources/banner.txt`。
+   - **映射**　Mapper 接口放 Java 源码目录，XML 可放 `src/main/resources/mapper/`。MyBatis Starter 配 `mybatis.mapper-locations=classpath:/mapper/*.xml`。
 
 2. **方案一：按技术层分包（package by layer）**
 
-   按职责分包适合业务较少的 CRUD 服务，各层按需建包。MyBatis 项目的典型调用顺序为 Controller → Service → Mapper。`controller/` 负责路由、参数和响应，`service/` 管业务规则与事务，`mapper/` 放数据访问接口，`entity/` 放数据库实体，`config/` 声明 Bean 或定制 MVC。
+   业务少的 CRUD 服务常按层分。`controller/` 管路由、参数和响应，`service/` 管业务和事务，`mapper/` 放数据访问接口，`entity/` 放数据库实体，`config/` 声明 Bean 或定制 MVC。
 
    **按需添加的包**
 
    | 包 | 职责 |
    | --- | --- |
-   | `dto/` | 放数据传输对象，用于接口请求、响应或服务间传输。例如 `UserCreateDTO` 接收注册时提交的用户名和密码。 |
-   | `vo/` | 在接口层常放展示对象，用于限定返回给前端的字段。例如 `UserVO` 只返回用户 ID、昵称和脱敏后的手机号。 |
-   | `filter/` | 放 Servlet 过滤器，在请求进入 `DispatcherServlet` 前和返回后做通用处理，例如记录请求路径和耗时。 |
-   | `interceptor/` | 放 Spring MVC 拦截器。MVC 匹配到处理方法后，拦截器可在方法执行前读取其注解，例如获取操作名称并记入日志。 |
-   | `aspect/` | Spring AOP 的 `@Aspect` 切面须注册为 Bean，可统一处理日志和计时。切点选定方法，`@Before` 在调用前执行，`@Around` 可在 `proceed()` 前后处理并返回原结果。 |
-   | `exception/` | 放自定义异常类。例如 Service 在用户名已被占用时抛出 `UsernameAlreadyExistsException`，由全局异常处理器统一生成错误响应。 |
-   | `handler/` | 放框架回调。MVC 按异常类型选择 `@ExceptionHandler` 生成响应。MyBatis-Plus 在插入或更新时调用 `MetaObjectHandler`，为已声明填充策略的字段赋值。 |
-   | `common/` | 放多处共享的类型，包括 Controller 与异常处理器共用的响应类型。 |
-   | `util/` | 放可复用的通用操作，封装底层读写和过期设置等细节。 |
-   | `service/impl/` | 接口与实现分开且需集中管理时，存放实现类。调用方依赖业务接口。 |
+   | `dto/` | 跨层、跨服务传数据。如 `UserCreateDTO` 收注册用户名和密码 |
+   | `vo/` | 限定展示字段。如 `UserVO` 只返 ID、昵称、脱敏手机号 |
+   | `filter/` | Servlet 过滤器，在 `DispatcherServlet` 前后记录请求路径、耗时 |
+   | `interceptor/` | MVC 匹配处理方法后，拦截器可在执行前读方法注解，把操作名写进日志 |
+   | `aspect/` | `@Aspect` 切面要注册成 Bean。`@Around` 可在 `proceed()` 前后计时，再返回原结果 |
+   | `exception/` | 自定义异常。如用户名已占用，Service 抛 `UsernameAlreadyExistsException`，全局处理器返回错误 |
+   | `handler/` | 框架回调。如 MVC 的 `@ExceptionHandler`，MyBatis-Plus 的 `MetaObjectHandler`（按填充策略在插入或更新时赋值） |
+   | `common/` | 共享类型，如 Controller 和异常处理器共用的响应类型 |
+   | `util/` | 通用操作，如封装底层读写和过期设置 |
+   | `service/impl/` | 需要集中放实现类时再建，调用方依赖业务接口 |
 
 3. **方案二：按业务功能分包（package by feature）**
 
-   将同一功能的 Controller、Service、实体和数据访问接口放在同一包内，便于各模块独立迭代。一项功能的修改通常集中在对应包内。模块变大后可在包内分层，测试通常沿用相同的包结构。
+   同一功能的 Controller、Service、实体和数据访问接口放一起。改功能时通常只动一个包，包大了再分层。测试沿用相同结构。
 
 4. **Service 实现与全局异常处理放在哪里**
 
@@ -594,16 +623,16 @@ Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转�
 
 5. **Entity、DAO、Mapper 和 Repository 怎么区分**
 
-   有些项目用 `dao/` 归集持久化代码，把表示学生记录的实体 `Student` 和存取它的接口 `StudentRepository` 放在同一包。包名和接口后缀由项目约定，判断框架要看接口声明和映射配置。
+   `dao/` 里可能既有学生实体 `Student`，也有存取它的 `StudentRepository`。判断用的什么框架，看接口声明和映射配置，光看名字猜不准。
 
    | 名称 | 职责 |
    | --- | --- |
-   | Entity（实体类） | 以标识区分对象。MyBatis 可将结果映射为普通 Java 对象，JPA 用 `@Entity` 标记持久化实体。 |
-   | DAO（数据访问对象） | 封装底层读写细节，可用 JDBC、MyBatis 或 JPA 实现。 |
-   | MyBatis Mapper（数据访问接口） | 将 Java 方法映射到 SQL，执行结果映射回 Java 类型，可直接承担 DAO 职责。 |
-   | Repository（仓储） | 从业务角度定义领域对象的存取操作。使用 Spring Data JPA 时，`StudentRepository` 可继承 `JpaRepository<Student, Long>`，直接使用 `findById`、`save` 等方法（`Long` 为主键类型）。 |
+   | Entity（实体类） | 靠标识区分。MyBatis 可映射到普通 Java 对象，JPA 用 `@Entity` 标记持久化实体 |
+   | DAO（数据访问对象） | 封装读写，可用 JDBC、MyBatis 或 JPA 实现 |
+   | MyBatis Mapper（数据访问接口） | Java 方法对应 SQL，结果映射回 Java 类型，可承担 DAO 职责 |
+   | Repository（仓储） | 按业务定义对象怎么存取。如 Spring Data JPA 的 `StudentRepository` 继承 `JpaRepository<Student, Long>`，就有 `findById`、`save` 等方法。`Long` 是主键类型 |
 
-   Mapper 能返回完整业务对象时，Service 可直接调用。多个用例都需协调多个 Mapper、组装同一聚合时，可由 Repository 集中维护组装规则。
+   一个 Mapper 能查出完整业务对象，Service 直接调。多个用例都要找几个 Mapper 拼同一个聚合，再把组装规则放到 Repository。
 
    Mapper 可继承自定义仓储接口，为继承的方法绑定 SQL，业务层按父接口注入代理。用 Starter 默认扫描时，仅在子接口标注 `@Mapper`。使用 `@MapperScan` 时，可用 `annotationClass = Mapper.class` 限定范围。`BaseMapper<T>` 提供通用读写方法，按 `IRepository<T>` 注入须有实现该接口的 Bean。
 
@@ -611,20 +640,20 @@ Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转�
 
 1. **Bean 的创建、注入与使用**
 
-   Bean 是 Spring 容器管理的 Java 对象。容器可根据定义创建 Bean，也可接收已有实例。
+   Spring 容器管的 Java 对象叫 Bean，既可由容器创建，也能登记现有实例。
 
-   - **控制反转（IoC，Inversion of Control）**　容器负责对象的创建、装配、生命周期和依赖协调。
-   - **依赖注入（DI，Dependency Injection）**　Spring 实现 IoC 的主要方式。使用方声明依赖，容器通过构造器、方法或字段注入匹配的 Bean，使用方直接调用所得引用。
+   - **控制反转（IoC，Inversion of Control）**　对象何时创建、怎么组装、何时销毁，交给容器。
+   - **依赖注入（DI，Dependency Injection）**　Spring 实现 IoC 的主要方式。比如 Service 声明需要哪个 Mapper，容器通过构造器、方法或字段传进来。
 
    1. **注册与创建**
 
       | 实例来源 | 创建方式 |
       | --- | --- |
-      | 构造器 | 容器选择构造器、解析参数并创建对象。`AutowireCapableBeanFactory.createBean` 可显式创建并装配新实例，该实例需另行注册才能按 Bean 查找。 |
-      | 工厂方法 | 容器调用静态工厂方法或工厂对象的实例方法取得返回值。`@Bean` 与 XML 的 `factory-method` 均支持。 |
-      | 创建函数 | 编程注册时传入 `Supplier`，或用函数式 Bean 注册 API，由回调提供实例。 |
-      | `FactoryBean` | 注册工厂，由 `getObject()` 提供产品。产品也可以是接口代理或外部对象。 |
-      | 已有实例 | `registerSingleton` 直接登记已初始化的对象，装配和销毁由调用方负责。 |
+      | 构造器 | 容器选构造器、解析参数并实例化。手动调 `AutowireCapableBeanFactory.createBean` 能创建并装配，另行注册后才能按 Bean 查找 |
+      | 工厂方法 | `@Bean` 和 XML 的 `factory-method` 都能调静态方法或工厂对象的实例方法 |
+      | 创建函数 | 编程注册时传 `Supplier`，或用函数式 Bean 注册 API，回调返回实例 |
+      | `FactoryBean` | 注册工厂，`getObject()` 返回产品，可以是接口代理或外部对象 |
+      | 已有实例 | `registerSingleton` 登记已初始化的对象，调用方负责装配和销毁 |
 
       **Bean 定义的注册入口**
 
@@ -636,32 +665,39 @@ Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转�
 
       | 注入位置 | 规则 |
       | --- | --- |
-      | 构造器参数 | 必需依赖优先用构造器注入。单构造器可省略注解，多个构造器可用 `@Autowired` 或 `@Inject` 指定。Lombok 生成的构造器遵循同一规则。 |
-      | 工厂方法参数 | 容器调用 `@Bean` 或 XML 指定的工厂方法前解析参数，可传入其他 Bean。 |
-      | 实例字段 | 构造器执行后，容器用 `@Autowired`、`@Inject` 或 `@Resource` 填充字段。 |
-      | setter 或实例方法 | `@Autowired`、`@Inject` 可标注 setter 或多参数方法。`@Resource` 方法注入限于单参数属性 setter。 |
-      | 容器回调或外部对象 | `ApplicationContextAware`、`BeanFactoryAware` 通过回调取得容器设施。`AutowireCapableBeanFactory.autowireBean` 和 `@Configurable` 只向已有实例注入依赖。后者需引入 `spring-aspects`、对目标类启用 AspectJ 编织，并用 `@EnableSpringConfigured` 或相应 XML 启用装配切面。 |
+      | 构造器参数 | 必需依赖首选。单构造器可省注解，多个用 `@Autowired` 或 `@Inject` 指定。Lombok 生成的也一样 |
+      | 工厂方法参数 | 调 `@Bean` 或 XML 工厂方法前解析参数，可传其他 Bean |
+      | 实例字段 | 构造后用 `@Autowired`、`@Inject` 或 `@Resource` 填充 |
+      | setter 或实例方法 | `@Autowired`、`@Inject` 可标 setter 或多参数方法。`@Resource` 只支持单参数属性 setter |
+      | 容器回调 | 用 `ApplicationContextAware`、`BeanFactoryAware` 取得容器设施 |
+      | 外部对象 | `AutowireCapableBeanFactory.autowireBean` 和 `@Configurable` 只向已有实例注入。后者还要引入 `spring-aspects`，对目标类启用 AspectJ 编织，用 `@EnableSpringConfigured` 或相应 XML 启用装配切面 |
 
       **怎样选择依赖**
 
       - **显式指定**　XML 用 `constructor-arg` 或 `property` 配合 `ref` 引用 Bean，也支持按名称、类型或构造器自动装配。Java 配置可通过构造器或 setter 显式传入依赖。
       - **按类型**　`@Autowired`、`@Inject` 按类型匹配，泛型、`@Qualifier`、`@Named` 可缩小范围。`@Primary` 标记首选，Spring 6.2 起可用 `@Fallback` 标记后备候选。按 `@Priority` 选择时，数值最小者优先且必须唯一。
-      - **按名称**　按类型注入时也可匹配字段名或形参名。Spring 6.1 起，按 Java 形参名匹配需用 `-parameters` 编译。`@Resource` 指定名称时按名称查找，省略时先按字段名或 setter 属性名查找，默认名称未命中才按类型匹配。
-      - **可选或多个依赖**　可选依赖用 `Optional<T>`、`@Nullable`，或在字段、方法上用 `@Autowired(required = false)`。单值依赖可缺失，存在多个候选时仍须能确定一个。注入全部匹配项可用数组、`List<T>`、`Set<T>` 或以 Bean 名为键的 `Map<String, T>`。数组和列表可用 `@Order` 或 `Ordered` 排序。
-      - **配置值**　单值用 `@Value` 注入或通过 `Environment` 读取。成组属性用 `@ConfigurationProperties` 绑定，配置对象注册为 Bean 后可按类型注入。
+      - **按名称**　按类型注入也能匹配字段名或形参名。Spring 6.1 起用 Java 形参名要加 `-parameters` 编译。`@Resource` 有指定名称就按名称找，否则先找字段名或 setter 属性名，默认名称没命中才按类型找。
+      - **可选**　用 `Optional<T>`、`@Nullable`，或在字段、方法上标 `@Autowired(required = false)`。允许没有，单值依赖有多个候选时仍要能选出一个。
+      - **全要**　注入数组、`List<T>`、`Set<T>` 或以 Bean 名为键的 `Map<String, T>`。数组和列表可用 `@Order` 或 `Ordered` 排序。
+      - **配置值**　单值也可从 `Environment` 读。成组配置注册成 Bean 后按类型注入。
 
    3. **获取与使用**
 
       | 入口 | 使用规则 |
       | --- | --- |
-      | 已注入的引用 | 直接调用 Bean，集合可遍历，映射可按 Bean 名选择。事务、异步和缓存采用代理模式时，调用须经过代理才能触发增强。 |
-      | 按需获取 | `ObjectFactory<T>`、`ObjectProvider<T>` 用 `getObject()`，Jakarta `Provider<T>` 用 `get()`，调用时才解析。`ObjectProvider` 的 `getIfAvailable()` 容许缺失，`getIfUnique()` 容许缺失或歧义，`orderedStream()` 按序遍历。 |
-      | 延迟代理与方法查找 | 注入点的 `@Lazy` 延迟解析目标，作用域代理在调用时定位当前作用域实例。`@Lookup` 或 XML 的 `lookup-method` 由容器生成子类，每次调用时查找 Bean。使用方须由容器通过构造器创建，方法须可重写。 |
-      | 主动查找 | `BeanFactory` 或 `ApplicationContext` 的 `getBean` 可按名、类型或两者查找，`getBeanProvider` 提供按需查找。`ApplicationContext` 还可按类型或注解批量查找。普通名称取得 `FactoryBean` 的产品，名称加 `&` 前缀取得工厂。 |
-      | 配置、表达式与框架回调 | 配置类优先用 `@Bean` 方法参数引用其他 Bean。`@Configuration` 开启方法代理时，直接调用可拦截的 `@Bean` 方法也由容器解析。支持 Bean 引用的 SpEL 可按名访问 Bean，框架可自动调用已注册的监听器和处理器。 |
+      | 已注入的引用 | 直接调，集合可遍历，映射可按 Bean 名选。事务、异步、缓存用代理时，要经过代理才生效 |
+      | 按需获取 | `ObjectFactory<T>`、`ObjectProvider<T>` 调 `getObject()`，Jakarta `Provider<T>` 调 `get()`。`ObjectProvider` 的 `getIfAvailable()` 允许缺失，`getIfUnique()` 还允许歧义，`orderedStream()` 按序遍历 |
+      | 延迟代理 | 注入点的 `@Lazy` 延迟解析目标，作用域代理调用时才找当前作用域的实例 |
+      | 方法查找 | `@Lookup` 或 XML 的 `lookup-method` 让容器生成子类，每次调用都查 Bean。使用方要由容器调构造器创建，方法要能重写 |
+      | 主动查找 | `BeanFactory` 或 `ApplicationContext` 的 `getBean` 按名、类型或二者查找，`getBeanProvider` 按需查。`ApplicationContext` 还能按类型或注解批量查。普通名称取 `FactoryBean` 的产品，加 `&` 前缀取工厂 |
+      | 配置和回调 | 优先用 `@Bean` 方法参数引用其他 Bean。`@Configuration` 开启方法代理时，直接调可拦截的 `@Bean` 方法也由容器解析。支持 Bean 引用的 SpEL 可按名访问，框架可自动调已注册的监听器和处理器 |
       | 测试替换 | 普通单测通过构造器或 setter 传入替身。Spring Framework 6.2 起，容器测试可用 `@TestBean`、`@MockitoBean` 替换 Bean，或用 `@MockitoSpyBean` 包装原实例。 |
 
-      **创建时机与实例复用**　应用上下文通常在启动时创建非延迟单例，Bean 定义上的 `@Lazy` 将创建推迟到首次需要时。`singleton` 是默认作用域，每个定义在同一容器内共享一个实例。`prototype` 每次向容器获取都新建实例，直接注入单例时只解析一次，交付后由使用方释放资源。Web 作用域可按请求、会话、Servlet 应用或 WebSocket 会话复用实例，也可注册自定义 `Scope`。
+      **用的是同一个对象吗？**
+
+      - `singleton`（默认）在同一容器内每个定义共用一个实例。一般启动时创建，定义上标 `@Lazy` 才等到首次需要。
+      - `prototype` 每次向容器取都会新建，用完自己释放资源。直接注入单例只取一次，所以反复调这个单例，用的仍是同一个对象。
+      - Web 可按请求、会话、Servlet 应用、WebSocket 会话复用，也可自定义 `Scope`。
 
 2. **容器生命周期与代理**
 
@@ -669,7 +705,10 @@ Spring JDBC 的 `JdbcTemplate`、`JdbcClient` 管理资源、绑定参数并转�
 
    `BeanFactoryPostProcessor` 调整 Bean 定义，`BeanPostProcessor` 处理实例，也可创建代理。Spring 表达式语言（SpEL）可计算缓存键或权限条件。
 
-   AOP 可统一处理日志、计时和事务。切点选择方法，`@Before`、`@AfterReturning`、`@Around` 等通知决定执行时机。类内自调用和直接用 `new` 创建对象都会绕过代理。JDK 代理暴露接口，CGLIB 要求类可继承、方法可重写。AspectJ 编译期或加载期织入需另行配置。Boot 3.x 的 AOP Starter 为 `spring-boot-starter-aop`，4.x 为 `spring-boot-starter-aspectj`。
+   AOP 常管日志、计时和事务。切点选方法，通知选时机。`@Before` 在调用前，`@AfterReturning` 在正常返回后，`@Around` 包住调用。
+
+   - **代理没生效？** 类内自调用和直接 `new` 都会绕过代理。JDK 代理暴露接口，CGLIB 要求类能继承、方法能重写。AspectJ 编译期或加载期织入要另配。
+   - **Starter**　Boot 3.x 用 `spring-boot-starter-aop`，4.x 用 `spring-boot-starter-aspectj`。
 
 #### Java Web 与 Servlet
 
@@ -679,7 +718,9 @@ Filter 在 Servlet 前后处理编码、日志和 CORS。Spring Security 通过 
 
 #### Spring MVC 处理请求
 
-`DispatcherServlet` 通过 `HandlerMapping` 匹配处理方法，由 `HandlerAdapter` 调用 Controller。`WebMvcConfigurer` 可定制 MVC，注册在处理器前后执行的 Interceptor。`@RequestMapping` 可设公共路径前缀，`@GetMapping`、`@PostMapping` 限定 HTTP 方法。`consumes` 匹配请求媒体类型，`produces` 参与决定响应媒体类型。
+`DispatcherServlet` 先让 `HandlerMapping` 找处理方法，再由 `HandlerAdapter` 调 Controller。用 `WebMvcConfigurer` 定制 MVC，可注册在处理器前后执行的 Interceptor。
+
+路由先看 `@RequestMapping` 公共前缀，再看 `@GetMapping`、`@PostMapping` 等方法限制。`consumes` 匹配请求媒体类型，`produces` 参与决定响应媒体类型。
 
 | 数据 | 处理方式 |
 | --- | --- |
@@ -688,11 +729,10 @@ Filter 在 Servlet 前后处理编码、日志和 CORS。Spring Security 通过 
 | JSON 请求体 | `@RequestBody` 通过 `HttpMessageConverter` 将 JSON 转为对象。使用 Jackson、Fastjson 或 Fastjson2 时，核对转换器及字段、日期和未知属性的处理规则。 |
 | 响应 | `@RestController` 将返回值写入响应体，`ResponseEntity` 设置状态和响应头，`ModelAndView` 返回视图。响应 DTO 或 VO 限定对外字段。 |
 
-- **参数校验**　`@NotNull` 要求非空，`@NotBlank` 要求文本含非空白字符。`@Positive` 允许空值，必填正数还需 `@NotNull`。`@Valid` 触发对象或级联校验，`@Validated` 可指定分组。Bean Validation 2.0 用 `javax.validation`，3.0 起用 `jakarta.validation`。
-- **校验失败**　对象校验可抛出 `MethodArgumentNotValidException`，紧随参数的 `BindingResult` 可接收错误。Framework 6.1 起，MVC 内建方法校验可抛出 `HandlerMethodValidationException`。类级 `@Validated` 让 Controller 的方法校验走 AOP。
-- **错误响应**　多个 Controller 可共用 `@RestControllerAdvice` 中的 `@ExceptionHandler`。RFC 9457 的 `ProblemDetail` 使用 `application/problem+json`，可附业务码、字段错误和 trace ID，堆栈记入日志。`spring.mvc.problemdetails.enabled=true` 让 Boot 以此格式处理内建异常。遇到 405 查 HTTP 方法，415 查媒体类型，500 查服务端异常。
-
-**响应体与 HTTP 状态**　REST 接口可直接返回资源对象。需要统一格式时，Controller 和异常处理器可共用含业务码、消息和数据的响应类型。业务码与 HTTP 状态分别设置。固定成功状态用 `@ResponseStatus`，动态状态用 `ResponseEntity`，标准错误可用 `ProblemDetail` 指定状态与详情。业务操作由 Service 事务管理提交和回滚。
+- **必填正数怎么写？** `@Positive` 允许 `null`，还要加 `@NotNull`。文本至少含一个非空白字符用 `@NotBlank`。`@Valid` 触发对象或级联校验，`@Validated` 可指定分组。Bean Validation 2.0 用 `javax.validation`，3.0 起用 `jakarta.validation`。
+- **校验失败**　对象校验可抛 `MethodArgumentNotValidException`，紧跟参数的 `BindingResult` 可接收错误。Framework 6.1 起，MVC 内建方法校验可抛 `HandlerMethodValidationException`。类上标 `@Validated` 则走 AOP。
+- **正常返回**　REST 可直接返回资源，也可跟异常处理器共用「业务码、消息、数据」格式。HTTP 状态另设，固定用 `@ResponseStatus`，动态用 `ResponseEntity`。提交和回滚归 Service 事务管。
+- **错误响应**　RFC 9457 的 `ProblemDetail` 用 `application/problem+json` 返回状态和详情，可附业务码、字段错误和 trace ID。堆栈留在日志里。Boot 设 `spring.mvc.problemdetails.enabled=true` 后，内建异常也用这个格式。
 
 #### 对象命名与分层
 
@@ -700,49 +740,65 @@ Filter 在 Servlet 前后处理编码、日志和 CORS。Spring Security 通过 
 - VO 在接口中可指展示对象，在 DDD 中指值对象。值对象按属性判等，通常不可变。实体按业务身份识别。
 - `adapter` 对接外部协议，`app` 编排用例，`domain` 定义领域规则，`infra` 提供基础设施。Converter 负责转换，Assembler 负责组装，Facade 提供简化入口，`Impl` 表示接口实现。
 
-领域驱动设计（DDD）在限界上下文内建模。聚合根是外部访问聚合的入口，维护聚合内一致性，Repository 按聚合存取。防腐层（ACL）负责外部模型与本领域模型之间的转换。横跨多个领域对象且难以归入单个对象的业务规则可放在领域服务中。
+DDD 在限界上下文内建模。外部通过聚合根访问聚合，由它维护内部一致性，Repository 按聚合存取。防腐层（ACL）转换外部和本领域的模型。横跨多个对象、放在哪个都不合适的规则，可交给领域服务。
 
 #### Spring 事务与回滚
 
-多次写入需要一起提交时，通常在 Service 方法上声明 `@Transactional`。默认代理模式下，只有经过代理的调用才应用事务配置。类内自调用沿用当前事务。需要新的事务边界时，可调用另一个 Bean 的事务方法，或使用 `TransactionTemplate`。
+几次写入要一起提交，通常在 Service 方法上标 `@Transactional`。默认走代理，类内自调用只沿用当前事务。想让内层的事务规则生效，就调另一个 Bean 的事务方法，或用 `TransactionTemplate`。
 
 | 传播方式 | 已有事务 | 无事务 |
 | --- | --- | --- |
 | `REQUIRED`（默认） | 加入 | 新建 |
-| `REQUIRES_NEW` | 挂起原事务，另开独立事务，JDBC 通常另借连接 | 新建 |
+| `REQUIRES_NEW` | 挂起原事务，保留原 JDBC 连接，通常再借一条连接开启独立事务 | 新建 |
 | `NESTED` | 支持时创建保存点 | 新建 |
 | `SUPPORTS` | 加入 | 无事务 |
 | `NOT_SUPPORTED` | 挂起，按无事务执行 | 无事务 |
 | `MANDATORY` | 加入 | 抛异常 |
 | `NEVER` | 抛异常 | 无事务 |
 
+- **为什么会等连接？** 池里只有 10 条连接，10 个外层事务各占一条，再一起调 `REQUIRES_NEW`，谁也借不到。按并发和嵌套层数预留连接，或限制外层并发。内层还得避开外层锁住的记录。
 - **回滚条件**　`RuntimeException` 或 `Error` 传出事务方法时默认回滚。`rollbackFor` 可纳入受检异常，`noRollbackFor` 指定例外。Framework 6.2 起，`@EnableTransactionManagement` 的 `rollbackOn` 可设为 `ALL_EXCEPTIONS`，调整全局默认值。
-- **捕获异常**　方法正常返回时通常尝试提交。若内层已将共享事务标为 rollback-only，外层提交时仍会回滚，并可能抛出 `UnexpectedRollbackException`。
-- **隔离与连接**　隔离级别和超时通常在新事务中生效。`DEFAULT` 沿用数据库隔离级别，`readOnly` 的约束取决于实现。JDBC 本地事务绑定线程与数据源，多数据源时需确保路由、`transactionManager`、Mapper 指向同一目标。`@Async` 换线程后需单独划定事务，响应式事务通过 Reactor 上下文传递。
-- **锁与外部调用**　固定更新顺序、缩短持锁时间可减少死锁。死锁回滚后按需重试整笔事务。远程 HTTP 调用宜放在本地事务外。跨库原子提交可用 XA/JTA，Saga 通过补偿实现最终一致。`@TransactionalEventListener` 默认在 `AFTER_COMMIT` 阶段回调，可靠交付可用事务发件箱。
+- **捕获异常还能回滚吗？** 正常返回通常会尝试提交。内层已把共享事务标为 rollback-only，外层提交时仍会回滚，还可能抛 `UnexpectedRollbackException`。
+- **隔离与超时**　通常在新事务中生效。`DEFAULT` 沿用数据库隔离级别，`readOnly` 的约束看实现。
+- **换线程、换库**　JDBC 本地事务跟线程和数据源走。多数据源要对齐路由、`transactionManager` 和 Mapper。`@Async` 换线程要单独划事务。响应式事务用 Reactor 上下文传递。
+- **死锁**　固定更新顺序，少占锁。死锁回滚后按需重试整笔事务。
+- **外部调用**　HTTP 调用尽量放在本地事务外。跨库原子提交用 XA/JTA，Saga 靠补偿达成最终一致。`@TransactionalEventListener` 默认在 `AFTER_COMMIT` 回调，可靠交付可用事务发件箱。
 
 #### MyBatis 访问数据库
 
-MyBatis 为 Mapper 接口创建代理。代理按方法查找注解或 XML 中的 SQL，绑定参数并通过 JDBC 执行。写方法可返回影响行数，查询可返回映射后的对象或集合。
+调 Mapper 方法，实际调的是 MyBatis 代理。它找注解或 XML 里的 SQL，绑参数，交给 JDBC 执行。普通写入可返回影响行数，查询可返回对象或集合。
 
 | 环节 | 机制与配置 |
 | --- | --- |
-| 接入 | `org.mybatis.spring.boot:mybatis-spring-boot-starter` 须显式选版本。3.0 系列对应 Boot 3.2–3.5，4.0 系列对应 Boot 4.0+。MySQL 驱动 `com.mysql:mysql-connector-j` 可由 Boot BOM 管理。`spring.datasource.*` 配置连接，凭证放在包外。 |
-| 注册与会话 | `@Mapper` 或 `@MapperScan` 注册接口，`mybatis.mapper-locations` 指定 XML 路径。`namespace` 对应接口全名，语句 `id` 对应方法名。`SqlSessionTemplate` 在同一事务中复用同一工厂的会话。 |
-| 参数与条件 | `@Param` 命名参数，`#{参数名}` 通过 JDBC 占位符绑定值，`${表达式}` 将结果直接拼入 SQL。动态表名、列名和排序方向须从白名单选择。动态 SQL 用 OGNL 判断条件，`<if>`、`<choose>` 选择片段，`<foreach>` 展开集合，`<bind>` 定义变量。集合为空时应按业务语义返回空结果或拒绝操作，避免丢失过滤条件。 |
-| 结果映射 | `resultType` 指定单行 Java 类型或别名，返回集合时仍填元素类型。列名与属性名可用列别名对齐。`resultMap` 用 `association` 映射嵌套对象，`collection` 映射集合。`TypeHandler` 定制类型转换。`useGeneratedKeys` 配合 `keyProperty` 将数据库生成的主键回填到指定属性。 |
-| 缓存 | 一级缓存默认为 `SESSION`，重复查询可能返回同一对象。更新或提交会清空缓存，`STATEMENT` 将范围限为单条语句。二级缓存按 namespace 跨会话共享。读写跨 namespace 时应共享缓存或关闭二级缓存，以免写入后读到旧值。多实例还须协调失效。 |
-| 查询与批量写入 | 慢查询先查参数、执行计划和索引，再看锁等待、连接池。避免循环触发 N+1 查询，按事务时长控制写入批次。按 ID 降序翻页时，取小于上一页末条 ID 的记录，并按页大小限制行数。按时间翻页需加唯一 ID 区分同一时刻的记录。索引应匹配过滤和排序，XML 中的 `<` 写成 `&lt;`。 |
+| 接入 | `org.mybatis.spring.boot:mybatis-spring-boot-starter` 要写版本。3.0 系列配 Boot 3.2–3.5，4.0 系列配 Boot 4.0+。Boot BOM 可管 MySQL 驱动版本。`spring.datasource.*` 配连接，凭证放包外 |
+| 注册与会话 | `@Mapper` 或 `@MapperScan` 注册接口。XML 的 `namespace` 是接口全名，语句 `id` 是方法名。`SqlSessionTemplate` 在同一事务复用同一工厂的会话 |
+| 传参 | `@Param` 命名，`#{参数名}` 用 JDBC 占位符绑值。`${表达式}` 直接拼 SQL，动态表名、列名、排序方向只能从白名单选 |
+| 动态 SQL | OGNL 判断条件，`<if>`、`<choose>` 选片段，`<bind>` 定义变量。`<where>` 有条件才加 `WHERE`，还会去掉开头多余的 `AND` 或 `OR`。`<foreach>` 展开集合，空集合要按业务返回空结果或拒绝操作，以免丢掉过滤条件 |
+| 结果 | 查一行或一组，`resultType` 都填单行类型或别名。列别名可对齐属性名。`resultMap` 用 `association` 映射嵌套对象，`collection` 映射集合。`TypeHandler` 定制类型转换 |
+| 自增主键 | `useGeneratedKeys` 配合 `keyProperty` 回填到指定属性 |
+| 一级缓存 | 默认 `SESSION`，重复查询可能拿到同一对象，更新或提交会清空。`STATEMENT` 只管一条语句 |
+| 二级缓存 | 同一 namespace 跨会话共享。跨 namespace 读写要共享缓存或关掉二级缓存，否则可能读到旧值。多实例还要协调失效 |
+| 慢查询 | 查参数、执行计划和索引，再看锁等待、连接池。避免循环查出 N+1 次。批量写入按事务时长控制批次 |
+| 翻页 | ID 降序就取小于上页末条 ID 的一页。按时间排要加唯一 ID 区分同一时刻的记录。索引要匹配过滤和排序，XML 里的 `<` 写成 `&lt;` |
 
-`<if>` 在条件成立时插入 SQL 片段。`<where>` 仅在存在筛选条件时生成 `WHERE`，并移除开头多余的 `AND` 或 `OR`。
+**扣库存，怎么知道扣成功了？**
 
-**并发更新**　扣减量须为正。同一条 `UPDATE` 按记录标识检查当前值是否足够，再基于当前列值计算新值。按唯一标识更新时，影响一行表示成功，零行表示记录缺失或条件不满足。同一事务已有其他写入时，可抛出符合回滚规则的异常，一并回滚。依赖先前读取的状态时，可校验版本号，或在短事务中用 `SELECT … FOR UPDATE` 锁定记录。
+- 数量必须为正。用同一条 `UPDATE` 按唯一标识查余量，够了才从当前值扣。影响 1 行才成功，0 行表示记录不存在或余量不够。要撤销同一事务里的其他写入，就抛符合回滚规则的异常。
+- 依赖上次读到的状态，可校验版本号，或在短事务里用 `SELECT … FOR UPDATE` 锁记录。
+- 扣库存、乐观锁都要马上看行数，用默认的 `ExecutorType.SIMPLE`。`ExecutorType.BATCH` 下 SQL 可能还在排队，`int` 返回占位值，`boolean` 甚至会是 `false`。等 `flushStatements()` 后再查每组 `BatchResult.getUpdateCounts()`。`SUCCESS_NO_INFO` 也不能证明只改了 1 行。
 
-**请求重试**　客户端超时后可复用 `Idempotency-Key`。服务端为已认证调用方与幂等键建立联合唯一约束，在同一事务内保存请求指纹、执行业务写入并保存可重放结果。重复请求触发唯一约束时，退出事务后读取原结果。同键异参可返回 409。调用外部服务时也需传递幂等键、记录状态，结果未知时查询或对账。
+>e.g. 只剩 1 件库存，连续 2 次执行 `UPDATE product SET stock = stock - 1 WHERE id = 1 AND stock >= 1`。用 MyBatis 3.5.19 + H2 试了下，`SIMPLE` 依次返回 1、0。`BATCH` 两次拿到的都是同一个负数，调用 `flushStatements()` 后才看到 `[1, 0]`。这时若回滚，库存还是 1 件。
+
+**超时再调，会不会扣两次？**
+
+1. 客户端重试用同一个 `Idempotency-Key`。服务端给「已认证调用方 + 幂等键」加唯一约束。
+2. 同一事务里存请求指纹、写业务数据、保存可重放的结果。
+3. 重试撞到唯一约束，先退出事务再查原结果。参数相同就返回原结果，同键异参可返回409。
+4. 调外部服务也要传幂等键、记状态。结果不明，先查单或对账。
 
 #### MyBatis-Plus 与 MyBatis 的区别
 
-MyBatis-Plus 根据实体元数据生成常用单表 SQL，默认把驼峰属性映射为下划线列名。表名不符合约定时用 `@TableName` 指定，自增主键用 `@TableId` 指定 `IdType.AUTO`。
+MyBatis-Plus 根据实体生成常用单表 SQL。表名、列名和自增主键的默认规则见下文「约定大于配置」。
 
 | 操作 | MyBatis | MyBatis-Plus |
 | --- | --- | --- |
@@ -751,7 +807,7 @@ MyBatis-Plus 根据实体元数据生成常用单表 SQL，默认把驼峰属性
 | 分页 | 按数据库方言写分页 SQL，需要总数时另查 `COUNT`。 | 注册 `PaginationInnerInterceptor` 后，用 `selectPage` 传入 `Page` 和条件对象。`Page` 指定页码（从 1 开始）和每页条数，总数可按需查询。 |
 | 联表与聚合 | 编写 `JOIN`、`GROUP BY`，结果映射到 DTO。 | 同一 Mapper 可同时使用通用 CRUD 和自定义 XML。 |
 
-- **仓储与业务接口**　Service 管理业务规则与事务，可直接调用 Mapper。Plus 3.5.9 重构后，封装通用 CRUD 仓储可实现 `IRepository<T>`。3.5.15 中的 `CrudRepository` 为抽象类，具体子类标注 `@Repository` 并纳入扫描即可注入。已有项目也可用 `IService<T>` 和 `ServiceImpl<M, T>` 提供 `save`、`getById` 等方法。可用方法取决于注入点声明的接口。
+- **仓储与业务接口**　Service 管业务和事务，能直接调 Mapper。Plus 3.5.9 重构后，通用 CRUD 仓储可实现 `IRepository<T>`。3.5.15 的 `CrudRepository` 是抽象类，给具体子类标 `@Repository` 并纳入扫描即可注入。旧项目也可用 `IService<T>` 和 `ServiceImpl<M, T>` 提供 `save`、`getById` 等。能调哪些方法看注入点声明的接口。
 - **Starter 与拦截器**　Boot 3 用 `com.baomidou:mybatis-plus-spring-boot3-starter`，Boot 4 用同组的 `mybatis-plus-spring-boot4-starter`（Plus 3.5.13 起），均含 MyBatis 集成依赖。分页拦截器须注册到 `MybatisPlusInterceptor`。3.5.9 起需另配匹配的解析模块，Java 17+ 可用 `mybatis-plus-jsqlparser`。
 - **写入行为**　`@TableLogic` 让通用删除改写删除标记、通用查询过滤已删除行。`@Version` 配合乐观锁插件校验旧版本，业务层须检查影响行数。`@TableField` 的 `fill` 设为 `FieldFill.INSERT` 时，可配合 `MetaObjectHandler` 在插入时填充字段。
 
@@ -761,7 +817,7 @@ Spring Boot、Spring Cloud 发布系列（release train）和 Spring Cloud Aliba
 
 | 能力 | 机制与排查 |
 | --- | --- |
-| 发现与配置 | 服务发现按应用名查找可用实例。在 Nacos、Eureka 或部署平台核对注册信息、健康状态和端口。Nacos 还需核对命名空间和分组，同一命名空间和分组内由 dataId 标识配置。配置未生效时，查 Nacos Config 或 Spring Cloud Config 的配置标识、环境、优先级和刷新状态。 |
+| 发现与配置 | 按应用名找实例。查 Nacos、Eureka 或部署平台的注册信息、健康状态、端口。Nacos 还要对齐命名空间和分组，组内用 dataId 区分配置。Nacos Config 或 Spring Cloud Config 配置没生效，就查标识、环境、优先级和刷新状态 |
 | 服务调用 | OpenFeign 的 `@FeignClient` 和 HTTP Service Clients 的 `@HttpExchange` 声明 HTTP 接口。Dubbo 用 `@DubboReference` 引用远程服务，Triple 配合 Protobuf IDL 可跨语言调用。调用失败依次查服务发现、连接、超时和响应。 |
 | 网关 | Gateway 按路径、域名或请求头路由，也可鉴权、限流。灰度发布将部分流量分给新版本，泳道按标签或环境引导整条调用链。 |
 | 容错 | LoadBalancer 选择实例，Sentinel 和 Resilience4j 提供限流、熔断。排查规则范围、触发条件和降级方式。设置调用链总超时，临时故障只重试幂等或已去重的调用。 |
@@ -771,7 +827,7 @@ OpenFeign 已进入功能完备阶段。`@Retryable` 的属性取决于注解来
 ### 数据库、缓存
 
 - **并发写入**　用数据库约束和条件更新保护业务规则。
-- **旁路缓存（Cache-aside）**　读未命中时查库并回填。写入时先提交数据库事务，再删缓存。并发读仍可能回填旧值。过期时间（TTL）限制旧值存留时间，回填时校验版本可防止旧值覆盖新值。可靠发送失效通知可用事务发件箱。
+- **旁路缓存（Cache-aside）**　读不到就查库回填。写时先提交数据库，再删缓存。要是读请求先查到旧值，等缓存删完才回填，旧值就回来了。设 TTL 限制存留时间，回填时校验版本，避免覆盖新值。失效通知要可靠投递可用事务发件箱。
 
 | 缓存问题 | 现象 | 处理 |
 | --- | --- | --- |
@@ -803,10 +859,10 @@ OpenFeign 已进入功能完备阶段。`@Retryable` 的属性取决于注解来
 
 | 任务 | 触发与执行 |
 | --- | --- |
-| 到期任务 | 消息队列延时投递、Redis ZSET 按到期时间排序，或数据库按状态、到期时间和 ID 的联合索引定期扫描。用 ID、当前状态和到期时间作更新条件，检查影响行数，防止重复投递或并发操作覆盖已完成的状态变更。ZSET 还需恢复已领取但未完成的任务 |
+| 到期任务 | 消息队列延时投递、Redis ZSET 按到期时间排，或按「状态、到期时间、ID」联合索引定期扫库。更新时带上 ID、当前状态和到期时间，再查影响行数，免得重复投递或并发操作覆盖已完成的结果。ZSET 还要恢复已领未完成的任务 |
 | 周期任务 | 进程内用 `@Scheduled` 或 `ScheduledExecutorService`。批处理、集群调度可用 Quartz 或 XXL-JOB。多实例统一调度或协调领取，重试须幂等，重启补跑须持久化执行状态 |
 
-**RabbitMQ 到期转发**　TTL + DLX 有两次投递。首次发布确认仅覆盖进入延时队列。到期转发若目标队列不可用，默认策略可能丢消息。可在源 quorum queue 配置 DLX、`dead-letter-strategy=at-least-once` 和 `overflow=reject-publish`，或定期查库补跑。
+**RabbitMQ 到期转发**　TTL + DLX 要投两次。首次确认只说明进了延时队列。到期时目标队列不可用，默认策略可能丢消息。可给源 quorum queue 配 DLX、`dead-letter-strategy=at-least-once` 和 `overflow=reject-publish`，或定期查库补跑。
 
 **Spring 调度**　在可扫描的配置类上用 `@EnableScheduling` 开启。`@Scheduled` 的 cron 有六个字段，首位为秒，`zone` 指定时区。`fixedDelay` 从上次结束后计时，`fixedRate` 按计划开始时间计间隔，默认时间单位为毫秒。
 
@@ -814,50 +870,42 @@ Boot 自动配置的平台线程调度器默认单线程，可调 `spring.task.s
 
 ## 约定大于配置
 
-沿用工具或框架约定的目录、名称和类型，就能省去相应配置。
-
-| 技术层 | 在 Java 后端项目中的职责 |
-| --- | --- |
-| Java SE | JDK 编译源码，JVM 执行字节码。JDBC 提供数据库访问接口。 |
-| Jakarta EE | Servlet 定义请求和响应接口，Jakarta Validation 定义对象校验规则。 |
-| SSM | Spring Framework 管理对象、依赖和事务，Spring MVC 处理 Web 请求，MyBatis 将 SQL 结果映射为对象。 |
-| 数据访问 | Spring JDBC 简化 JDBC 调用，MyBatis-Plus 扩展 MyBatis 的单表操作。采用 JPA 时，常用 Hibernate 和 Spring Data JPA。 |
-| Spring Boot | Starter 引入成组依赖，Boot 根据类路径、配置项和已有 Bean 自动装配。本章按 Boot 4.2 的 Servlet 应用核对，最低要求为 Java 17、Spring Framework 7.1 和 Servlet 6.1。 |
+目录、名称和类型符合约定，就能少写配置。下面按 Boot 4.2 的 Servlet 应用核对，最低要求是 Java 17、Spring Framework 7.1、Servlet 6.1。
 
 ### 整个项目 · 源码、构建与测试
 
-- **源码布局**　Maven 和 Gradle Java 插件都从 `src/main/java` 编译主源码，将 `src/main/resources` 打入普通 JAR。随应用发布的 Mapper XML 可放入资源目录。`src/test/java` 和 `src/test/resources` 供测试使用。
-- **Maven 父项目**　`relativePath` 默认指向 `../pom.xml`，空元素跳过相对路径查找。Maven 4 还可在同一次构建中查找父项目。未找到匹配父坐标的项目时，再从仓库解析。
-- **Maven 产物**　`packaging` 默认为 `jar`，构建 WAR 时指定 `war`。普通 JAR 项目执行 `mvn package` 会编译、运行单测，再生成 `target/${artifactId}-${version}.jar`。`build.directory` 改输出目录，`build.finalName` 改文件基本名。
-- **Maven 测试**　Surefire 在 `test` 阶段按类名发现单测，默认模式含 `*Test`，报告写入 `target/surefire-reports/`。将 Failsafe 的 `integration-test` 和 `verify` 目标绑定到生命周期后，`mvn verify` 会运行并检查 `*IT` 等集成测试。
-- **Gradle 构建**　Java 插件创建 `main` 和 `test` 两个源集，目录可在 `sourceSets` 中修改。`build` 依赖 `assemble` 和 `check`。前者通过 `jar` 生成普通 JAR，默认在 `build/libs/`。后者通过 `test` 运行单测。
-- **Boot 打包**　Boot BOM 管理依赖版本。要生成 Boot 可执行 JAR，Maven 需执行 Boot 插件的 `repackage` 目标，Gradle 用 `bootJar` 任务。
+- **放哪儿？** Maven 和 Gradle Java 插件默认编译 `src/main/java`，把 `src/main/resources` 打进普通 JAR。测试用 `src/test/java`、`src/test/resources`。
+- **父 POM**　Maven 的 `relativePath` 默认指向 `../pom.xml`，留空跳过相对路径。Maven 4 还能在本次构建里找父项目。坐标没匹配上再查仓库。
+- **Maven 打包**　`packaging` 默认 `jar`，打 WAR 改 `war`。普通 JAR 跑 `mvn package`，编译、单测后得到 `target/${artifactId}-${version}.jar`。改目录用 `build.directory`，改文件基本名用 `build.finalName`。
+- **Maven 测试**　Surefire 在 `test` 阶段找 `*Test` 等单测，报告在 `target/surefire-reports/`。绑定 Failsafe 的 `integration-test` 和 `verify` 目标后，`mvn verify` 会跑并检查 `*IT` 等集成测试。
+- **Gradle**　Java 插件建 `main`、`test` 两个源集，目录在 `sourceSets` 改。`build` 包含 `assemble`（`jar` 打包到 `build/libs/`）和 `check`（`test` 跑单测）。
+- **Boot 可执行 JAR**　BOM 只管版本。Maven 还要执行 Boot 插件的 `repackage`，Gradle 用 `bootJar`。
 
 ### 整个应用 · 启动、扫描与配置
 
-- **组件扫描**　`@SpringBootApplication` 启用自动配置，从启动类所在包向下扫描组件，因此启动类通常放在业务根包。单独用 `@ComponentScan` 时，默认从声明类所在包开始。
-- **测试配置**　未提供主配置类或配置资源时，`@SpringBootTest` 从测试类所在包向上查找 `@SpringBootConfiguration`。嵌套的 `@Configuration` 可作为主配置，`@TestConfiguration` 用来补充测试配置。
-- **配置文件**　默认读取 `application.properties`、`application.yaml` 或 `application.yml`。包内查类路径根目录及其 `config/`。包外查工作目录、`./config/` 及其一级子目录。同一位置的同名配置文件以 `.properties` 优先。
-- **环境与覆盖**　按生效的 profile 读取 `application-{profile}.*`。没有激活的 profile 时使用默认 profile，通常为 `default`。默认位置中的应用配置文件按包内通用 → 包内 profile → 包外通用 → 包外 profile 依次覆盖。环境变量、JVM 系统属性和命令行参数也可覆盖文件中的配置。
-- **搜索位置**　`spring.config.additional-location` 追加搜索位置，`spring.config.location` 替换默认位置。
-- **Web 运行环境**　独立运行且保留 `spring-boot-starter-webmvc` 的默认依赖时，Boot 启动内嵌 Tomcat 11，注册 `DispatcherServlet`。端口默认是 `8080`，由 `server.port` 修改。MVC 与 WebFlux 的标准 Starter 同时存在时，Boot 默认选 MVC。
+- **向下扫组件**　`@SpringBootApplication` 声明配置类、启用自动配置，从启动类所在包向下扫描。单用 `@ComponentScan` 从声明类所在包开始。
+- **向上找测试配置**　没给主配置类或资源时，`@SpringBootTest` 从测试类所在包往上找 `@SpringBootConfiguration`。嵌套 `@Configuration` 可作主配置，`@TestConfiguration` 补充配置。
+- **读哪份配置？** `application.properties`、`application.yaml`、`application.yml` 都行。同一位置有 YAML 和 `.properties` 时，优先后者。包内找类路径根目录、`config/`，包外找工作目录、`./config/` 和它的一级子目录。
+- **谁覆盖谁？** 后者覆盖前者。包内通用 → 包内 profile → 包外通用 → 包外 profile → 环境变量 → JVM 系统属性 → 命令行参数。profile 文件名是 `application-{profile}.*`，未激活时用默认 profile，通常为 `default`。
+- **改位置**　`spring.config.additional-location` 追加，`spring.config.location` 替换默认位置。
+- **Web**　独立运行并保留 `spring-boot-starter-webmvc` 默认依赖时，启动内嵌 Tomcat 11，注册 `DispatcherServlet`。默认端口 `8080`，用 `server.port` 改。MVC 和 WebFlux 标准 Starter 都在时，默认选 MVC。
 
 ### Web 与数据访问 · 子系统默认行为
 
-- **MVC 配置**　将 `WebMvcConfigurer` 注册为 Bean，可在 Boot 默认配置上追加定制。显式使用 `@EnableWebMvc` 后，由应用接管 MVC 配置，Boot 的 MVC 自动配置退让。
+- **MVC 配置**　注册 `WebMvcConfigurer` Bean 是补充默认配置。加 `@EnableWebMvc` 就由应用接管，Boot 退出 MVC 自动配置。
 - **静态资源**　Boot MVC 默认用 `/**` 映射类路径下的 `META-INF/resources/`、`resources/`、`static/`、`public/` 及 ServletContext 根目录。`spring.web.resources.static-locations` 替换类路径资源位置，`spring.mvc.static-path-pattern` 改请求路径模式。
-- **JDBC 与连接池**　驱动支持 JDBC 4 服务发现且运行时可见时，`DriverManager` 按 URL 选驱动，可省略 `Class.forName`。Boot 自动创建池化数据源时，优先选用类路径上的 HikariCP。没有显式连接信息时，Boot 尝试使用可用的嵌入式数据库。自行提供 `DataSource` 后，Boot 跳过默认数据源。
-- **Mapper 扫描**　MyBatis Starter 能确定唯一候选数据源时，默认在 Boot 自动配置基础包及子包扫描 `@Mapper` 接口。多个数据源可用 `@Primary` 指定首选。已有 `MapperFactoryBean` 或 `MapperScannerConfigurer` 时，跳过默认扫描。
-- **指定 Mapper 包**　`@MapperScan` 扫描指定包内的接口，可省略逐个标注 `@Mapper`。跨模块时，扫描范围须覆盖目标接口。MyBatis-Spring 2.0.4 起，省略包名时从声明类所在包向下扫描。
-- **Mapper XML 路径**　MyBatis-Spring 用 `mapperLocations` 指定 XML 位置。使用 MyBatis Starter 时，配置键是 `mybatis.mapper-locations`。MyBatis-Plus Starter 默认读取 `classpath*:/mapper/**/*.xml`，用 `mybatis-plus.mapper-locations` 修改。
+- **JDBC**　运行时有支持 JDBC 4 服务发现的驱动，`DriverManager` 就能按 URL 选驱动，省掉 `Class.forName`。Boot 建连接池首选可用的 HikariCP。没配连接信息就尝试嵌入式数据库。自己提供 `DataSource` 则跳过默认数据源。
+- **Mapper 扫描**　有唯一候选数据源（多数据源可设 `@Primary`），MyBatis Starter 默认从 Boot 自动配置基础包向下扫 `@Mapper`。已有 `MapperFactoryBean` 或 `MapperScannerConfigurer` 就跳过默认扫描。
+- **指定包**　`@MapperScan` 扫包内接口，省掉逐个标 `@Mapper`。跨模块也要覆盖目标接口。MyBatis-Spring 2.0.4 起，不写包名就从声明类所在包向下扫。
+- **XML**　MyBatis-Spring 用 `mapperLocations`，Starter 用 `mybatis.mapper-locations`。MyBatis-Plus Starter 默认读 `classpath*:/mapper/**/*.xml`，用 `mybatis-plus.mapper-locations` 改。
 
 ### 单个类与接口 · Bean、Mapper 与实体
 
-- **Java 类与资源**　普通 Java 源文件可直接使用同包和 `java.lang` 中可访问的类型。普通类路径应用中，`Class.getResource` 从该类所在包解析相对路径，从类路径根解析以 `/` 开头的路径。
-- **Bean 命名与作用域**　扫描到的组件默认按 JavaBeans 首字母规则从类名取名。`@Bean` 默认取方法名，可用 `name` 改名。默认作用域是 `singleton`，同一容器内同一 Bean 定义共享一个实例。通过 `@Scope` 指定 `prototype` 后，每次向容器取用时新建。
-- **依赖注入**　Spring 4.3 起，唯一构造器可省略 `@Autowired`。单值依赖按类型匹配。候选有多个时，可用 `@Qualifier` 缩小范围，或用 `@Primary` 标记首选。
-- **Mapper 接口**　注册接口时，MyBatis 尝试加载类路径下同包同名的 XML，`namespace` 对应接口全名。MyBatis-Plus 中，已注册的 Mapper 继承 `BaseMapper<T>` 即可使用通用单表方法，联表查询可自定义 SQL。
-- **实体与表**　MyBatis-Plus 3.5.x 默认开启 `tableUnderline`，将驼峰类名转为下划线表名。单个实体可用 `@TableName` 指定表名。
+- **类和资源**　普通源文件可直接用同包和 `java.lang` 中能访问的类型。普通类路径应用里，`Class.getResource` 相对路径从本包找，以 `/` 开头从类路径根找。
+- **Bean**　扫描组件按 JavaBeans 首字母规则从类名取名。`@Bean` 默认取方法名，用 `name` 改。默认 `singleton`，每次要新实例可设 `@Scope("prototype")`。
+- **注入**　Spring 4.3 起，唯一构造器可省 `@Autowired`。单值按类型找，候选多就用 `@Qualifier` 筛选或 `@Primary` 设首选。
+- **Mapper**　注册接口时，MyBatis 会尝试加载类路径下同包同名的 XML。
+- **表名**　MyBatis-Plus 3.5.x 默认开 `tableUnderline`，如 `UserOrder` 对应 `user_order`。例外用 `@TableName`。
 
 ### 单个方法 · 请求、事务与 SQL 参数
 
@@ -872,16 +920,16 @@ Spring MVC 按 Java 形参名绑定时，编译需开启 `-parameters`。也可�
 | `@RequestBody` | 按媒体类型选择转换器。Boot 4 MVC Starter 默认用 Jackson 3 处理 JSON。存在 Jakarta Validation 实现时，`@Valid` 可触发对象校验。 |
 | 返回字符串 | `@Controller` 方法默认返回视图名。`@ResponseBody` 或 `@RestController` 将字符串写入响应体。 |
 
-- **Spring 事务**　启用声明式事务后，默认代理模式下，经过代理调用的 `@Transactional` 方法才会应用自身的事务规则。默认传播方式 `REQUIRED` 加入已有事务，无事务时新建。`RuntimeException` 或 `Error` 传出时默认回滚。
-- **SQL 方法**　Mapper XML 的语句 `id` 对应接口方法名。单个普通对象参数未标 `@Param` 时，可按属性名取值。多个普通参数可用从 1 开始的 `paramN`，也可用 `@Param` 命名。
+- **事务**　启用声明式事务且经默认代理调用时，`@Transactional` 默认 `REQUIRED`，有事务就加入，没有就新建。`RuntimeException` 或 `Error` 传出才默认回滚。
+- **SQL 参数**　单个普通对象没标 `@Param`，按属性名取。多个普通参数可用从 1 开始的 `paramN`，如 `param1`、`param2`，也可用 `@Param` 命名。
 
 ### 单个属性 · 命名、绑定与列映射
 
-- **JavaBeans**　属性名由公开 getter 或 setter 推导，可与字段名不同。去掉前缀后，首字母通常小写。前两个字母均大写时保留原样。`boolean` 的读方法可用 `is` 或 `get`，`Boolean` 用 `get`。
-- **Boot 配置绑定**　`@ConfigurationProperties` 类型通过扫描或显式注册成为 Bean 后，按前缀绑定配置。短横线分词的配置键可绑定到驼峰属性。
-- **MyBatis 结果映射**　`autoMappingBehavior` 默认为 `PARTIAL`。简单结果映射中，未显式映射的列按名匹配属性。嵌套结果默认不自动映射属性，可在对应 `resultMap` 上用 `autoMapping` 单独开启。原生 MyBatis 默认关闭 `mapUnderscoreToCamelCase`，下划线列名可通过列别名或开启此项匹配驼峰属性。
-- **MyBatis-Plus 字段**　3.5.x 默认开启 `mapUnderscoreToCamelCase`，驼峰属性对应下划线列名。`@TableField` 可指定列名，`exist = false` 排除非表字段。Lambda 查询沿用字段映射。
-- **MyBatis-Plus 主键**　未标 `@TableId` 时，默认识别 `id` 属性。插入时，空的 `Long` 主键默认由 `ASSIGN_ID` 赋值。主键由数据库自增时，将 `@TableId` 的 `type` 设为 `IdType.AUTO`。
+- **JavaBeans**　属性名看公开 getter 或 setter，可与字段名不同。去前缀后通常首字母小写，前两个字母都大写就保留。如 `getUserId()` 对应 `userId`，`getURL()` 对应 `URL`。`boolean` 可用 `is` 或 `get`，`Boolean` 用 `get`。
+- **Boot**　`@ConfigurationProperties` 扫描或显式注册成 Bean 后按前缀绑定，`user-id` 能绑到 `userId`。
+- **MyBatis**　`autoMappingBehavior` 默认 `PARTIAL`，简单结果中未显式映射的列按名找属性。嵌套结果默认不自动映射，可在对应 `resultMap` 上开 `autoMapping`。要把 `user_id` 映射成 `userId`，用列别名或开启 `mapUnderscoreToCamelCase`（原生默认关）。
+- **MyBatis-Plus 3.5.x**　默认开 `mapUnderscoreToCamelCase`。`@TableField` 可指定列名，`exist = false` 排除非表字段。Lambda 查询沿用字段映射。
+- **Plus 主键**　没标 `@TableId` 默认认 `id`。插入时 `Long` 主键为空，默认用 `ASSIGN_ID` 赋值。数据库自增用 `@TableId(type = IdType.AUTO)`。
 
 ## 后端排障速查
 

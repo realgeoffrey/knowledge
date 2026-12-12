@@ -3,10 +3,10 @@
 
 - 预编译工具
 
-    1. 使用傻瓜式CSS预处理器语言图形编译工具：[Koala](http://koala-app.com/index-zh.html)。
-    2. 优先使用 Dart Sass 对应的 [`sass`](https://github.com/sass/dart-sass) 包；~~[node-sass](https://github.com/sass/node-sass)~~ 已 EOL，不建议新项目继续使用。`gulp-sass` 等构建工具也应确认底层实现为 Dart Sass。
+    1. 图形化编译工具可用 [Koala](http://koala-app.com/index-zh.html)。
+    2. 新项目用 Dart Sass 的 [`sass`](https://github.com/sass/dart-sass) 包。~~[node-sass](https://github.com/sass/node-sass)~~ 已停止维护，用 `gulp-sass` 等工具也要确认底层是 Dart Sass。
 
-1. `变量`、`方法`和`引用`必须在使用前定义，`继承`不需要提前定义；声明相同内容不会报错，只会用最后一次声明复盖之前声明。
+1. 变量、方法、mixin 先定义再用，继承可以写在定义前。变量重新赋值后，后面的引用用新值。
 2. 变量以`$`开头
 
     1. 正常使用
@@ -18,7 +18,7 @@
             color: $name;
         }
         ```
-    2. 变量用于**选择器**、**属性名**或**不被计算的基本CSS**时，使用时要`#{}`嵌套`$`
+    2. 变量用在**选择器**、**属性名**或原样输出的 CSS 里，写成 `#{$变量名}`。
 
         ```scss
         $name: name;
@@ -32,7 +32,7 @@
         }
         ```
 
-    变量有命名空间：全局、局部。
+    变量有全局、局部作用域。
 3. 嵌套，引用父级`&`
 
     1. 正常使用
@@ -139,7 +139,7 @@
         ```
 5. 继承`@extend`
 
-    `@extend .clearfix` 会扩展已有规则的选择器，让 `.name` 也匹配 `.clearfix` 的样式。例如下例会生成 `.clearfix, .name` 和 `.clearfix:after, .name:after`。
+    `.name` 里写 `@extend .clearfix`，生成的选择器就多了 `.name`。e.g. `.clearfix, .name`、`.clearfix:after, .name:after`。
 
     1. 正常情况
 
@@ -155,7 +155,7 @@
             @extend .clearfix;
         }
         ```
-    2. 仅作为被继承，不编译自身`%`
+    2. `%` 占位选择器只供继承，自身不输出。
 
         ```scss
         a%name span {
@@ -168,7 +168,7 @@
         ```
 6. 引入文件`@import`
 
-    >Sass `@import` 已废弃，新代码优先使用模块系统 `@use` / `@forward`；以下为旧项目读写方式。
+    >Sass `@import` 已废弃。新代码用 `@use`、`@forward`，下面是老写法。
 
     ```scss
     @import "../css/1.css";     // 写入 @import url(../css/1.css);
@@ -176,7 +176,7 @@
     ```
 7. 算术`+` `-` `*` `/`
 
-    >Sass 中把 `/` 当除法已废弃，新代码先用 `@use "sass:math"` 引入模块，再用 `math.div(20px, 2)`；`/`更多保留给 CSS 原生斜杠语法。以下为旧写法理解。
+    >Sass 已废弃用 `/` 做除法，留给 CSS 的斜杠语法。新代码先 `@use "sass:math"`，再用 `math.div(20px, 2)`。下面是老写法。
 
     ```scss
     @function func() {
@@ -196,7 +196,7 @@
     // 不出现在.css
     /* 出现在.css */
     ```
-    >Dart Sass 按 UTF-8 读取源文件，中文注释只需保存为 UTF-8。[Sass 源文件编码](https://sass-lang.com/documentation/syntax/parsing/#input-encoding)
+    >Dart Sass 按 UTF-8 读文件。中文注释保存为 UTF-8 即可。[Sass 源文件编码](https://sass-lang.com/documentation/syntax/parsing/#input-encoding)
 9. 方法`@function`
 
     ```scss

@@ -73,15 +73,18 @@ whistle基本上覆盖了所有抓包调试代理可以实现的功能，且所�
         ```
     3. 本地替换
 
+        >“本地”指运行 Whistle 的那台电脑。下文以 macOS 的 `/Users/用户名/` 为例，Linux 常见的是 `/home/用户名/`，按文件实际的绝对路径填写。
+
         ```text
-        URL file:///User/username/test   # macOS、Linux
+        URL file:///Users/username/test  # macOS
+        URL file:///home/username/test   # Linux
         URL file://E:\xx\test            # Windows的路径分隔符可以用 \ 或者 /
         ```
 
         1. 若文件替换之后，还需要解决CORS问题，则增加resCors协议：
 
             ```text
-            URL file:///User/username/test   # macOS、Linux
+            URL file:///Users/username/test
             URL resCors://{变量名1}
             ```
 
@@ -99,10 +102,10 @@ whistle基本上覆盖了所有抓包调试代理可以实现的功能，且所�
     5. 在页面**末尾**注入内容HTML、JS、CSS内容
 
         ```text
-        # macOS、Linux
-        URL html:///User/xxx/test/test.html
-        URL js:///User/xxx/test/test.js
-        URL css:///User/xxx/test/test.css
+        # macOS
+        URL html:///Users/xxx/test/test.html
+        URL js:///Users/xxx/test/test.js
+        URL css:///Users/xxx/test/test.css
 
         # Windows的路径分隔符可以用 \ 或者 /
         URL html://E:\xx\test\test.html
@@ -164,7 +167,7 @@ whistle基本上覆盖了所有抓包调试代理可以实现的功能，且所�
 
             # 本地JS脚本
             URL log://E:\xx\test\test.js
-            URL log:///User/xxx/test/test.js
+            URL log:///Users/xxx/test/test.js
             ```
     8. **Weinre**查看页面结构
 
@@ -212,17 +215,17 @@ whistle基本上覆盖了所有抓包调试代理可以实现的功能，且所�
 
                 ```test
                 # 匹配二级域名以 .com 结尾的所有url，如: test.com, abc.com，但不包含 *.xxx.com
-                *.com file:///User/xxx/test
-                //*.com file:///User/xxx/test
+                *.com file:///Users/xxx/test
+                //*.com file:///Users/xxx/test
 
                 # 匹配 test.com 的子域名，不包括 test.com
                 # 也不包括诸如 *.xxx.test.com 的四级域名，只能包含: a.test.com，www.test.com 等test.com的三级域名
-                *.test.com file:///User/xxx/test
-                //*.test.com file:///User/xxx/test
+                *.test.com file:///Users/xxx/test
+                //*.test.com file:///Users/xxx/test
 
                 # 如果要配置所有子域名生效，可以使用 **
-                **.com file:///User/xxx/test
-                **.test.com file:///User/xxx/test
+                **.com file:///Users/xxx/test
+                **.test.com file:///Users/xxx/test
                 ```
 
 4. **Values**

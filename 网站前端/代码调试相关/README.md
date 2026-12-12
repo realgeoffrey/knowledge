@@ -21,7 +21,7 @@
 ### JS
 1. 展示：`console.log/info/warn/error`（`alert`）
 
-    >（Value below was evaluated just now.）`console`引用数据类型的数据，在点击开来查看的这个时刻才去取引用数据类型的快照（意味着可以console之后再修改展示内容），打开之后不再关联。
+    >`console.log(obj)` 之后改了obj，再展开控制台里的对象，看到的可能已经是改后的值。留意提示「Value below was evaluated just now」。
 
     - 更好的展示：
 
@@ -54,7 +54,7 @@
 
     1. 先用日志确认流程：`console.log/info/warn/error`、`console.trace`、`console.time/timeEnd`；复杂项目优先用已有logger（如Egg.js的`ctx.logger`、`app.logger`）。
     2. 断点调试用Node.js Inspector：`node --inspect app.js`会立即执行并开放本地调试端口；`node --inspect-brk app.js`会在用户代码执行前暂停。默认监听`127.0.0.1:9229`，换端口用`--inspect=9230`或`--inspect-brk=9230`。
-    3. Chrome/Edge DevTools、Cursor/VS Code、WebStorm都是Inspector客户端。启动命令负责环境变量、`ts-node`、Babel/TypeScript转译、`nodemon`、Egg.js插件加载等运行上下文；调试器只负责连接进程。项目代码和`node_modules`里的依赖代码都可以调试。
+    3. 启动命令管环境变量、`ts-node`、Babel/TypeScript转译、`nodemon` 和Egg.js插件。Chrome/Edge DevTools、Cursor/VS Code、WebStorm作为Inspector客户端连上进程，项目代码和 `node_modules` 里的依赖都能调试。
     4. 不要把Inspector绑定到公网或`0.0.0.0`；远程调试优先走SSH隧道。
 
 1. Cursor/VS Code调试Node.js项目
@@ -214,10 +214,10 @@
             1. Safari
             2. 开启调试功能的debug包APP
 
-        >对于未开启调试功能的APP，内部的WebView可以进行元素样式、命令行调试（e.g. weiner、vConsole），但无法进行debugger调试。e.g. 微信APP内部的WebView，无法进行debugger调试（~~[spy-debugger](https://github.com/wuchangming/spy-debugger)~~、~~[ios-webkit-debug-proxy](https://github.com/google/ios-webkit-debug-proxy)~~ 均不能），只能作为APP的开发者或使用越狱版微信进行调试。
+        >App没开放WebView远程调试时，页面内的vConsole等工具能看日志或样式，没法直接连调试器打断点。要调试，找开发同事拿开启调试的包。旧工具有~~[spy-debugger](https://github.com/wuchangming/spy-debugger)~~、~~[ios-webkit-debug-proxy](https://github.com/google/ios-webkit-debug-proxy)~~。
 
         >若APP没有开启调试功能，只能连接Xcode看日志。
-3. 使用抓包工具查看请求、Map请求，如：[Charles](https://github.com/realgeoffrey/knowledge/blob/master/工具使用/Charles使用/README.md#charles使用)、[whistle](https://github.com/realgeoffrey/knowledge/blob/master/工具使用/whistle使用/README.md#whistle使用)。
+3. 使用抓包工具查看请求、Map请求，如：[Charles](../../工具使用/Charles使用/README.md#charles使用)、[whistle](../../工具使用/whistle使用/README.md#whistle使用)。
 
     >tips：
     >
@@ -393,8 +393,8 @@
 
                 >若失败，则：[Copy/Paste not working in XCode 13 Simulators with M1 Macbook Pro](https://stackoverflow.com/questions/71569778/copy-paste-not-working-in-xcode-13-simulators-with-m1-macbook-pro/73878520#73878520)（非M1亲测也可）。或升级打开的模拟器iOS系统版本大于16.x（bugfix）。
 
-- 若网络通信不通过发起HTTP请求，则会有其他客户端通讯协议。此时就不能用HTTP抓包查看请求，需要客户端通讯协议对应的通讯查看方式。
-- 前端组件最终是传递给客户端，由客户端组件来实现呈现，因此用客户端工具查看客户端组件时，可以根据组件名字是否有前端标识，判断其是否来自于前端。
+- 客户端可能走其他通信协议。先确认协议，再选对应的调试工具。
+- 前端组件最终由客户端组件渲染。在客户端工具里看组件名有没有前端标识，就能辅助判断它来自哪里。
 
 #### 其他调试方法
 1. Android真机调试：
@@ -477,7 +477,7 @@
 1. Network的Filter支持普通字符串、正则（前后加`/`）、属性过滤（`key:value`）、负向过滤（前缀`-`）和界面上的Invert反转。
 
     1. 普通包含或排除路径时，优先不用正则（推荐写法：`a/b/c/d`、`-a/b/c/d`），多个排除条件用空格分隔（`-a/b/c/d -e/f`），`-`后面不能跟着`/`（~~`-/b/c`~~）
-    1. 需要可复制、可沉淀的排除规则时，优先用`-`前缀，而不是勾选Invert；Invert适合临时查看，会反转当前整组过滤结果。`-`后面可以跟普通字符串、属性或正则，例如`-main.css`、`-status-code:404`、`-/api|xhr/`（，不能跟`/`：~~`-/b/c`~~）。
+    1. 只想临时反选整组结果，勾Invert。想保存或复制过滤规则，用 `-` 排除字符串、属性或正则，e.g. `-main.css`、`-status-code:404`、`-/api|xhr/`。注意区分路径里的 `/` 和正则分隔符。
     1. 需要OR时再用正则：`/api|xhr/`。如果正则里要匹配多级路径，不要连续写多个`\/`（正则里`|`的一个分支只支持写1个`\/`），DevTools的Filter解析容易截断；改用`\x2F`表示`/`，例如：`/a\x2Fb\x2Fc\x2Fd|e\x2Ff/`，排除则写`-/a\x2Fb\x2Fc\x2Fd|e\x2Ff/`。
 
         不要写成`a/b/c/d | e/f`；`|`只有在`/.../`正则里才是OR。
@@ -508,4 +508,4 @@
     获取注册到一个DOM上的所有事件监听器。
 
 ---
-## [服务端调试](https://github.com/realgeoffrey/knowledge/blob/master/全栈/服务端相关/README.md#接口错误排查)
+## [服务端调试](../../全栈/服务端相关/README.md#接口错误排查)

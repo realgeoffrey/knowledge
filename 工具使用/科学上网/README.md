@@ -26,7 +26,7 @@
 ### 通过Docker安装服务器：Shadowsocks、Cisco IPSec（IPSec Xauth PSK）或IPsec/L2TP（L2TP/IPsec PSK）
 >先确认服务器的发行版、架构和虚拟化环境支持 Docker。各发行版的要求见 [Docker Engine 安装文档](https://docs.docker.com/engine/install/)。
 
-- [安装、启动Docker](https://github.com/realgeoffrey/knowledge/blob/master/工具使用/Docker使用/README.md#docker使用)（若已安装Docker，不要再次安装/启动）
+- [安装、启动Docker](../Docker使用/README.md#docker使用)（若已安装Docker，不要再次安装/启动）
 
 1. Shadowsocks服务端安装
 
@@ -37,7 +37,7 @@
 
     docker run -e PASSWORD=密码 -p 服务端口号:8388 -p 服务端口号:8388/udp -d --restart always shadowsocks/shadowsocks-libev  # 默认加密方式：aes-256-gcm
     ```
-2. Cisco IPSec（IPSec Xauth PSK）或IPsec/L2TP（L2TP/IPsec PSK）服务端安装
+2. Cisco IPSec（IPSec Xauth PSK）或IPsec/L2TP（L2TP/IPsec PSK）服务端（旧版配置和权限说明）
 
     >来自：[docker-ipsec-vpn-server](https://github.com/hwdsl2/docker-ipsec-vpn-server)。
 
@@ -52,34 +52,23 @@
         VPN_ADDL_USERS=帐户名称2
         VPN_ADDL_PASSWORDS=密码2
         ```
-    2. 启动
+    2. 为啥只读挂载了目录，容器的权限还是很大？
 
-        ```shell
-        docker pull hwdsl2/ipsec-vpn-server
+        旧配置把宿主机的 `/lib/modules` 只读挂进容器，用 `--env-file` 读上面的配置，并映射 UDP 500、4500 端口。但同时用了 `--privileged`，在常规 Linux Docker 环境下，容器能访问宿主机的所有设备、获得全部 Linux capabilities。只读挂载只限制这一个目录。
 
-        docker run --name ipsec-vpn-server --env-file 「配置文件地址」 --restart=always -v /lib/modules:/lib/modules:ro -p 500:500/udp -p 4500:4500/udp -d --privileged hwdsl2/ipsec-vpn-server
-        ```
+        >先核对镜像的发布者和版本，用可信来源提供的摘要固定镜像（`hwdsl2/ipsec-vpn-server@sha256:「摘要」`）。要在独立测试机上确认所选版本需要哪些内核模块、设备和权限。如果必须用特权模式，别和其他业务共用宿主机。配置文件里有明文密钥和密码，只允许部署用户读取。
 
 ### 非Docker环境安装服务器：Shadowsocks、IKEv2（IKEv1）
 <details>
-<summary>（建议<a href="https://github.com/realgeoffrey/knowledge/blob/master/工具使用/科学上网/README.md#通过docker安装服务器shadowsockscisco-ipsecipsec-xauth-psk或ipsecl2tpl2tpipsec-psk">通过Docker安装服务器</a>）</summary>
+<summary>（建议<a href="#通过docker安装服务器shadowsockscisco-ipsecipsec-xauth-psk或ipsecl2tpl2tpipsec-psk">通过Docker安装服务器</a>）</summary>
 
-1. Shadowsocks服务端安装
+1. Shadowsocks 服务端（历史记录）
 
     >来自：[teddysun:shadowsocks_install](https://github.com/teddysun/shadowsocks_install#shadowsocks-gosh)。
 
-    1. 在Linux服务器（CentOS，Debian，Ubuntu）安装[shadowsocks-go](https://github.com/shadowsocks/shadowsocks-go)。
+    之前用脚本安装的 [shadowsocks-go](https://github.com/shadowsocks/shadowsocks-go) 已被上游标记为弃用，不建议新装。以下仅供维护用该脚本安装的旧服务时参考。
 
-        ```shell
-        wget -O shadowsocks-go.sh https://raw.githubusercontent.com/teddysun/shadowsocks_install/master/shadowsocks-go.sh
-
-        chmod +x shadowsocks-go.sh
-        ./shadowsocks-go.sh 2>&1 | tee shadowsocks-go.log
-        ```
-
-        >1. 密码：设置独立的随机密码
-        >2. 服务器端口号：自己设定（默认：8989）
-    2. 查看状态
+    1. 启停、查看状态
 
         ```shell
         /etc/init.d/shadowsocks start   # 启动
@@ -87,7 +76,7 @@
         /etc/init.d/shadowsocks restart # 重启
         /etc/init.d/shadowsocks status  # 状态
         ```
-    3. 卸载
+    2. 卸载前备份配置，确认使用的是原安装脚本
 
         ```shell
         ./shadowsocks-go.sh uninstall

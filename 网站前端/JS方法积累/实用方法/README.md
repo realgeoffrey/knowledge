@@ -292,7 +292,7 @@ function hasCookie (checkKey) {
   return false
 }
 ```
->全面操作cookie：[js操作cookie](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/废弃代码/README.md#原生js操作cookie)。
+>全面操作cookie：[js操作cookie](../废弃代码/README.md#原生js操作cookie)。
 
 ---
 ## 事件相关
@@ -494,20 +494,11 @@ dom.addEventListener('事件名', function (e) {
 >线上查询：[keycode.info](http://keycode.info/)。
 
 ### *原生JS*拖拽和放下
-- 步骤：
+1. 按下（`mousedown`、`touchstart`）记录指针和元素各自的起点，绑上 `mousemove` 或 `touchmove`。
+2. 拖动时更新元素位置。`元素新位置 = 元素起点 + 当前指针位置 - 指针起点`。
+3. 在祖先节点监听 `mouseup`、`mouseleave` 或 `touchend`、`touchcancel`，结束时解绑移动事件。
 
-    1. 在DOM上绑定`mousedown`（或`touchstart`），执行：
-
-        1. 记录基础初始位置：初始鼠标（或touch点）位置、DOM自身位置
-        2. 在DOM上绑定`mousemove`（或`touchmove`）
-
-            1. 获取最终位置：`当前鼠标（或touch）位置 - 初始鼠标（或touch）位置 + DOM自身位置`
-            2. 把最终位置赋予DOM
-    2. 在DOM祖先上绑定`mouseup`、`mouseleave`（或`touchend`、`touchcancel`），执行：
-
-        在DOM上解绑`mousemove`（或`touchmove`）
-
-    >每一个事件处理，都可加入阻止冒泡。
+>各步可按需阻止冒泡。
 
 1. PC端的鼠标事件
 
@@ -908,21 +899,22 @@ function eToString(number) {
  * @returns {String|Boolean|Number} - 转换后的数值；进制数不在2~36：false；操作数与进制数不匹配：NaN
  */
 function numConvert (operand, fromRadix, toRadix) {
-  if (fromRadix > 36 || fromRadix < 2 || toRadix > 36 || toRadix < 2) {    /* 仅支持2至36进制 */
-    console.log('进制数只能在2至36之间')
-    return false
-  } else {
-    // 先转化为10进制
-    if (fromRadix === 10) {
-      operand = parseInt(operand, 10)
-    } else {
-      operand = parseInt(operand, fromRadix)  // 其他进制转化为10进制
-    }
+  if (![fromRadix, toRadix].every(n => Number.isInteger(n) && n >= 2 && n <= 36)) return false
+  if (typeof operand !== "string" || !/^[+-]?[0-9a-z]+$/i.test(operand)) return NaN
 
-    // 再由10进制转化为其他进制
-    return operand.toString(toRadix)
+  // 整串 parseInt('102', 2) 只读到 '10' 就停了，所以逐位检查
+  let value = 0n
+  for (const char of operand.replace(/^[+-]/, '')) {
+    const digit = parseInt(char, 36)
+    if (digit >= fromRadix) return NaN
+    value = value * BigInt(fromRadix) + BigInt(digit)
   }
+  return (operand.startsWith('-') ? -value : value).toString(toRadix)
 }
+
+console.assert(numConvert('ff', 16, 2) === '11111111')
+console.assert(Number.isNaN(numConvert('102', 2, 10)))
+console.assert(Number.isNaN(numConvert('2', 2, 10)))
 ```
 
 ### *原生JS*选取范围内随机值
@@ -930,8 +922,7 @@ function numConvert (operand, fromRadix, toRadix) {
 
 >注意：
 >
->1. 检查不同语言原始返回的随机值两边端点开闭情况——不同的开闭区间影响最终算法。
->2. 获取到的每个整数的概率是否均等——用 向下/向上取整 替代四舍五入可以使概率均等。
+>先看随机数能否取到两端，再选取整方式。直接四舍五入，首尾两个整数分到的区间往往只有中间的一半。
 
 ```js
 /**
@@ -948,12 +939,13 @@ function randomFrom(min, max) {
 ><details>
 ><summary><code>Math.random()</code>返回<code>[0,1)</code>。</summary>
 >
->假设返回的值的开闭区间改变，需要实现整数闭区间的[下限, 上限]：
+>e.g. 想等概率取 `2、3、4`。先把 `[0, 1)` 乘 3 得 `[0, 3)`，再加 2 得 `[2, 5)`，向下取整就行。乘的是整数个数 `max - min + 1`。
 >
->0. JS返回的是：`[0,1)`，则`Math.floor(Math.random() * (max - min + 1) + min)`。
->1. 若返回的是：`(0,1)`，则需要改为`Math.floor(Math.random() * (max - min + 1) + min);`。
->2. 若返回的是：`(0,1]`，则需要改为`Math.ceil(Math.random() * (max - min + 1) + min - 1);`。
->3. 若返回的是：`[0,1]`，则需要改为`Math.round(Math.random() * (max - min) + min);`。
+>假设别的语言给的随机数是 `r`，两端开闭不同，公式也要跟着变。
+>
+>- `[0, 1)` 或 `(0, 1)`，用 `Math.floor(r * (max - min + 1) + min)`。
+>- `(0, 1]`，用 `Math.ceil(r * (max - min + 1) + min - 1)`。
+>- `[0, 1]`，`Math.round(r * (max - min) + min)` 能覆盖两端，但通常不等概率。
 ></details>
 
 ```js
@@ -1074,7 +1066,7 @@ function intToChinese(num = 0) {
 ## 字符串操作
 
 ### *原生JS*转化为码元/码点、反转字符串、字符串长度、所占字节数
->注意：Unicode是字符集/码点编号；UTF-16 escape（`\uXXXX`）按JS字符串的码元输出；Unicode code point escape（`\u{...}`）按码点输出。码点大于`0xffff`的字符会占用两个UTF-16码元，如：`'💩'.length // 2`、`'💩'.codePointAt(0) // 128169`
+>Unicode 给字符编号。`\uXXXX` 写一个 UTF-16 码元，`\u{...}` 写一个码点。e.g. `'💩'.codePointAt(0)` 得 `128169`，大于 `0xffff`，要两个码元，所以 `'💩'.length === 2`。
 
 1. 转化为UTF-16 escape（码元）序列
 
@@ -1532,9 +1524,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
 ### 数组去重
 >来自：[JavaScript 数组去重](https://github.com/hanzichi/underscore-analysis/issues/9)。
 
-1. 定义一个空数组变量，遍历需要去重的数组：若项的值不存在新数组中，则放入新数组；若已经存在，则丢弃。
-
-    >重复的项取最前的放入新数组。
+1. **留第一次**。新数组里还没有这项才放进去。e.g. `[1, 2, 1]` 得 `[1, 2]`。
 
     1. 使用`Array.prototype.indexOf`、`Array.prototype.filter`
 
@@ -1568,9 +1558,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
         }
         ```
     >时间复杂度：O(n^2)。
-2. 定义一个空数组变量，遍历需要去重的数组：若项的值在原数组中唯一，则放入新数组；若不唯一，丢弃并继续向后遍历。
-
-    >重复的项取最后的放入新数组。
+2. **留最后一次**。后面还有相同的值就跳过当前项。e.g. `[1, 2, 1]` 得 `[2, 1]`。
 
     ```js
     function uniqueArr(arr) {
@@ -1593,7 +1581,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
     }
     ```
     >时间复杂度：O(n^2)。
-3. 先排序原始数组（需要额外排序算法，否则只能处理Number型数据），第一项加入，之后每个项对比前一个项：若不同，则加入；若相同，则丢弃。
+3. **先排序**。复制后排序，第一项留下，后面只留和前一项不同的值。前提是排序能把相同值排到一起，必要时自己写比较函数。
 
     ```js
     function uniqueArr (arr) {
@@ -1662,7 +1650,7 @@ deduplicateArray([1, 2, 3, 1, 4]);    // [1, 2, 3, 4]
       return arr.filter((value) => value !== delValue)
     }
     ```
-4. leetcode解法：[移除元素](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/数据结构与算法/LeetCode记录/README.md#移除元素)
+4. leetcode解法：[移除元素](../../数据结构与算法/LeetCode记录/README.md#移除元素)
 
 ### 数组的某项插入某位置
 ```js
@@ -1760,7 +1748,7 @@ function switchArr ({ arr, from, to, isLeft = false }) {
 ## JSON数据处理
 
 ### 2个JSON对象的深比较，返回2个JSON的属性并集
->因为针对的是[JSON](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/基础知识.md#json)，所以没有对JS的所有数据类型进行兼容兜底、也没有处理JS循环引用等边界问题。
+>这里只处理[JSON](../../前端内容/基础知识.md#json)，不用兼容 JS 的所有数据类型和循环引用。
 
 1. 若对比的一方缺失属性则直接返回，不再另一方深入分析
 
@@ -2008,7 +1996,7 @@ xhr.send(null);
 
         1. JSONP
 
-            >动态创建的`<script>`默认是`async`（可以手动设置`dom.async = false`，这样就是`defer`效果——按添加顺序加载，尽管此时`dom.defer === false`）。
+            >动态插入的外部经典脚本默认异步。插入前设 `dom.async = false`，脚本会按添加顺序执行。`dom.defer` 仍是 `false`，也不会等 DOM 解析完。
 
             ```js
             const newScript = document.createElement('script')
@@ -2023,7 +2011,7 @@ xhr.send(null);
 
             <summary>（文档未加载完成时）直接<code>document.write</code></summary>
 
-            >因为`document.write`需要向文档流中写入内容，因此在关闭（已加载）的文档上调用`document.write`会自动调用`document.open`，这将清空该文档的内容。
+            >加载完成后再调 `document.write`，可能隐式调用 `document.open`，清空当前文档。
 
             ```js
             document.write('<script src="JS文件地址"><\/script>');
@@ -2031,7 +2019,7 @@ xhr.send(null);
             </details>
     2. 同步（JS代码文本）
 
-        >动态创建的、没有`src`属性的、通过`text`属性设置JS代码文本的`<script>`，添加后的脚本被马上执行（可以认为是当前脚本一部分，但实际不是，作用域不同；这个也是jQuery的ajax加载执行外部JS脚本的方式）。
+        >没写 `src` 的经典脚本，设置 `text` 后插入页面就执行。它是单独一段脚本，不能直接读当前函数的局部变量。jQuery 的 AJAX 加载脚本也用过这种方式。
 
         ```js
         var newScript = document.createElement('script')
@@ -2102,7 +2090,7 @@ xhr.send(null);
             </details>
 2. 动态添加样式
 
-    >样式的所有3种情况（`<style>`、`<link>`、`style`内嵌样式），动态添加或删除之后都是马上重新计算CSSOM，然后渲染。
+    >增删 `<style>`、`<link>` 和行内样式都会影响 CSSOM，进而影响渲染。
 
     1. 添加`<style>`
 
@@ -2229,7 +2217,7 @@ function getAbsoluteUrl(url) {
 ```
 
 ### *原生JS*不传递请求头的Referrer进行跳转
->1. 注意：内容安全策略（Content-Security-Policy，CSP）的`script-src`会限制脚本运行；非用户操作的打开新窗口也会受到浏览器的限制（`window.open`）。因此以下代码不靠谱。
+>1. CSP 的 `script-src` 可能拦下脚本。没有用户操作，`window.open` 也可能被拦下。
 >2. 建议使用`<a>`中添加`rel="noreferrer"`来替代。
 
 ```js
@@ -2263,7 +2251,7 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
         }
         acc[current[keyName]].push(current);
         return acc;
-      }, {});
+      }, Object.create(null)); // 分组名也可能叫 constructor
     }
 
 
@@ -2278,6 +2266,8 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
       ],
       "classId",
     )
+    console.assert(groupArrayByKey([{ classId: "constructor" }], "classId").constructor.length === 1)
+    console.assert(Object.keys(groupArrayByKey([], "classId")).length === 0)
     ```
 2. 数据填补默认字段
 
@@ -2401,43 +2391,34 @@ function noreferrerOpenNew (fullLink) {  // 需要完整URL
     </picture>
     ```
 
-    >`<img>`外嵌套一层`<picture>`，样式要注意，尤其是使用子元素选择器（`>`）时。如：`xx > img`时无法选中，需要`xx > picture > img`。
+    >包上 `<picture>` 后，`xx > img` 选不中图片，改成 `xx > picture > img`。
 
 ### *原生JS*执行方法的前/后进行开/关loading
 ```js
-async function loadingFetch (func) { // func：方法；若方法返回Promise实例，则完成/失败后关闭loading，否则同步关闭loading
-  if (typeof func === 'function') {
-    console.log('loading 开始')  // 打开loading
-
-    try {await func()} catch (e) {}
-
-    console.log('loading 结束')  // 关闭loading
+async function loadingFetch (func) {
+  console.log('loading 开始')
+  try {
+    return await func() // 等请求结束再关 loading，结果和错误都交给调用方
+  } finally {
+    console.log('loading 结束')
   }
 }
 
+loadingFetch(() => new Promise((resolve, reject) => {
+  setTimeout(() => reject(new Error('请求失败')), 1000)
+})).catch(console.error)
 
-/* 使用测试 */
-// 1s后触发关闭loading
-loadingFetch(() => {
-  return new Promise((resolve, reject) => {
-    setTimeout(reject, 1000)
-  })
-})
-
-// 同步触发关闭loading
-loadingFetch(() => { console.log('同步方法') })
+loadingFetch(() => 42).then(console.log) // 同步返回的值也会先经过 await
 ```
 
 ### *原生JS*点击下载
-`<a href="文件资源地址" download="文件名.文件类型">文件资源地址：若是字符串，则同源就下载，不同源就依然是导航跳转；若是Blob或Data URL协议，则下载</a>`
+`<a href="文件资源地址" download="文件名.文件类型">下载</a>`
 
->1. `download`指示浏览器下载文件资源地址而不是导航跳转（若href的字符串不同源，则退回未添加download的逻辑——导航跳转）。
->2. 支持多种文件类型。
->3. ~~兼容性不佳。~~
->4. 若download未指定值或未指定文件后缀（未指定文件后缀，会仅用传值作为文件名、后缀从后面信息获取），则从多种方式中设置`文件名.文件类型`：响应头的`Content-Disposition`、`Content-Type`，URL的最后一段，Data URL的开头，Blob的`type`。
->5. 响应头`Content-Disposition: inline`（默认）是预览，`Content-Disposition: attachment`是下载；可以通过先下载资源（blob格式），再设置a标签的`download`进行下载或预览。
+1. `download` 适用于同源地址、Blob URL、Data URL。普通跨源地址可能直接跳转。
+2. 没写文件名或扩展名，浏览器会参考 `Content-Disposition`、`Content-Type`、URL 末段、Data URL 开头或 Blob 的 `type`。
+3. 响应头 `Content-Disposition: inline` 表示可预览，`attachment` 提示下载。也可以先取 Blob，再决定预览还是下载。
 
-以下方法均依赖`<a>`的`download`属性（JS的Blob或Data URL，都需要先[CORS](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTTP相关/README.md#corscross-origin-resource-sharing跨域资源共享)下载文件资源地址成功后再进行操作）：
+下面两种方法都靠 `<a>` 的 `download`。要把跨源文件读成 Blob 或 Data URL，得先通过[CORS](../../HTTP相关/README.md#corscross-origin-resource-sharing跨域资源共享)拿到响应。
 
 1. 下载文件（利用文件URL，支持设置文件名）
 
@@ -2475,18 +2456,21 @@ loadingFetch(() => { console.log('同步方法') })
     }
     ```
 
-    >`loadend`事件针对`XMLHttpRequest`或`FileReader`实例的完成（无论成功、失败、终止）仅触发一次。
+    >`XMLHttpRequest` 或 `FileReader` 成功、失败、终止都会触发一次 `loadend`，别用它判断成功。
 
     ><details>
     ><summary>Data URL（base64）方案</summary>
     >
     >```js
-    >...
+    >// 替换上面 xhr.onloadend 中的 if / else
     >if (xhr.status >= 200 && xhr.status < 300) {
     >  const reader = new window.FileReader()
-    >  reader.addEventListener('loadend', (e) => {
+    >  reader.onerror = () => reject(reader.error)
+    >  reader.onabort = () => reject(new Error('已取消读取'))
+    >  reader.addEventListener('load', () => {
+    >    if (typeof reader.result !== 'string' || !reader.result) return reject(new Error('未读到文件'))
     >    const link = document.createElement('a');
-    >    link.href = e.target.result;
+    >    link.href = reader.result;
     >    // Blob URL和Data URL都不包含原http链接的任何响应头，所以文件名已无法从href的响应头中获取（只能依赖手动设置download=filename）
     >    link.download = filename ?? ''; // 若没有加download，则就是直接打开链接的逻辑（预览），a的href类似于window.open等。但base64大概率会超过浏览器导航栏输入长度
     >    link.style.display = 'none';
@@ -2496,9 +2480,10 @@ loadingFetch(() => { console.log('同步方法') })
     >
     >    resolve(xhr)
     >  })
-    >  reader.readAsDataURL(Blob实例 或 File实例)
+    >  reader.readAsDataURL(xhr.response)
+    >} else {
+    >  reject(xhr)
     >}
-    >...
     >```
     ></details>
 
@@ -2617,32 +2602,26 @@ loadingFetch(() => { console.log('同步方法') })
 ```ts
 async function clipboard (text: string | number): Promise<string> {
   text = String(text);
-
   try {
-    await window.navigator.clipboard.writeText(text); // 新接口
+    await navigator.clipboard.writeText(text);
   } catch {
+    const input = document.createElement("textarea");
+    input.value = text;
+    document.body.appendChild(input);
     try {
-      // 需要浏览器tab是active或有交互才能触发
-      let textArea = document.createElement("input");
-
-      textArea.value = text;
-      document.body.appendChild(textArea);
-      textArea.select();
-
-      document.execCommand("cut"); // 已废弃
-      document.body.removeChild(textArea);
-    } catch {
-      return Promise.reject(text);
+      input.select();
+      // 旧接口被禁用时可能只返回 false
+      if (!document.execCommand("copy")) throw new Error("复制失败");
+    } finally {
+      input.remove();
     }
   }
-  return Promise.resolve(text);
+  return text;
 }
 
-
-/* 使用测试 */
 clipboard("写入的内容~")
-  .then((text) => {console.log(`\`${text}\`写入成功！`)})
-  .catch((text) => {console.warn(`\`${text}\`写入失败！`)})
+  .then(text => console.log(`已复制 ${text}`))
+  .catch(err => console.warn("复制失败", err))
 ```
 >1. 注意，有些浏览器对不信任的域名会静默失败（resolved）。
 >2. 可以使用[clipboard.js](https://github.com/zenorocha/clipboard.js)。
@@ -3025,7 +3004,7 @@ function selectElement (dom) {
 ```
 
 ### *原生JS*针对WAP的阻止滚动冒泡（仅DOM）
->1. 因为`scroll`事件不会冒泡，所以`stopPropagation`、`preventDefault`无法达到效果。
+>1. 元素的 `scroll` 事件不冒泡，也不能取消。用 `stopPropagation`、`preventDefault` 都拦不住滚动本身。
 >2. iOS可以在DOM滚动到顶部或底部时，通过`-webkit-overflow-scrolling: touch;`继续触发「橡皮筋效果」。
 
 ```html
@@ -3168,14 +3147,9 @@ var a = new ShowFPS();
 // a.stop();
 ```
 
->1. FrameTime：两帧画面间隔耗时（或单帧渲染耗时）。
->2. FPS：每秒刷新多少帧。
->
->    1. 帧率高，未必流畅。帧率稳定才流畅。
->    2. 静态页面，理论FPS应该为0，否则说明有冗余刷新，容易引起手机发热及耗电。
->    3. 滚动页面，关注FPS、卡顿率。
->3. 卡顿：掉帧，一帧渲染耗时大于显示器刷新间隔（如：占用2次或多次显示器刷新耗时），表明浏览器已刷新但画面没有刷新。若出现多次没有画面刷新，则可能是一次卡顿。
->4. 流畅度：原本保持着某个FPS，突然下降FPS扰乱用户视觉惯性、出现影响用户体验的卡顿感；或低于18~24帧，人眼基本能感觉画面不连续性，也就感觉到卡顿。
+>1. **FrameTime** 看两帧间隔，**FPS** 看每秒多少帧。e.g. 60Hz 屏幕约每 16.7ms 刷新一次，一帧花 30ms 就可能错过一次刷新。
+>2. 滚动时看 FPS 和卡顿率。平均帧率高也可能突然掉帧。连续错过刷新，或帧率降到 18～24 以下，画面容易显得不连贯。
+>3. 静态页面不需要持续重绘，反复刷新容易发热耗电。
 
 ### *React*默认图组件
 1. <details>
@@ -3609,7 +3583,7 @@ var a = new ShowFPS();
 
     4. <details>
 
-        <summary>JS循环代码占用主线程（阻塞、卡死线程）</del></summary>
+        <summary>JS 循环会占住主线程，页面可能卡死</summary>
 
         ```js
         function sleep (ms) {
@@ -3628,6 +3602,8 @@ var a = new ShowFPS();
         </details>
 
 ### *原生JS*轮询
+>e.g. `retries: 1`，第1次失败后还可以再试1次。若约好过1秒再试，结果等了半秒整个轮询就超时了，这时还得清掉重试的定时器。已经发出去的请求要另外取消。
+
 ```ts
 // 提供给 参数taskFn 返回 `失败的、值为CANCEL_TOKEN 的Promise实例`
 export const CANCEL_TOKEN = new Error("主动结束整个轮询的标志");
@@ -3641,7 +3617,7 @@ interface Options<T> {
   //     若 轮询重试次数用完 或 主动结束整个轮询 或 整个轮询超时，则整个轮询失败结束，否则继续轮询。
   taskFn: (num: number) => Promise<T>;
 
-  // 轮询重试次数，默认：5次
+  // 首次请求失败后，最多再试几次，默认 5 次
   retries?: number;
   // 重试间隔（毫秒），默认：1000ms
   retryInterval?: number;
@@ -3656,54 +3632,47 @@ interface Options<T> {
 export const promisePoller = <T>(options: Options<T>): Promise<T> => {
   const { taskFn, retries = 5, retryInterval = 1000, masterTimeout, progressCallback } = options;
 
-  let timeoutId: ReturnType<typeof setTimeout>;
-  let pollingSafe = true; // 是否可以继续轮询
-  const rejections: Array<unknown> = []; // 存放失败信息
-  let retriesRemain = retries;  // 剩余重试次数
+  if (!Number.isInteger(retries) || retries < 0) {
+    return Promise.reject(new RangeError("重试次数必须是非负整数"));
+  }
 
-  return new Promise((resolve, reject) => {
-    if (masterTimeout) {
-      timeoutId = setTimeout(() => {
-        pollingSafe = false;
-        reject(rejections.concat("轮询总时间超时"));
+  let timeout: ReturnType<typeof setTimeout>;
+  return new Promise<T>((resolve, reject) => {
+    const errors: unknown[] = [];
+    let stopped = false;
+    let retryTimer: ReturnType<typeof setTimeout>;
+
+    if (masterTimeout !== undefined) {
+      timeout = setTimeout(() => {
+        stopped = true;
+        clearTimeout(retryTimer);
+        reject([...errors, "轮询总时间超时"]);
       }, masterTimeout);
     }
 
-    const poll = () => {
-      taskFn(retries - retriesRemain + 1)
-        .then((result) => {
-          clearTimeout(timeoutId);
-          resolve(result);
-        })
-        .catch((err: typeof CANCEL_TOKEN | unknown) => {
-          if (err === CANCEL_TOKEN) {
-            clearTimeout(timeoutId);
-            reject(rejections.concat("主动结束整个轮询"));
-          } else {
-            // 存储轮询失败信息
-            rejections.push(err);
+    async function poll(attempt: number) {
+      if (stopped) return;
+      try {
+        resolve(await taskFn(attempt));
+      } catch (err) {
+        if (stopped) return; // 已发出的请求可能在超时后才返回
+        if (err === CANCEL_TOKEN) {
+          reject([...errors, "主动结束整个轮询"]);
+          return;
+        }
+        errors.push(err);
+        if (attempt > retries) {
+          reject(errors);
+          return;
+        }
+        await progressCallback?.(retries - attempt + 1, err);
+        if (stopped) return;
+        retryTimer = setTimeout(() => poll(attempt + 1).catch(reject), retryInterval);
+      }
+    }
 
-            // 剩余重试次数减一
-            retriesRemain -= 1;
-
-            progressCallback?.(retriesRemain, err);
-
-            if (retriesRemain > 0) {
-              pollingSafe && new Promise((resolve2) => {
-                setTimeout(resolve2, retryInterval)
-              }).finally(() => {
-                poll()
-              });
-            } else {
-              clearTimeout(timeoutId);
-              reject(rejections);
-            }
-          }
-        });
-    };
-
-    poll();
-  });
+    poll(1).catch(reject);
+  }).finally(() => clearTimeout(timeout)); // 重试回调自己报错也要清掉总定时器
 };
 
 
@@ -3745,50 +3714,51 @@ function delay(ms: number) {
 
 - 实现：轮询获取分页接口的所有数据（必须加上请求次数上限）
 
+    >e.g. 导出1001条数据，每页1000条。第2页请求失败，只导出前1000条就提示成功，怎么知道少了1条？所以没取完就报错。若第1页正常返回`total: 0`，才是确实没数据。
+    >
+    >若翻页时刚好删了1条又新增1条，光看总数也发现不了。要保证导出的就是点按钮那一刻的数据，后端得按同一份快照、固定顺序分页。
+
     ```js
     async function pollingPaging(maxFetchTimes = 5) {
-      // 耦合写死了：后台接口请求的数据结构、后台接口返回的数据结构、本函数返回的数据结构
-      const data = {
-        list: [],
-        pagination: {
-          current: 1,
-          pageSize: 1000,
-          total: 0,
-        },
-      };
-      let fetchTimes = 0;
-      try {
-        while (fetchTimes < maxFetchTimes) {
-          fetchTimes++;
-
-          const res = await 后台接口({
-            current: data.pagination.current,
-            pageSize: data.pagination.pageSize,
-          });
-          data.list.push(...res.list);
-          data.pagination.total = res.pagination.total;
-
-          // 能够继续请求的情况
-          if (fetchTimes < maxFetchTimes && data.pagination.current * data.pagination.pageSize < res.pagination.total) {
-            data.pagination.current++;
-          } else {
-            break;
-          }
+      if (!Number.isInteger(maxFetchTimes) || maxFetchTimes < 1) {
+        throw new RangeError("请求次数上限必须是正整数");
+      }
+      const list = [];
+      const pageSize = 1000;
+      let total;
+      for (let current = 1; current <= maxFetchTimes; current++) {
+        // 哪一页失败就把错误传给调用方，避免把半份数据当成全量结果
+        const res = await 后台接口({ current, pageSize });
+        if (!Array.isArray(res.list)) throw new TypeError("分页结果必须是数组");
+        if (current === 1) {
+          total = res.pagination.total;
+          if (!Number.isSafeInteger(total) || total < 0) throw new Error("总条数不对");
+        } else if (res.pagination.total !== total) {
+          throw new Error("翻页时总条数变了，请重新获取");
         }
-      } catch (err) {
-        // 请求报错，回退请求次数相关的值
-        data.pagination.current--;
-        fetchTimes--;
-        console.error(err);
+        list.push(...res.list);
+        if (list.length === total) return { list, pagination: { current, pageSize, total } };
+        if (!res.list.length || list.length > total) throw new Error("分页数据和总条数对不上");
       }
-
-      // 已达到最大请求次数，但数据未获取完全
-      if (maxFetchTimes === 0 || (fetchTimes >= maxFetchTimes && data.pagination.current * data.pagination.pageSize < data.pagination.total)) {
-        console.error('已达到最大轮询限制({0})，无法再获取更多数据'.replace('{0}', maxFetchTimes));
-      }
-      return data;
+      throw new Error(`已请求 ${maxFetchTimes} 次，数据还没取完`);
     }
     ```
+
+    <details>
+    <summary>使用测试（第1页取完，刚好有人删了1条）</summary>
+
+    ```js
+    async function 后台接口({ current }) {
+      return current === 1
+        ? { list: Array.from({ length: 1000 }, (_, i) => i + 1), pagination: { total: 1001 } }
+        : { list: [], pagination: { total: 1000 } };
+    }
+    pollingPaging().then(
+      () => console.assert(false, '不能把第1页当成全部数据'),
+      err => console.assert(err.message.includes('总条数变了'))
+    );
+    ```
+    </details>
 
 ### *原生JS*节流函数
 ```ts
@@ -4004,25 +3974,15 @@ function isObjEmpty(obj) {
 ```
 
 ### 无缝轮播
-1. 要求：
+一共 `n` 项，中间显示 `i` 项，两侧各露出 `m` 项。横向轮播举个例子，纵向同理。
 
-    一共有`n`数量的项（**1**,**2**,**3**,...,**n**），中间展示内容有`i`数量的项，左右（或上下）分别展示待轮播有`m`数量的项（轮播到任何项都可以看见左右`m`数量的项），可以无缝向左右（或上下）轮播。
-2. 实现方式：
+1. **首尾各补 `m + i` 项**。把末尾 `n - (m + i) + 1` 到 `n` 项复制到最前，把开头 `1` 到 `m + i` 项复制到最后。
 
-    1. 方法1：
+    e.g. `n = 5`，`i = 1`，`m = 1`，排成 `4 5 | 1 2 3 4 5 | 1 2`。初始向左挪两项，对准原来的 `1`。
 
-        1. *原始项*前面复制*原始项*最后的 **n-(m+i)+1**项~**n**项 的一共`m+i`数量的项；*原始项*后面复制*原始项*最前的 **1**项~**m+i**项 的一共`m+i`数量的项。
-        2. 因为前后新增了项，滚动前的初始位置要向左（或上）移动`m+i`数量的项的距离。
-        3. 轮播到达*原始项*边缘：
-
-            1. 右（或下）轮播：当完全播放完原始最后一项时（最后`i`数量的项全部轮播完毕），把整个轮播内容向左（或上）移动整个*原始项*的距离。
-            2. 左（或上）轮播：当完全播放完原始最前一项时（最前`i`数量的项全部轮播完毕），把整个轮播内容向右（或下）移动整个*原始项*的距离。
-    2. 方法2：
-
-        不复制、移动整个DOM的方法。
-    3. 方法3：
-
-        改变单个项的堆叠层级。
+    往后播到末尾的副本 `1`，关掉过渡，瞬间切回原来的 `1`。反向播到开头的副本 `5`，就切回原来的 `5`。每次切换正好挪 `n` 项，两边画面一样。
+2. 也可以不复制，直接移动整个 DOM。
+3. 还可以改变单项的堆叠层级。
 
 ### 获取某一位的数字
 1. 字符串化后获取那一位的字符
@@ -4058,9 +4018,9 @@ function isObjEmpty(obj) {
 <details>
 <summary>数学公式</summary>
 
-对于一个 $d$ 进制的数字 $x$，要获取其第 $k$ 位 $x_k$（k：0表示右边第一位、1表示右边第二位，以此类推）：
+从右往左，个位记为 $k=0$。取 $d$ 进制数 $x$ 的第 $k$ 位，先除以 $d^k$ 向下取整，再对 $d$ 取余。
 
-$x_k = \lfloor\frac{x}{d^k}\rfloor \bmod d$（ $\lfloor a \rfloor$表示对浮点数 $a$ 向下取整； $\bmod \space d$ 表示对 $d$ 取余）。
+$x_k = \lfloor\frac{x}{d^k}\rfloor \bmod d$。e.g. 十进制 `345` 取十位，先算 `floor(345 / 10) = 34`，再算 `34 % 10 = 4`。
 </details>
 
 - <details>

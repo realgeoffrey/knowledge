@@ -9,17 +9,11 @@
     brew --prefix        # 配置文件位于此前缀下的 etc/nginx/nginx.conf
     brew --prefix nginx  # nginx 安装位置
     ```
-2. PHP
+2. 核对 PHP-FPM 监听地址
 
-    1. 配置PHP
+    看 `$(brew --prefix)/etc/php/主版本.次版本/php-fpm.d/www.conf` 的 `listen`，跟 nginx 的 `fastcgi_pass` 对齐。下例用 `127.0.0.1:9000`，若改用 Unix 套接字，nginx 对应写 `unix:/路径`。
 
-        查看 `$(brew --prefix)/etc/php/主版本.次版本/php-fpm.d/www.conf` 中的 `listen`。下例使用 `127.0.0.1:9000`；若使用 Unix 套接字，nginx 的 `fastcgi_pass` 也要改为对应的 `unix:/路径`。
-    2. 启动php-fpm
-
-        `brew services start php`
-
-        >1. 查看服务状态：`brew services list`
-        >2. 关闭 php-fpm：`brew services stop php`
+    `brew services start php` 启动，`brew services list` 看状态，`brew services stop php` 停止。
 3. nginx
 
     1. 配置nginx
@@ -44,7 +38,7 @@
                 keepalive_timeout  65;
 
                 server {
-                    listen       8080;
+                    listen       127.0.0.1:8080;
                     server_name  localhost;
                     root 文件夹路径;     # 如：/Users/Geoffrey/www
 
@@ -78,7 +72,7 @@
                 # servers/域名1.conf
 
                 server {
-                    listen       8080;
+                    listen       127.0.0.1:8080;
                     server_name  域名1;
 
                     location / {
@@ -93,7 +87,7 @@
                 # servers/域名2.conf
 
                 server {
-                    listen       8080;
+                    listen       127.0.0.1:8080;
                     server_name  域名2;
 
                     location / {
@@ -104,21 +98,12 @@
                 ```
     2. 启动nginx
 
-        1. 检查脚本（语法正确性、配置脚本位置）
+        - 本机调试用 `127.0.0.1:8080`。只写 `listen 8080;` 会监听所有 IPv4 接口，`server_name localhost;` 只管匹配站点。
+        - 局域网联调，只给要共享的站点加 `listen 电脑的局域网IP:8080;`。防火墙只放行测试设备，客户端按[目录页](../README.md)设置 hosts。
+        - `nginx -t` 检查配置位置和语法，通过后 `brew services start nginx`。重载用 `nginx -t && nginx -s reload`，停止用 `brew services stop nginx`。
+4. 绑定 hosts，验证页面
 
-            `nginx -t`
-        2. 启动
-
-            `brew services start nginx`
-
-            >1. 重载配置
-            >
-            >    `nginx -t && nginx -s reload`
-            >2. 关闭
-            >
-            >    `brew services stop nginx`
-4. 绑定hosts
-
-    `sudo vi /etc/hosts`：添加 `127.0.0.1 域名`，然后访问 `http://域名:8080/`。验证默认站点的 PHP 时，可在其 `root` 目录创建 `check.php`，内容为 `<?php echo 'PHP OK';`；访问 `http://localhost:8080/check.php` 应只显示 `PHP OK`，验证后删除该文件。
+    1. `sudo vi /etc/hosts` 加 `127.0.0.1 域名`，访问 `http://域名:8080/`。
+    2. 默认站点的 `root` 目录下建 `check.php`，写 `<?php echo 'PHP OK';`。访问 `http://localhost:8080/check.php` 应只显示 `PHP OK`。验证完删掉这个文件。
 
 - 文件权限根据具体出现的问题调整。

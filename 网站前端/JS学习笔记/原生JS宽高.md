@@ -1,27 +1,19 @@
 ### 原生JS宽高（以横轴为例）
 
-1. `client`
+普通块元素的宽度，先看要把哪部分算进去。
 
-    1. 普通块元素的 `.clientWidth` 是内边距盒的宽度，扣除占据布局空间的垂直滚动条，不含边框和外边距。
+| 属性 | 量的是哪一段 |
+| --- | --- |
+| `clientWidth` | 内容和内边距，扣掉占位的垂直滚动条 |
+| `offsetWidth` | 布局边框盒的整数宽度，含内边距、边框和占位的滚动条 |
+| `scrollWidth` | 包括横向溢出内容的滚动区域。没溢出时通常等于 `clientWidth` |
 
-        读布局视口宽度（不含滚动条）时，标准模式使用 `document.documentElement.clientWidth`，怪异模式使用 `document.body.clientWidth`。
-    2. `.clientLeft` 通常等于左边框宽度；当垂直滚动条位于元素左侧并占用空间时，还包括该滚动条的宽度。
-2. `offset`
+e.g. `offsetWidth` 为 220，两边边框各 2，右侧滚动条占 16，则 `clientWidth = 220 - 2 × 2 - 16 = 200`。
 
-    1. 普通块元素的 `.offsetWidth` 是布局边框盒的整数宽度，包含内边距、边框和占据布局空间的滚动条。
-    2. `.offsetLeft`
+- `clientLeft` 通常是左边框宽度。滚动条在左侧且占位时，还要加上它的宽度。
+- `offsetLeft` 从 `offsetParent` 的左内边距边缘量到元素第一个布局盒的左边框外缘，忽略 CSS 变换。`body` 和没有布局盒的元素返回 0。其他元素没有 `offsetParent` 时，从初始包含块的原点量。
+- `scrollLeft` 可读写。常见的从左往右布局，右滚时增大。从右往左布局，左滚时可能为负。
 
-        有 `offsetParent` 时，取元素第一个布局盒的左边框外缘到 `offsetParent` 左内边距边缘的横向距离。它取决于实际布局，计算时忽略 CSS 变换。
-
-        >`body` 或没有布局盒的元素返回 0；其他没有 `offsetParent` 的元素按初始包含块的原点计算。
-3. `scroll`
-
-    1. `.scrollWidth`
-
-        1. 文档的滚动宽度：标准模式读取 `document.documentElement.scrollWidth`，其值至少等于布局视口宽度。
-        2. 普通块元素：包含溢出内容在内的滚动区域宽度。没有横向溢出时通常等于 `clientWidth`，横向滚动可见的内容会使它增大。
-    2. `.scrollLeft`
-
-        可读写，表示水平滚动位置。常见的从左向右布局中，向右滚动时数值增大；从右向左布局中，向左滚动时可取负值。
+读布局视口宽度（不含滚动条），标准模式用 `document.documentElement.clientWidth`，怪异模式用 `document.body.clientWidth`。标准模式下，文档的 `document.documentElement.scrollWidth` 至少等于布局视口宽度。
 
 参考：[CSSOM View 规范](https://drafts.csswg.org/cssom-view/#extensions-to-the-element-interface)。

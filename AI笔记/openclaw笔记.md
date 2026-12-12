@@ -1,20 +1,19 @@
 # OpenClaw 笔记
 
-| 对比维度 | [OpenClaw](https://github.com/openclaw/openclaw) | [QwenPaw（原 CoPaw）](https://github.com/agentscope-ai/QwenPaw) | [nanobot](https://github.com/HKUDS/nanobot) | [NanoClaw](https://github.com/nanocoai/nanoclaw) | [ZeroClaw](https://github.com/zeroclaw-labs/zeroclaw) | [memU](https://github.com/NevaMind-AI/memU) |
-| --- | --- | --- | --- | --- | --- | --- |
-| 核心定位 | 自托管、多渠道 AI 助手 | 个人 AI 助手，可在本机或云上部署，支持多聊天应用 | 轻量、可自托管的 Python 个人助手 | 在容器中运行智能体的轻量个人助手，默认使用 Claude Agent SDK，也可选 Codex、Cursor 或 OpenCode | 可替换组件的 Rust 智能体运行时 | 跨智能体、会话和设备共享的个人记忆系统。完整助理项目见 [memUBot](https://github.com/NevaMind-AI/memUBot) |
-| 许可证 | MIT | Apache-2.0 | MIT | MIT | MIT 或 Apache-2.0，可任选其一 | README 标注 Apache-2.0，仓库许可文件第 2 条措辞有改动。[许可原文](https://github.com/NevaMind-AI/memU/blob/main/LICENSE.txt) |
-| 核心实现语言 | TypeScript | Python | Python | TypeScript | Rust | Python |
-| 安全与隔离 | 工具沙盒默认关闭，启用后也须控制宿主权限与文件挂载 | Tool Guard 检查工具调用，File Guard 保护敏感路径，可配置系统级沙盒 | 可分别配置工作区路径限制与 shell 进程沙盒 | 默认容器隔离，强度取决于镜像与挂载 | 默认受监督模式按风险控制操作，可另配系统沙盒 | 记忆层的系统级隔离依赖宿主与存储后端 |
-| 架构与性能 | Gateway 统一接入渠道并调度智能体 | 多代理、工作空间、Skills | Python 网关服务 Web UI、终端及聊天应用 | 单个宿主进程调度每个会话的容器 | 单个 Rust 二进制，可替换模型、工具、记忆组件 | 智能体提炼记忆，memU 负责存储、索引与检索 |
-| 渠道与集成 | WhatsApp、Telegram、Slack 等，支持渠道插件 | 钉钉、飞书、QQ、Discord、iMessage 等 | Web UI、终端、聊天通道，支持 MCP | WhatsApp、Telegram、Slack、Discord 等适配器按需安装 | Discord、Telegram、Matrix、邮件、CLI 等 | 接入已有智能体，共享同一记忆后端 |
-| 记忆与上下文 | 工作区 `MEMORY.md` 保存长期事实与决策，`memory/YYYY-MM-DD.md` 保存每日记录 | ReMe 管理可编辑、可检索的 Markdown 记忆 | 内置跨会话的长期记忆，可通过 Dream 整理 | 每个智能体组有自己的工作区与记忆 | 支持 SQLite 记忆存储和嵌入检索 | 用 Wiki 组织可复用记忆，也可从历史任务中提炼 Markdown 技能 |
-| 更贴场景 | 快速试全功能，安全与运维自理 | 个人助理、多通道与国内 IM、AgentScope 栈 | 使用 Python 定制个人 Bot | 默认容器化又要常见 IM | 偏好单二进制部署或已有 Rust 后端 | 给多个已有智能体共享长期记忆 |
-| 一句话 | 跨平台、插件多 | AgentScope 系的多通道个人助手 | Python 轻量个人助手 | 容器隔离、多消息端、可选运行时 | Rust 自治助理基础设施 | 跨智能体的个人记忆系统 |
+| 项目 | 什么时候用 | 记忆和隔离 |
+| --- | --- | --- |
+| [OpenClaw](https://github.com/openclaw/openclaw)（TypeScript，MIT） | 自托管，多渠道、多插件。Gateway把WhatsApp、Telegram、Slack等消息分给智能体。 | `MEMORY.md` 记长期事实和决定，`memory/YYYY-MM-DD.md` 记当天的事。工具沙盒默认关，开启后仍要管宿主权限和挂载。 |
+| [QwenPaw（原 CoPaw）](https://github.com/agentscope-ai/QwenPaw)（Python，Apache-2.0） | 用AgentScope接钉钉、飞书、QQ、Discord、iMessage等。本机、云上都能跑，支持多智能体、工作区和Skills。 | ReMe管理可编辑、检索的Markdown记忆。Tool Guard查调用，File Guard护敏感路径，可配系统沙盒。 |
+| [nanobot](https://github.com/HKUDS/nanobot)（Python，MIT） | 想自己改个轻量助手。网关接Web UI、终端和聊天应用，支持MCP。 | 跨会话记忆可用Dream整理。工作区范围、shell进程沙盒分开配。 |
+| [NanoClaw](https://github.com/nanocoai/nanoclaw)（TypeScript，MIT） | 宿主按会话调度容器。WhatsApp、Telegram、Slack、Discord适配器按需装。默认Claude Agent SDK，也可选Codex、Cursor、OpenCode。 | 各组独立工作区和记忆。默认容器隔离，实际边界看镜像和挂载。 |
+| [ZeroClaw](https://github.com/zeroclaw-labs/zeroclaw)（Rust，MIT或Apache-2.0） | 想部署单个二进制，模型、工具、记忆可换。支持Discord、Telegram、Matrix、邮件、CLI。 | SQLite和嵌入检索。默认受监督，按风险控制操作，可另配系统沙盒。 |
+| [memU](https://github.com/NevaMind-AI/memU)（Python） | 给已有智能体共享跨会话、跨设备的记忆。要完整助手看[memUBot](https://github.com/NevaMind-AI/memUBot)。 | 用Wiki整理、索引和检索记忆，也能从任务里提炼Markdown技能。隔离看宿主和存储后端。 |
+
+>memU的README标Apache-2.0，[许可原文](https://github.com/NevaMind-AI/memU/blob/main/LICENSE.txt)第2条措辞有改动。
 
 1. OpenClaw 流程图
 
-    一条入站消息由 Gateway 路由到会话。智能体组装上下文、请求模型，必要时运行工具并把结果送回模型，最终由 Gateway 对应的渠道适配器投递回复。[网关架构](https://docs.openclaw.ai/concepts/architecture) · [智能体循环](https://docs.openclaw.ai/concepts/agent-loop)
+    消息 → Gateway选会话 → 智能体组装上下文、调模型（需要时调工具，把结果交还模型）→ Gateway从原渠道回复。[网关架构](https://docs.openclaw.ai/concepts/architecture) · [智能体循环](https://docs.openclaw.ai/concepts/agent-loop)
 
     ```mermaid
     flowchart TB

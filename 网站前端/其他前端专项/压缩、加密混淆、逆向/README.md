@@ -10,7 +10,7 @@
 ### JS压缩细节
 >来自：[UglifyJS：Compressor](https://lisperator.net/uglifyjs/compress)。
 
->类似[编译器编译原理](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/程序员的自我修养/README.md#编译器编译原理)：parse -> AST -> 转换（压缩逻辑） -> code generate。
+>类似[编译器编译原理](../../程序员的自我修养/README.md#编译器编译原理)：parse -> AST -> 转换（压缩逻辑） -> code generate。
 
 试着生成新的代码，对比后输出最短的内容。
 

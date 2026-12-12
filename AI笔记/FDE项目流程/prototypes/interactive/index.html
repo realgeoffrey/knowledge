@@ -157,7 +157,7 @@
     <h1>采购申请</h1>
     <p>通用交互示例 · 演示数据 · 尚无客户确认</p>
     <p>角色、权限和操作均为本地模拟。刷新或重置会还原数据；不连接任何真实系统。</p>
-    <nav class="eyebrow" aria-label="原型参考"><a href="../design-system.html">设计规范</a><a href="../README.md">原型说明</a></nav>
+    <nav class="eyebrow" aria-label="原型参考"><a href="../design-system.html">设计规范</a><a href="../README.md">原型说明</a><a href="../../spec/README.md">业务规格模板</a></nav>
   </header>
   <main>
     <section class="panel bar" aria-label="演示控制">
@@ -194,7 +194,7 @@
       <p class="hint">员工甲 · 研发部。提交后进入“待主管审批”。</p>
       <form id="request-form" novalidate>
         <div class="field"><label for="item">采购事项 *</label><input id="item" required maxlength="60" autocomplete="off" aria-describedby="item-help item-error"><small id="item-help">1～60 字，示例：设计用显示器。</small><small id="item-error" class="inline-error" hidden></small></div>
-        <div class="field"><label for="amount">金额（元）*</label><input id="amount" required inputmode="decimal" autocomplete="off" aria-describedby="amount-help amount-error"><small id="amount-help">大于 0，最多两位小数，上限 99,999,999.99。</small><small id="amount-error" class="inline-error" hidden></small></div>
+        <div class="field"><label for="amount">金额（元）*</label><input id="amount" required inputmode="decimal" autocomplete="off" aria-describedby="amount-help amount-error"><small id="amount-help">大于 0，最多两位小数，上限 99999999.99。请勿输入千位逗号。</small><small id="amount-error" class="inline-error" hidden></small></div>
       </form>
     </div>
     <div class="drawer-footer">

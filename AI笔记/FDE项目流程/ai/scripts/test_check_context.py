@@ -350,6 +350,40 @@ class CheckContextCLI(unittest.TestCase):
         self.write("ai/notes/example.md", '# 示例\n\n`REQ-001`\n')
         self.assertEqual(self.run_check("--check-file", "ai/notes/example.md").returncode, 0)
 
+    def test_optional_coverage_pairs_requirements_and_cases_across_files(self):
+        self.write("spec/README.md", "## REQ-001 创建\n## REQ-010 查询\n")
+        cases = "spec/06-acceptance/orders.md"
+        self.write(cases, "| AC-001-01 | 提交 |\n| AC-002-01 | 查询 |\n")
+        self.assertEqual(self.run_check().returncode, 0)
+        result = self.run_check("--coverage")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("REQ-010 缺少验收场景", result.stdout)
+        self.assertIn("AC-002-01 缺少对应需求", result.stdout)
+        self.write(cases, "| AC-001-01 | 提交 |\n| AC-010-01 | 查询 |\n")
+        self.assertEqual(self.run_check("--coverage").returncode, 0)
+
+    def test_coverage_checks_first_cell_with_or_without_leading_pipe(self):
+        cases = "spec/06-acceptance/orders.md"
+        self.write("spec/README.md", "## REQ-005 申请\n")
+        self.write(cases, (
+            "| AC | Given | When | Then |\n| --- | --- | --- | --- |\n"
+            "| AC-005-01 | 甲 | 提交 | 成功 |\nAC-006-01 | 乙 | 提交 | 失败\n"
+            "|`AC-007-01`| 丙 | 提交 | 成功 |\n"
+        ))
+        result = self.run_check("--coverage")
+        self.assertEqual(result.returncode, 1)
+        for number in ("006", "007"):
+            self.assertIn(f"AC-{number}-01 缺少对应需求 REQ-{number}", result.stdout)
+        self.write("spec/README.md", "## REQ-005 申请\n## `REQ-006` 撤回\n## REQ-007 查询\n")
+        self.assertEqual(self.run_check("--coverage").returncode, 0)
+
+    def test_coverage_requires_real_ids_only_when_requested(self):
+        self.write("spec/README.md", "## REQ-<编号>\n\n```md\n## REQ-005\nAC-005-01 | 示例\n```\n")
+        self.assertEqual(self.run_check().returncode, 0)
+        result = self.run_check("--coverage")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("未识别到 REQ 或 AC", result.stdout)
+
     def test_duplicate_ac_definitions_are_detected_in_specs(self):
         self.write("spec/README.md", (
             '# 需求\n\n| AC | Given | When | Then |\n| --- | --- | --- | --- |\n'

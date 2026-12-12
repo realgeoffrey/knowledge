@@ -73,7 +73,7 @@
         - 调试原理
 
             1. 开发时启动一个基于websocket的debugServer
-            2. debugserver作为 Chrome与手机端 的中间桥梁，分别与Chrome、手机端做两条socket通道连接，当安卓在执行JS bundle代码时，遇到日志的输出，会被客户端拦截，经过[CDP](https://chromedevtools.github.io/devtools-protocol/)包装，转发到debugServer上，而debugServer又会将CDP数据转发到Chrome，实现调试日志的输出，反过来，chrome上断点调试的信息，也会经过debugServer 转发到客户端中。
+            2. debugServer 用两条 socket 分别连手机和 Chrome。Android 执行 JS bundle 时，客户端拦截日志，封成 [CDP](https://chromedevtools.github.io/devtools-protocol/) 消息，经 debugServer 发给 Chrome。打断点时反过来，Chrome 经 debugServer 把指令发给客户端。
 
                 - iOS通过类似的[safari调试协议](https://github.com/WebKit/webkit/tree/main/Source/JavaScriptCore/inspector/protocol)进行调试；或考虑把safari调试协议转化为CDP统一通过Chrome调试。
 2. 前端使用：
@@ -107,25 +107,25 @@
 
     >前端最终提供一个.js文件在JS运行时环境中执行。hippy使用的JS引擎：iOS用JSC，Android用V8。
 
-    对于不支持的方法（如：window、document、Buffer、等），若需要，则前端人员自己hack（就可以直接使用各种开源库，如：webpack、React库、等）。
+    需要 window、document、Buffer 等缺失的 API，前端得自己补，依赖它们的 webpack、React 库等才能用。
 
     1. Hippy抹除react、vue不同
 
-        react/vue框架能支持虚拟DOM，hippy-react、hippy-vue封装了UI指令，通过中间C++层，最终生产一样的json结构给到native渲染。
+        hippy-react、hippy-vue 把 React、Vue 的虚拟 DOM 转成 UI 指令，经 C++ 中间层生成相同的 JSON，交给 Native 渲染。
     2. Hippy无法抹除Android、iOS不同，这是原生不同结果
 
 ### hippy-react
-hippy-react是基于React的官方自定义渲染器react-reconciler重新开发的React到终端的渲染层，可以使用React的全部特性，当前采用 React17。
+hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 React 的特性。这里用 React 17。
 
 ![hippy-react图](./images/hippy-react-1.png)
 
 1. 组件
 
-    >[组件文档](https://hippyjs.org/#/hippy-react/components)比较简单，更详细的用法在[demo](https://github.com/Tencent/Hippy/tree/master/examples/hippy-react-demo/src/components)或[源码](https://github.com/Tencent/Hippy/tree/master/packages/hippy-react/src/components)中。
+    >[组件文档](https://hippyjs.org/#/hippy-react/components) 讲得少，具体用法看 [demo](https://github.com/Tencent/Hippy/tree/master/examples/hippy-react-demo/src/components) 或 [源码](https://github.com/Tencent/Hippy/tree/master/packages/hippy-react/src/components)。
 
     `<Image>`、`<ListView>`、`<Modal>`、`<Navigator>`、`<RefreshWrapper>`、`<ScrollView>`、`<TextInput>`、`<Text>`、`<View>`、`<ViewPager>`
 
-    >组件功能需要完全按照文档描述来使用，不像前端标签那么灵活。如：`<View>`和`<ScrollView>`不能混用，`<ScrollView>`文档只有`contentContainerStyle`而没有 ~~`style`~~，`<View>`内部不能直接放字符串而需要放组件。
+    >按组件 API 用，别把 `<View>` 和 `<ScrollView>` 混用。这里的 `<ScrollView>` 文档只列了 `contentContainerStyle`，没列 `style`。`<View>` 里要放组件，不能直接放字符串。
 
     1. 前端组件最终是传递给客户端，由客户端组件来实现呈现
 
@@ -144,12 +144,12 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
             支持：竖向滚动。复用节点优化（在客户端进行，不在前端进行）：自动删除不在可视区的节点，对进入可视区的节点进行按类型视图复用。
 
-            >视图复用只体现在终端视图上，前端的视图描述（虚拟Dom、渲染树等）没有实现复用，大量的列表依然会在前端维持着大量的数据，导致内存占用、阻塞与终端交互。解决：可以利用`<ul nativeName="RapidListView" dataSource="数据"><li nativeName="RapidListViewItem">{模板}</li></ul>`，通过前端分离数据源和视图模板（前端不进行渲染，改成只传递 数据和模板 给Native），省去前端渲染列表的虚拟dom开销、减少与终端交互的数据量（模板内的事件绑定需要统一事件代理/事件委托绑定在父级ul上，再通过模板内clickTag传递点击区域）。
+            >`<ListView>` 只复用终端视图。JS 仍为每一行维护虚拟 DOM，列表一长就占内存、拖慢和终端的交互。可以只传数据和模板给 Native 渲染，e.g. `<ul nativeName="RapidListView" dataSource="数据"><li nativeName="RapidListViewItem">{模板}</li></ul>`。事件委托给父级 ul，模板用 clickTag 区分点击区域。
         3. `<RefreshWrapper>`
 
             包裹一个`<ListView>`后支持：下滑刷新。
 
-            - 新版本hippy，`<ListView>`支持下拉、上拉刷新功能（`renderPullHeader`/`onHeaderPulling`/`onHeaderReleased`、`renderPullFooter`/`onFooterPulling`/`onFooterReleased`），可以不需要`<RefreshWrapper>`配合下拉刷新。
+            - 新版 `<ListView>` 自带下拉、上拉刷新（`renderPullHeader`/`onHeaderPulling`/`onHeaderReleased`、`renderPullFooter`/`onFooterPulling`/`onFooterReleased`），可省掉 `<RefreshWrapper>`。
         4. `<ViewPager>`
 
             支持：横向切换（类似Swiper）。
@@ -166,7 +166,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
             2. 部分机型`onError`无法正常触发。
 
                 可能是客户端对不同类型的图片地址采取的加载错误处理方案不同，如：http、base64、普通字符串、等。
-            3. `padding`无法像CSS那样扩展图片的外部，因此若想要图片的点击范围大于图片内容，则需要在外部嵌套父级，父级设置`padding`并把点击事件放在父级。
+            3. 图片的 `padding` 扩不到外面。想让点击范围大于图片，外面包一层，把 `padding` 和点击事件都给父级。
         3. `<Text>`
 
             1. Android:
@@ -184,11 +184,11 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                     需要显式设置`color`才能展示文字。
             2. 仅有`<Text>`有不同截断效果（ellipsizeMode），其他组件需要自己实现（计算字符数，结尾自己添加`...`或图片覆盖）。
             3. 不包裹在`<Text>`内的文字内容，无法渲染新值，只能展示首次渲染值。
-            4. 文本若不设置`lineHeight`（或`height`），可能导致渲染出的行高影响整体渲染，甚至影响祖父元素的高度或间距，无法达到确定的"稳定状态"。
+            4. 文本不设 `lineHeight` 或 `height`，实际行高可能连祖父元素的高度、间距都带着变。
 
                 若出现文字上下被截断的情况，则也试着设置大一些的`lineHeight`去解决。
-            5. 若SDK没有处理好文字顺序的功能（如：右对齐、Right-to-Left的阿拉伯语），则考虑在外层包裹一层`<View>`用`flex-start/flex-end`处理。
-            6. `fontStyle`只有`'normal/italic'`值，若要制作下划线或删除线等，则需要用额外节点处理（包裹一层<View>，然后absolute模拟）：
+            5. SDK 处理右对齐或阿拉伯语等从右到左的文字有问题时，外面包 `<View>`，试试 `flex-start/flex-end`。
+            6. `fontStyle` 只有 `normal/italic`。要下划线、删除线，可包一层 `<View>`，加节点用 absolute 模拟。
 
                 ```jsx
                 <View>
@@ -197,7 +197,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                 </View>
                 ```
             7. `numberOfLines`设置会影响最大高度，文字排版几行才有几行的高度。
-            8. `lineHeight`最好大于`fontSize`某个值（如：某些默认字体下`lineHeight`大于等于1.2倍`fontSize`），否则可能会导致行高不够裁切文字。
+            8. `lineHeight` 太小会裁字。按字体留余量，e.g. 某些默认字体至少要 `fontSize` 的 1.2 倍。
 
                 >与CSS类似：
                 >
@@ -334,19 +334,19 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
             当**元素挂载**或者**布局改变**时被调用。返回节点实时的：宽高（`width`、`height`）、距离父级顶部(0,0)距离（`x`、`y`）。
 
             1. 若所有组件都套上`onLayout`，则可以滚动到指定组件位置和判断组件是否"曝光"。
-            2. `onLayout`是异步的，并且可能触发时间比较慢，在组件渲染完毕之后上百毫秒（250ms？）才触发，也不一定按照排列顺序触发（如前面的组件比较复杂等原因）。
+            2. `onLayout` 异步触发，可能比渲染晚几百毫秒（250ms？）。前面组件复杂时，还可能后面的先触发。
             3. 业务中解决问题，可以在节点内层或外层嵌套一层`<View>`并利用它的`onLayout`。
         6. `<ListView>`
 
             1. 改变渲染内容后（除了`onEndReached`触发之外）有时无法再触发`onEndReached`
 
                 （除了`onEndReached`触发之外）改变渲染内容时，改变`<ListView>`的`key`属性。
-            2. `getRowType`返回类型根据版本会有不同，旧版SDK（[@hippy/react](https://www.npmjs.com/package/@hippy/react)）需要字符类型，新版SDK需要数字类型。
+            2. `getRowType` 返回值看版本。旧版 SDK（[@hippy/react](https://www.npmjs.com/package/@hippy/react)）要字符串，新版要数字。
 
                 >会在客户端层面报错（非前端层面，因此safari不报错），类似：`Error setting property 'type' of ListViewItem with tag #153: JSON value '0' of type NSNumber cannot be converted to NSString`。
             3. `renderRow`不支持横向排列、不足换行的方案（~~`flexDirection: 'row'`~~、~~`flexWrap: wrap或wrap-reverse`~~）。
-            4. Android若第一次渲染内容无法达到底部，则不会触发 ~~`renderRow`~~、无法正确触发加载逻辑；iOS可能会多次触发`renderRow`。
-        7. `<ScrollView>`、`<ListView>`的滚动事件，需要`onMomentumScrollEnd`（非用户触发的滚动结束）和`onScrollEndDrag`（用户触发的滚动结束）配合使用
+            4. Android 首次渲染内容够不到底部，可能不触发 `renderRow`，导致加载失败。iOS 可能触发多次。
+        7. 判断 `<ScrollView>`、`<ListView>` 滚动结束，要一起听 `onScrollEndDrag`（松手）和 `onMomentumScrollEnd`（惯性滚动结束）。
         8. `<ScrollView>`
 
             1. 配合使用`contentContainerStyle`（在内层的内容容器生效）和`style`（在外层容器生效）
@@ -358,7 +358,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                         1. `style`是`<ScrollView>`自身外层的的样式，设置`flex: 1`占满其父级剩余空间。
 
                             Android的`borderRadius`有问题。
-                        2. `contentContainerStyle`是`<ScrollView>`内部包裹一层的样式，设置`flexGrow: 1`可以使子项占满父级剩余空间并且正常滚动（或更差方案：若小于一屏则设置`flex: 1`；若大于一屏则不额外设置），可以无脑都加上这个样式设置。
+                        2. `contentContainerStyle` 管 `<ScrollView>` 的内层容器。设 `flexGrow: 1`，内容少就撑满剩余空间，多了照常滚动。也可只在不足一屏时设 `flex: 1`，但得自己判断高度。
 
                         ><details>
                         ><summary>e.g.</summary>
@@ -408,8 +408,8 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                         >```
                         ></details>
 
-                        3. `horizontal={true}`横向滚动的左右间距问题，用 ~~`style`~~ 或 ~~`contentContainerStyle`~~ 不能达到预期效果的，尝试在子项中进行设置。
-                    2. `<ScrollView>`转换为`<View>`时注意是否有`contentContainerStyle`，若有，则可能需要嵌套`<View>`
+                        3. `horizontal={true}` 时，`style` 或 `contentContainerStyle` 调不出左右间距，试着给子项加。
+                    2. `<ScrollView>` 换成 `<View>` 时，原来有 `contentContainerStyle` 就可能还要嵌一层 `<View>`。
 
                         ><details>
                         ><summary>e.g.</summary>
@@ -464,7 +464,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                   )
                 }
                 ```
-            3. 有些SDK会给`<ScrollView>`默认设置`flex: 1`效果，可在外部加一个`<View>`节点限制来规避（或设置`flex: 0`，但未成功）
+            3. 有些 SDK 的 `<ScrollView>` 默认 `flex: 1`。可在外面包 `<View>` 限制尺寸（我试过 `flex: 0`，没成功）。
             4. 实现随着内容高度变化而自适应滚动或不滚动
 
                 ```jsx
@@ -570,7 +570,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
             >`false && 「组件或嵌套组件」`因为一直都是`false`，所以不会有额外的空`<Text>`出现，直接忽略本句渲染。
 
-            用三元运算符替换：`「变量名」 ? 「组件或嵌套组件」 : null`（`「变量名」`的`true/false`切换时，仅新增/删除`「组件或嵌套组件」`，不会有额外的空`<Text>`出现替换）
+            换成 `「变量名」 ? 「组件或嵌套组件」 : null`，切换时只增删组件，不会多出空 `<Text>`。
         17. 没有类似.html的DOM结构，不能动态向根节点插入内容，只能按照组件结构插入组件（`new Hippy`的`entryPage`）
         18. 每个组件（包括`<Text>`）都是块状的，不能像H5那样内联展示。但可以用如下方式制作类似`inline-block`的文字，支持不同颜色、换行、事件。
 
@@ -597,7 +597,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
         19. 列表项目曝光
 
             1. 若是`<ListView>`，则用`onAppear`或`onWillAppear`判断某子节点是否曝光。
-            2. 若是`<ScrollView>`（`<ListView>`也同理），则用`onLayout`按顺序记录每个子节点的宽高，然后 父级`onScroll`的滚动距离 与 父级宽高、各子节点宽高 的关系。
+            2. `<ScrollView>`、`<ListView>` 用 `onLayout` 按位置记录各子节点宽高，再结合父级尺寸和 `onScroll` 的滚动距离判断。
         20. 制作swiper
 
             1. 最基本的滑块
@@ -652,7 +652,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                     ></details>
 2. 模块
 
-    >[模块文档](https://hippyjs.org/#/hippy-react/modules)比较简单，更详细的用法在[demo](https://github.com/Tencent/Hippy/tree/master/examples/hippy-react-demo/src/modules)或[源码](https://github.com/Tencent/Hippy/tree/master/packages/hippy-react/src/modules)中。
+    >[模块文档](https://hippyjs.org/#/hippy-react/modules) 讲得少，具体用法看 [demo](https://github.com/Tencent/Hippy/tree/master/examples/hippy-react-demo/src/modules) 或 [源码](https://github.com/Tencent/Hippy/tree/master/packages/hippy-react/src/modules)。
 
     1. <a name="hippy-react-模块-动画组件"></a>动画组件
 
@@ -665,9 +665,9 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
             1. `Animation`针对一个属性的一个配置后的变化；`AnimationSet`针对一个属性的多个配置后的变化。
             2. 若需要多个属性同时变化，则多个属性的每一个都设置一个`Animation`或`AnimationSet`，同时触发。
 
-                多个动画、多个节点的主要问题是动画的协同，循环动画尤其需要处理**等待动画全部结束后再同时开始全部新的动画**。不能直接依赖（不准确、无法预料的）`setTimeout`和动画计时。
+                多节点循环动画要**等这一轮全结束，再一起开始下一轮**。靠 `setTimeout` 估时容易跑偏。
             3. 组件重新渲染不会导致其设置的值无效。
-            4. 已经运行的`Animation`不能再被初始化（同理销毁过的也不能再用）；`AnimationSet`配置里是`new Animation`，因此也不能再次使用已经运行过的`AnimationSet`配置。
+            4. 跑过或销毁的 `Animation` 不能重新初始化。`AnimationSet` 配置里也有 `new Animation`，用过就得重建。
 
             - 有效执行顺序：
 
@@ -1156,15 +1156,15 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                 1. `width: (Dimensions.get("window").width - 固定宽度) / 几个物品`
                 2. `height: (设计稿此物体高 / 设计稿此物体宽) * 前面的width`
 
-        >若是`position: "absolute"`要占满全屏且父级已占满全屏（高满屏或宽满屏），则可以用`top: 0; bottom: 0;`替代`Dimensions.get("window").height`，`left: 0; right: 0;`替代`Dimensions.get("window").width`。
+        >父级已满屏时，`position: "absolute"` 的子级设 `top: 0; bottom: 0;` 就能撑满高度，`left: 0; right: 0;` 撑满宽度，省得读 `Dimensions.get("window")`。
 
         - Tips（bug？）
 
-            1. （Android全面屏手机）`Dimensions.get('window').height`或横屏的`Dimensions.get('window').width`有可能会自动减少StatusBar的高度。
+            1. Android 全面屏的 `Dimensions.get('window').height`（横屏看 `width`）可能扣掉状态栏高度。
 
-                >（React Native问题）市场上大多数的Android全面屏手机，一般都是以 刘海屏、水滴屏、挖孔屏 等异形屏的形式存在。屏幕在显示UI界面时，顶上的挖孔部分一般都是作为 状态栏 的形式存在。这其中的一些机型，在计算`Dimensions.get('window').height`时不将状态栏计算进去，但在实际渲染界面时又把状态栏作为可视区域。
+                >React Native 也碰到过。刘海、水滴、挖孔区域通常在状态栏，有的机型算窗口高度时扣掉了，实际页面却能画到那儿。
 
-                （网上较多是根据`Dimensions.get('window').height/Dimensions.get('window').width`比值判断出需要处理的Android全面屏，再一刀切加上StatusBar的高度。我感觉不妥，）需要更多地利用flex布局而不是~~确定尺寸~~的布局，或在最外层满屏的`<View>`上用`onLayout`异步获得渲染出的满屏高宽。
+                网上有按窗口高宽比识别全面屏、统一加回状态栏高度的做法，我觉得不妥。尽量用 flex 布局。确实要尺寸，在最外层满屏 `<View>` 上用 `onLayout` 异步拿实际宽高。
     7. `ImageLoaderModule`
 
         对远程图片进行相应操作：获取图片大小、预加载图片。
@@ -1207,7 +1207,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
         4. 使用
 4. 与Native通信方式（`桥协议`、JSI）：`import { callNative, callNativeWithPromise } from "@hippy/react"`
 
-    >通用的，H5与Native通信方式：[`桥协议`或`自定义URL Scheme` + WebView提供给Native调用的全局回调函数（或匿名函数）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/Hybrid前端开发/README.md#native提供给hybrid宿主环境webview)。
+    >通用的，H5与Native通信方式：[`桥协议`或`自定义URL Scheme` + WebView提供给Native调用的全局回调函数（或匿名函数）](../Hybrid前端开发/README.md#native提供给hybrid宿主环境webview)。
 5. 手势系统（点击事件、触屏事件）
 
     所有组件（或自定义组件）均支持监听手势系统（点击事件、触屏事件）。
@@ -1271,7 +1271,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                 1. `true`：
 
                     1. 拦截所有手势事件（点击事件+触屏事件）。
-                    2. 若父级组件在设置`onInterceptTouchEvent`为`true`之前，子级组件已经在处理触屏事件，则子级组件将收到一次`onTouchCancel`回调（如果子控件有注册该函数）。
+                    2. 子组件已经在处理触摸，父级才设 `onInterceptTouchEvent={true}`，子组件会收到一次 `onTouchCancel`（若已注册）。
                 2. `false`（默认）：不拦截
             2. `onInterceptPullUpEvent`（貌似还未实现？）
         4. 事件穿透
@@ -1311,14 +1311,14 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
         tips：注意部分手机（部分Android机已复现）一进页面必然调用`onSizeChanged`事件。
 7. 样式
 
-    >1. Hippy的还原设计稿方案，与客户端的方案基本一致：[适配布局（与设计师协作思路）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/还原设计稿/README.md#适配布局与设计师协作思路)。
+    >1. Hippy的还原设计稿方案，与客户端的方案基本一致：[适配布局（与设计师协作思路）](../还原设计稿/README.md#适配布局与设计师协作思路)。
     >2. [React Native样式](https://reactnative.dev/docs/style)的子级。
     >3. 注意属性值要求是`Number`还是`String`，要严格遵守，不能互换。
     >4. 部分属性仅支持部分组件。如：`backgroundImage`仅支持`<View>`、不支持 ~~`<Text>`~~。
 
     1. 长度单位
 
-        无单位、数值型（`Number`）。含义是dp或pt。不支持：~~百分比~~、~~任何单位（`px/em/rem/vw/vh`）~~。（部分机型）支持小数点、不取整。
+        尺寸写无单位的数字（`Number`），表示 dp 或 pt。这里不支持百分比、`px/em/rem/vw/vh`。部分机型支持小数，不取整。
 
         - 1px或小数点长度：
 
@@ -1423,7 +1423,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
         仅支持flex（，所以省略 ~~`display: flex`~~，所有组件全都只能是`flex`）。
 
-        >与CSS的[flex](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/弹性盒子（Flexbox）.md#flex语法)略有不同。
+        >与CSS的[flex](../HTML+CSS学习笔记/弹性盒子（Flexbox）.md#flex语法)略有不同。
 
         1. Flex容器
 
@@ -1435,7 +1435,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
                 项的排布顺序。
 
-                >与CSS的表现不同，也没有 ~~`alignContent`~~ 配合。还是只能配合`justifyContent`、`alignItems`使用。`minHeight`会作用于`flexWrap`换行的每一行（`height`、`maxHeight`不会）。
+                >这里没有 `alignContent`，只能配合 `justifyContent`、`alignItems`。`flexWrap` 换行时，`minHeight` 作用到每行，`height`、`maxHeight` 不会。
             3. `justifyContent`：子项在主轴上的对齐方式（与轴的方向有关）。
 
                 >与CSS的`justify-Content`表现一致。
@@ -1469,7 +1469,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                     >CSS的`flex-grow: 0`和`flex-shrink: 1`的默认表现。
                 >子项铺满父级的主轴剩余空间：`flex: 1`；子项扩充满父级的侧轴：`alignSelf: 'stretch'`。
 
-            >多个项：若都设置`flex: 1`（无论各项内容不一），则所有项占用空间大小均**一致**。若都设置`flexGrow: 1`，则各项先按照自己内容大小占据不同大小空间，再对剩余空间进行拉伸（各项所占空间**不一致**）。
+            >都设 `flex: 1`，各项**一样大**。都设 `flexGrow: 1`，先各占内容大小，再平分剩余空间，最后**不一定一样大**。
 
             2. `flexGrow`：伸缩项目扩展的能力。
 
@@ -1482,12 +1482,13 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
                 >与CSS的`flex-shrink`表现一致。
 
-                - 父级`flexShrink: 1` + 子级`flex: 1`，可以实现：内容不够则收缩至实际高度/宽度；内容最大高度/宽度不超过外层flex: 1拥有的最大高度/宽度
+                - 父级 `flexShrink: 1`，子级 `flex: 1`。内容少就收缩到实际尺寸，多也不超过外层 `flex: 1` 分到的空间。
 
                     ```jsx
                     <View>
                       <View style={{ flexShrink:1}}>
-                        <Text style={{ flex: 1 }}>  // 也可以是<ScrollView>等 会变化的内容
+                        {/* 这里也可以换成ScrollView等高度会变化的内容 */}
+                        <Text style={{ flex: 1 }}>
                           自适应的内容
                         </Text>
                       </View>
@@ -1544,7 +1545,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
             1. `'relative'`（默认）
             2. `'absolute'`
 
-                1. 起点：从父级`border`之内开始计算（父级的`margin`、`padding`不影响子级`absolute`位置相对父级位置）；从本身的`margin`开始计算。
+                1. 从父级 `border` 内沿量到子级 `margin` 外沿，父级 `margin`、`padding` 不改变这个相对起点。
 
                     >与CSS表现一致。
 
@@ -1574,7 +1575,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
                     </View>
                     ```
-            - 若要制作全局定位（如：全屏居中、贴底部、贴顶部、等）的组件，因为`'absolute'`仅针对父级 且 Android子级不能超出父级（强制`'hidden'`）的限制，则其父级必须是占满上下左右全屏（视情况而定），但不要求是最外层元素。
+            - 全屏居中、贴顶、贴底时，父级要在相应方向撑满屏幕，不一定是最外层。因为 `absolute` 相对父级定位，Android 还会裁掉超出父级的部分。
         2. `top`
         3. `right`
         4. `bottom`
@@ -1585,11 +1586,11 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
         1. `0`（默认）
 
-            >（与CSS的[层叠上下文](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#层叠上下文stacking-context)略有不同）可以理解为：Hippy中任何一个组件，都形成层叠上下文且默认层叠顺序为`0`。因此层叠顺序仅在兄弟节点就确定了，不是兄弟节点无法改变堆叠顺序。
+            >和 CSS 的 [层叠上下文](../HTML+CSS学习笔记/README.md#层叠上下文stacking-context) 略有不同。可以把每个 Hippy 组件都看成独立的层叠上下文，默认层叠顺序为 `0`。只有兄弟节点能直接比前后。
         2. `「整数」`
     10. `overflow`
 
-        >`overflow`只有2个属性值，没有CSS的 ~~`scroll`~~，除了拥有滚动效果的组件（`<ScrollView>`、`<ListView>`、`<RefreshWrapper>`、`<ViewPager>`）之外，其他组件都不支持组件内滚动。
+        >`overflow` 只有两个值，没有 CSS 的 `scroll`。组件内要滚动，用 `<ScrollView>`、`<ListView>`、`<RefreshWrapper>`、`<ViewPager>`。
 
         子元素超过父容器的宽度/高度后的显示情况。
 
@@ -1598,12 +1599,12 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
             1. Android机型
 
-                1. 大部分子级元素一定会被父级元素截断（就像：父级元素固定`overflow: 'hidden'`不可改变），但是部分客户端组件还是需要父级设置`overflow: 'hidden'`才截断。
+                1. 父级通常会裁掉超出的子级。少数客户端组件要显式设 `overflow: 'hidden'` 才裁。
 
                     因此若需要做超过父级的节点，则必须往上不断提升该节点。
                 2. 但对于`border`等，父级还是需要`overflow: hidden`才能不被子级盖住。
 
-                - 若第一个子级设置`marginLeft: -x`或最后一个子级设置`marginRight: -y`，想要父级不掩盖子级，则可以设置父级`paddingLeft: x`或`paddingRight: y`。
+                - 首项 `marginLeft: -x` 或末项 `marginRight: -y` 被裁，给父级补 `paddingLeft: x` 或 `paddingRight: y`。
     11. 背景
 
         >不能直接 ~~`background`~~，无效果。
@@ -1666,7 +1667,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
             - Tips（bug？）
 
                 1. Android用这种单独设置的属性会导致`overflow: 'hidden'`有问题。
-                2. Android的`<LinearGradientView>`（nativeName="LinearGradientView"）对这种单独设置的属性支持不好（无效），可以统一在外层设置这种单独设置的属性+`overflow: 'hidden'`（上一条说这样也还会有问题）。
+                2. Android 的 `<LinearGradientView>`（nativeName="LinearGradientView"）单独设某个角也可能无效。移到外层配合 `overflow: 'hidden'` 试试，仍要留意上一条的问题。
                 3. iOS若最终设置的4个角值不同，则导致`backgroundColor`渲染问题。应避免使用这些单独设置的属性：
 
                     1. 切图处理
@@ -1793,7 +1794,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
     组件属性`accessible`、`accessibilityLabel`。
 
     1. ~~（因为兼容性，）尽量在原本就有事件的组件上增加无障碍属性，不要提升无障碍属性到祖先级组件。~~
-    2. 若需要聚焦焦点到父级，则尝试把子级的`<Text>`全部设置`accessible={false}`（若还有其他内容能被选中，则在这些内容上也设置`accessible={false}`），然后在父级统一设置无障碍内容。
+    2. 想让读屏焦点落在父级，给子级 `<Text>` 和其他能选中的内容都设 `accessible={false}`，无障碍说明统一写在父级。
     3. Tips（bug？）
 
         1. Android：
@@ -1806,7 +1807,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
         2. iOS：
 
             1. `<Text>`不需要加`accessible`、`accessibilityLabel`（可以设置`accessible={false}`关闭）；其他组件需要加`accessible`、`accessibilityLabel`。
-            2. 父级`accessible={true}`，就不会再选中子级的`accessible`（但是可以阅读出所有子级的`accessibilityLabel`内容）。
+            2. 父级设 `accessible={true}` 后，子级不再单独选中，但仍能读出各自的 `accessibilityLabel`。
 9. 异常捕获
 
     >类似Node.js或浏览器。
@@ -1830,9 +1831,9 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 ### hippy流程和优化（前端）
 1. 总流程与优化：
 
-    下载JS bundle（**webpack压缩优化**）、初始化JS引擎（**多JS引擎、复用JS引擎优化**） -> [JS引擎](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/基础知识.md#js引擎)V8/JSC执行JS bundle（**webpack按需加载优化；尝试JS引擎切换成Facebook开发的Hermes优化**） -> 创建Root View，首帧 -> 前端框架虚拟DOM通过Native Renderer翻译成Native组件上屏，首屏（**前置后台请求优化；运行时优化**） -> 客户端与JS通过JSI、Bridge通信（**自绘引擎引入优化**）
+    下载 JS bundle、初始化 [JS引擎](../前端内容/基础知识.md#js引擎) → V8/JSC 执行 bundle → 创建 Root View（首帧）→ Native Renderer 把虚拟 DOM 转成终端组件上屏（首屏）→ JS 通过 JSI、Bridge 和客户端通信。
 
-    >针对优化后1秒内的首屏。JS bundle压缩包大小：150kb；JS bundle大小：500kb。JS bundle压缩包下载时间：100ms至300ms或预下载0；JS引擎初始化时间：150ms或不用初始化0；JS bundle执行时间：200ms至400ms；首屏后台请求：100ms至300ms。
+    >一次优化到 1 秒内的首屏，bundle 从 500kb 压到 150kb。下载 100～300ms（预下载后 0），引擎初始化 150ms（复用时 0），执行 200～400ms，首屏接口 100～300ms。能并行的时间别重复算。
 2. <details>
 
     <summary>3层架构</summary>
@@ -1842,28 +1843,28 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
     1. 上层：UI（JS）层，Hippy-React或Hippy-Vue负责驱动UI指令生成
     2. 中层：[C++的HippyCore](https://hippyjs.org/#/structure/core)负责抹平平台差异性、提供高性能模块
 
-        1. 部分模块实现JSI：JS环境中直接插入函数、类等方式，JS使用这些函数或方法，可以直接访问C++代码，直接共享JS和C++运行环境和数据，提供了非常高的JS和终端通信性能（节省bridge的先序列化后异步通信的耗时）。e.g. 定时器、日志模块。
+        1. 定时器、日志等部分模块用 JSI。把函数、类注入 JS 环境，JS 就能直接调 C++、共享数据，省掉 Bridge 序列化和异步传输的耗时。
 
             ![hippy图](./images/hippy-bridge.png)
-        2. 其他模块依然还是bridge
+        2. 其他模块仍走 Bridge。
     3. 渲染层：Android/iOS负责提供终端底层模块、组件、并与布局引擎通信。
     </details>
 3. 尝试优化点
 
     1. 请求层优化
 
-        1. 预请求后台数据，把JS业务代码中请求首屏数据的逻辑 前置到 客户端加载JS bundle时（客户端并行处理）
+        1. 预请求首屏数据，让客户端加载 JS bundle 时就发请求。
 
-            1. Native加载某个前端页面的URL时，若URL包含预请求参数（请求方法名、请求参数）则并行客户端发起请求、下载-执行JS bundle；
+            1. Native 打开页面，URL 带请求方法名和参数时，取数和下载、执行 JS bundle 并行。
 
-                >或URL包含预请求标志，具体请求参数在Hippy包里某个JSON文件中描述。暂不支持动态数据传递。
-            2. 客户端发起请求的结果存入客户端缓存，待前端通过bridge获取；
-            3. 前端获取后台数据：先bridge获取客户端缓存的后台数据（若客户端请求中则pending），若失败则再发起后台请求。
+                >也可在 URL 只带标志，把参数写进 Hippy 包的 JSON 文件。这样暂时传不了动态数据。
+            2. 客户端缓存请求结果。
+            3. 前端先通过 Bridge 取缓存。还在请求就等，失败才自己再请求。
 
                 >~~`Promise.any(bridge获取客户端缓存的后台数据, 发起后台请求)`（会有后台请求2次的问题）~~
     2. JS bundle包加载耗时优化
 
-        >低端机执行JS bundle会随着文件增大而耗时增加更明显（短板效应严重），特别依赖包体积减少。
+        >包越大，低端机执行 JS bundle 越慢，先看包体积。
 
         1. webpack优化
 
@@ -1927,36 +1928,36 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
                       })
                     ```
                     </details>
-            2. [tree shaking](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/webpack学习笔记/README.md#tree-shaking)、压缩
+            2. [tree shaking](../webpack学习笔记/README.md#tree-shaking)、压缩
             - 利用[webpack-bundle-analyzer](https://github.com/webpack-contrib/webpack-bundle-analyzer)分析包体积
-        2. 尽量用CDN图片，谨慎合理使用base64图片（小图可以用base64，考虑减少请求数量和增加少量文件大小）
+        2. 图片优先走 CDN。小图用 base64 能少发请求，代价是包变大。
 
             - <details>
 
                 <summary>CDN图片也可以考虑预请求静态资源</summary>
 
-                1. 方案一：类似「H5的`<link rel="preload/prefetch">`」，在JS执行开始时调用hippy自带的预加载图片能力：`ImageLoaderModule.prefetch(地址)`。可以在构建阶段收集后加入构建结果代码开头。
-                2. 方案二：类似「预请求后台数据」，构建出资源列表，让客户端加载JS时替前端预请求静态资源。
-                - 不处理：客户端会有统一图片缓存功能。若图片加载不是瓶颈则不用额外考虑，避免加重系统复杂度和负担。
+                1. 像 H5 的 `<link rel="preload/prefetch">`，JS 一开始就调 `ImageLoaderModule.prefetch(地址)`。可在构建时收集地址，把调用插到产物开头。
+                2. 构建时生成资源列表，客户端加载 JS 时并行请求图片。
+                - 客户端已有图片缓存。加载图片不慢，就省掉预请求。
                 </details>
         3. 考虑后台数据传输依赖的打包解包的裁剪优化
     3. JS Bundle运行时
 
-        >优先优化对性能影响大、导致瓶颈的部分：本地测试，利用客户端性能工具（如：Perfdog）；大盘数据，利用性能监控基建。
+        >先找瓶颈。本地用 Perfdog 等客户端工具，线上看性能监控。
 
         1. 优化不可见内存
 
-            移除非可见区域的视图内容（内存空间节省导致切换区域后重新渲染，低端机需要综合上屏时间进行取舍）。
+            移除不可见区域的视图能省内存，切回来得重新渲染。低端机还要看上屏时间。
         2. 避免组件层级过多导致渲染层级过深（内存占用）
         3. 避免复杂渲染（帧率下降、GPU占用率高）
 
-        >关注 背景、圆角、裁剪（`overflow: hidden`）、描边 样式，在iOS（可能导致[iOS离屏渲染](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/程序员的自我修养/README.md#ios的离屏渲染)）、Android都会导致GPU占用过高。
+        >背景、圆角、裁剪（`overflow: hidden`）、描边都可能拉高 iOS、Android 的 GPU 占用，iOS 还要看 [iOS离屏渲染](../程序员的自我修养/README.md#ios的离屏渲染)。
 
         4. 长列表`<ListView>`优化
 
-            >`<ListView>`的视图复用只体现在终端视图上，前端的视图描述（虚拟Dom、渲染树等）没有实现复用，大量的列表依然会在前端维持着大量的数据，导致内存占用、阻塞与终端交互。
+            >终端复用了行，JS 仍在维护整张列表的虚拟 DOM。
 
-            解决：可以利用类似`<ul nativeName="RapidListView" dataSource="数据"><li nativeName="RapidListViewItem">{模板}</li></ul>`，通过前端分离数据源和视图模板（前端不进行渲染，改成只传递 数据和模板 给Native），省去前端渲染列表的虚拟dom开销、减少与终端交互的数据量。
+            列表太长时，试试前面 `RapidListView` 的写法。只给 Native 传数据和模板，省掉 JS 逐行渲染，也少传数据。
         5. 图片资源过大过多导致内存、GPU消耗太多，考虑用小图、裁剪图或压缩图。
         6. 动画性能问题，需要特别测试验证（帧率、内存、GPU、）
 
@@ -1964,23 +1965,23 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
             动画组件（`Animation`、`AnimationSet`）、Lottie组件。
 
-            >关注lottie动画导致的GPU占用率过高：若lottie动画中使用了旋转和透明度变化则会导致GPU消耗增加；若lottie动画中的层级过复杂、蒙层较多则会增加渲染负担。需要和设计同学沟通。
+            >Lottie 里旋转、透明度变化会增加 GPU 消耗。层级深、蒙层多也加重渲染负担，可以和设计同学一起精简。
         7. 预渲染
 
             1. 骨架屏
             2. 提前通知Native渲染无法交互的UI，然后并行渲染真实UI后上屏替换（有待斟酌）
 
-        - [网站性能优化](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/前端内容/README.md#网站性能优化)-JS代码性能优化（JS通用）
+        - [网站性能优化](../前端内容/README.md#网站性能优化)-JS代码性能优化（JS通用）
 
     - Native层优化
 
         1. 一级页和部分高优先级页面考虑作为APP的内置包，随版本发布。
         2. JS引擎初始化耗时优化
 
-            1. 预加载：每次使用一个Hippy实例时，都会预先创建另一个JS引擎，等待下一次打开Hippy页面时直接使用、不需要等待JS引擎初始化（总是保持有一个空闲的JS引擎等待被使用）
+            1. 预加载。用掉一个 Hippy 实例就预建一个空闲 JS 引擎，下次打开页面直接用。
 
-                >引擎池会越来越多，除非页面被关闭，节省了引擎加载耗时，但提高了内存。
-            2. 复用：利用V8引擎的单引擎多context（上下文）方式进行业务隔离（不用创建过多引擎，依然可以业务隔离）。
+                >页面一直不关，引擎池就会越积越多。省了初始化时间，多占内存。
+            2. 复用。一个 V8 引擎开多个 context（上下文），既能隔离业务，又少建引擎。
         3. JS引擎切换成[Hermes](https://github.com/facebook/hermes)（[ˈhɜrmiz]）
         4. 引入自绘引擎[skia](https://github.com/google/skia)
 
@@ -1991,7 +1992,7 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
 
 1. 同时支持 React 和 Vue 两种前端主流框架
 
-    和Web接近的开发体验。支持产出虚拟DOM的框架都能够在客户端渲染。做了一层ui指令封装、对终端功能、协议进行封装，抹平差异。
+    Hippy 封装 UI 指令和终端协议，把虚拟 DOM 交给客户端渲染，写法接近 Web。
 2. 支持同构到H5页面
 
     虚拟DOM通过`@hippy/react-web`渲染到H5页面。
@@ -2000,12 +2001,12 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
     渲染性能比React Native更好。
 6. 包体积
 
-    更轻量，更小的安装包。打出的JS bundle包体积也更小，只有React Native的一半左右（官网图）。
+    安装包更小。按官网那组对比图，JS bundle 约是 React Native 的一半。
 - 其他
 
-    1. 优化JSI数据传递效率，有效提升 JS 前端代码和终端的通讯性能。
+    1. JSI 减少 JS 和终端之间的数据传递开销。
 
-        直接通过 C++ 开发的模块直接插入JS引擎中运行，绕过了前终端通讯编解码的开销。
+        C++ 模块直接注入 JS 引擎，省掉通信时的编解码。
     2. 把部分Native层的逻辑，前置到中间的C++层
 
         1. Hippy实现高性能自绘，c++重写canvas
@@ -2014,10 +2015,10 @@ hippy-react是基于React的官方自定义渲染器react-reconciler重新开发
         和 React Native 的 PanResponder 不同，Hippy 的手势事件可以应用于任何一个组件上，更加接近浏览器的实现。
     4. 样式
 
-        hippy不支持百分比，是标准盒模型，默认（且不能更改）是`box-sizing: border-box`，Flex布局默认（且不能更改）是`display: fex`。
+        这里的 Hippy 不支持百分比，固定用 `box-sizing: border-box` 和 `display: flex`。
     5. 动画
 
-        Hippy通过将动画方案一次性下发给终端实现了更好的动画性能；React Native的动画模块是由前端通过定时器驱动，存在大量前终端通讯。
+        Hippy 一次把动画方案交给终端。这里对比的是 React Native 用 JS 定时器驱动动画的做法，后者要频繁和终端通信。
 
 - [hippy官网](https://hippyjs.org/#/)对比RN的优势：
 

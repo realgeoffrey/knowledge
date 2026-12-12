@@ -54,30 +54,30 @@
 ><details>
 ><summary>每一帧耗时</summary>
 >
->1. 为了视觉上连贯，浏览器对每一帧画面的所有工作需要在16ms（1000ms / 60f ~= 16.66ms/f）内完成。
->2. 渲染画面时，浏览器需要进行一些流程工作：渲染队列的管理、渲染线程与其他线程之间的切换等。因此一帧中花费在像素渲染管道（JS -> Style -> render tree）的时间要控制在10至12ms内，再余出4至6ms进行流程工作。
->3. 一帧画面理想的耗时组合为：`16ms = 3~4ms的JS代码 + 7~8ms的渲染工作 + 4~6ms的流程工作`。
+>1. 以 60 帧/秒算，一帧只有约 16.67ms（1000ms / 60）。
+>2. 浏览器管理渲染队列、切换线程要留 4～6ms，JS 和渲染尽量控制在 10～12ms。
+>3. e.g. JS 3～4ms，渲染 7～8ms，其余留给浏览器。
 ></details>
 
 1. 像素渲染管道：
 
     `CSS/JS` -> `requestAnimationFrame` -> `Style（计算样式）` >> `Render Tree（渲染树）`：`Layout（布局）` -> `Paint（绘制）` -> `Composite（渲染层合并）` -> `requestIdleCallback`（若当前帧还有剩余时间）
 
-    >Render Tree：改变前一个步骤需要后一个步骤也做出处理，所以若能够仅处理越后面的步骤，对性能耗费越少。
+    >前一步变了，后面往往要跟着重做。能从越靠后的步骤开始，工作就越少。
 
     ![浏览器每一帧](./images/one-frame.png)
 
     1. `CSS/JS`：
 
-        使用CSS（动画：`animation-@keyframes`、`transition`）或JS或Web Animation API，实现视觉变化效果。
+        用 CSS（`animation` + `@keyframes`、`transition`）、JS 或 Web Animation API 改变画面。
 
-        >1. JS动画（命令式）比CSS动画（说明式）消耗多一些资源，浏览器会对CSS动画自动进行优化。
+        >1. JS 动画是命令式，通常多花些资源。CSS 动画是声明式，浏览器可以自动优化。
         >
         >    1. CSS的`animation`相关事件：
         >
         >        `animationstart`、`animationend`、`animationcancel`、`animationiteration`
         >    2. CSS的`transition`相关事件：`transitionend`
-        >2. 动画其实就是按某种顺序、**平滑**地修改样式：如：颜色、大小、间距、`transform`等。
+        >2. 动画就是按顺序**平滑**地改颜色、大小、间距、`transform` 等样式。
     2. `Style`：
 
         根据CSS选择器，生成完整的CSSOM。
@@ -88,12 +88,12 @@
 
         >耗费性能最大的工作。
 
-        填充像素的过程。包括绘制文字、颜色、图像、边框、阴影等，也就是DOM所有的可视效果。一般来说，这个绘制过程是在多个层（composite layers）上完成。
+        把文字、颜色、图片、边框、阴影等画成像素，通常分多层（composite layers）绘制。
     5. `Composite`：
 
-        在每个层（composite layers）上完成绘制过程后，浏览器会将所有层按照合理的顺序合并成一个图层再显示。
+        各层画完，浏览器按顺序合成一幅画面。
 
->第一次确定节点的大小和位置是`Layout`，随后对节点大小和位置的重新计算是`reflow`。同理`Paint`与`repaint`。
+>初次算大小和位置叫 `Layout`，重新算叫 `reflow`。初次绘制叫 `Paint`，重画叫 `repaint`。
 
 2. `reflow`、`repaint`：
 
@@ -101,28 +101,28 @@
 
     1. `reflow`（重排）：
 
-        某个元素上执行动画时，浏览器需要每一帧都检测是否有元素受到影响，并调整它们的大小、位置，通常这种调整都是联动的。
+        动画改了布局，浏览器每帧都要检查哪些元素受影响，重新算大小和位置。
 
-        1. 当遇到reflow问题时，考虑调整JS代码书写。
-        2. 触发一个元素layout改变，几乎总是导致整个DOM都要reflow。
+        1. 遇到 reflow，先看 JS 有没有反复读写布局。
+        2. 改一个元素可能牵连整棵 DOM 树。
     2. `repaint`（重绘）：
 
-        浏览器还需要监听元素的外观变化，通常是背景色、阴影、边框等可视元素，并进行repaint。
+        背景色、阴影、边框等外观变了要重绘。
 
-        1. 当遇到repaint问题时，对于仅改变composite属性的元素，考虑单独提升到一个层（composite layers）中。
-        2. 浏览器不会始终repaint整个层（composite layers），而是智能地对DOM中失效的部分进行repaint。
+        1. 只改合成属性的元素，可考虑单独放一层。
+        2. 浏览器通常只重绘层里失效的区域。
     3. `composite`：
 
         每次reflow、repaint后浏览器还需要层合并再输出到屏幕上。
 
-    >那些容易忽略的**能引起布局改变的样式修改**，它们可能不产生动画，但当浏览器需要重新进行样式的计算和布局时，依然会产生reflow和repaint。
-3. 创建composite layers（层、渲染层、复合层），交由GPU处理（CPU不再处理）：
+    >即使没做动画，改到影响布局的样式也会触发回流、重绘。
+3. 创建 composite layers（层、渲染层、复合层），让 GPU 参与合成。
 
-    >GPU（图形处理器）是与处理和绘制图形相关的硬件，专为执行复杂的数学和几何计算而设计的，可以让CPU从图形处理的任务中解放出来，从而执行其他更多的系统任务。
+    >GPU（图形处理器）擅长图形涉及的数学和几何计算，能分担 CPU 的工作。
 
-    1. 强制普通元素提升到单独层的方法：
+    1. 提示浏览器把普通元素提升到单独一层
 
-        1. `will-change: ;`（现代浏览器，最佳方式）。
+        1. `will-change: transform;`（现代浏览器优先）。
         2. `transform: translateZ(0);`（hack方式）。
 
         >有些情况无法互相替代。
@@ -134,15 +134,15 @@
     3. 其他提升至单独层的方法：
 
         1. `transform 3D`或`perspective`。
-        2. 若有一个元素，它的兄弟元素在层中渲染，而这个兄弟元素的`z-index`比较小，则这个元素（不管是不是应用了硬件加速样式）也会被放到层中。
+        2. 下层兄弟节点已单独成层时，上面的元素即使没设硬件加速样式，也可能为了维持层叠顺序单独成层。
         3. 对自己的`opacity`做CSS动画或使用一个动画变换的元素。
         4. 拥有加速CSS过滤器的元素。
-        5. 元素有一个包含层的后代节点（换句话说，就是一个元素拥有一个后代元素，该后代元素在自己的层里）。
+        5. 某个后代节点已单独成层。
 
     >有时，虽然提升元素，却仍需要repaint。
-4. 动画性能最好、消耗最低的属性（必须自身元素已提升至单独层）：
+4. 动画优先改下面这些属性
 
-    对于以下属性修改，若元素自身被提升至单独层，则仅触发composite，否则触发paint -> composite。
+    元素单独成层后，改这些属性有机会只做 composite，省掉 paint。
 
     1. 位置：`transform: translate(xpx, ypx);`
     2. 缩放：`transform: scale(x, y);`
@@ -155,14 +155,14 @@
 
     1. 优化JS的执行效率
 
-        1. 把DOM元素的操作划分成多个小任务，分别在多个帧中去完成。
-        2. 不在连续的动画过程中做高耗时的操作（如：大面积reflow、repaint、复杂JS计算）。
-        3. 对于动画效果的实现，建议使用`requestAnimationFrame`（或[velocity动画库](https://github.com/julianshapiro/velocity)），避免使用~~setTimeout、setInterval~~。
+        1. DOM 操作拆成小任务，分几帧做完。
+        2. 连续动画期间避免大面积回流、重绘和复杂 JS 计算。
+        3. JS 动画用 `requestAnimationFrame`（或 [velocity动画库](https://github.com/julianshapiro/velocity)），少用 `setTimeout`、`setInterval`。
         4. 把耗时长的JS代码放到`Web Worker`中去做。
         5. 用操作class替代~~直接操作CSS属性~~。
     2. 缩小样式计算的范围和降低复杂度
 
-        1. 降低样式选择器的复杂度、提升[选择器性能](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#css选择器)。
+        1. 降低样式选择器的复杂度、提升[选择器性能](#css选择器)。
 
             ><details>
             ><summary>可以使用基于class的方式，如：BEM</summary>
@@ -170,14 +170,14 @@
             >1. `block-name__element-name--modifier-name--modifier-val`（[CSS-Tricks: BEM 101](https://css-tricks.com/bem-101/)）
             >2. `block-name__element-name_modifier-name_modifier-val`（[bem.info naming](https://bem.info/en/methodology/naming-convention/)）
             ></details>
-        2. 减少需要执行样式计算的元素的个数（随着元素递增而计算量线性递增）。
+        2. 少让无关元素跟着重算样式，元素越多，计算量越大。
     3. 避免大规模、复杂的layout与reflow
 
         1. 避免强制同步布局
 
             >强制同步布局（forced synchronous layouts）：使用JS强制浏览器提前执行layout。
 
-            实行**先读后写**原则：先批量读取元素样式属性（返回上一帧的值），再对样式属性、类名等进行写操作。
+            **先读后写**。先批量读属性，尽量复用上一帧的布局结果，再统一改样式、类名。
 
             ><details>
             ><summary>e.g.</summary>
@@ -202,9 +202,9 @@
         2. 避免布局抖动
 
             >布局抖动（layout thrashing）：快速多次进行强制同步布局。
-        3. 使用离线DOM操作样式完毕，再添加或替换到文档中；把文档中要操作的DOM设置为`display: none;`再操作样式，操作完毕后恢复复显示。
-        4. `position: absollute/fixed;`的元素reflow开销较小。
-        5. 使用[`flex`](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/弹性盒子（Flexbox）.md)布局（对于相同数量的元素、视觉外观，flex布局的时间更少）。
+        3. 在文档外改好 DOM 再插入或替换。也可先设 `display: none;`，改完再恢复显示。
+        4. `position: absolute/fixed;` 脱离普通流，可减少回流影响。
+        5. 使用[`flex`](./弹性盒子（Flexbox）.md)布局（对于相同数量的元素、视觉外观，flex布局的时间更少）。
     4. 简化绘制的复杂度、减小绘制区域
 
         合理划分层，动静分离，可避免大面积重绘。
@@ -215,10 +215,8 @@
         1. 只使用`transform/opacity`来实现动画效果。
         2. 用`will-change/translateZ`属性把动画元素提升到单独的层中。
         3. 避免滥用层提升、避免创建过多层（更多的层需要更多的内存和更复杂的管理）。
-        4. 使用3D硬件加速提升动画性能时，最好给元素增加一个`z-index`属性（改变层叠上下文的顺序），人为干扰层排序，可以有效减少Chrome创建不必要的层，提升渲染性能。
-
-            >若有一个元素，它的兄弟元素在层中渲染，而这个兄弟元素的`z-index`比较小，则这个元素（不管是不是应用了硬件加速样式）也会被放到层中。
-    6. 对用户输入、滚动事件进行[函数防抖](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS学习笔记/README.md#函数防抖函数节流)处理
+        4. 3D 硬件加速可能让 Chrome 多建层。试着调整 `z-index`，看能否减少多余的层。
+    6. 对用户输入、滚动事件进行[函数防抖](../JS学习笔记/README.md#函数防抖函数节流)处理
 
         >滚动会触发高频率重新渲染，scroll事件的处理函数也会被高频率触发。
 
@@ -246,13 +244,13 @@
 
         </details>
 
-    - 因为某些原因（参考：[如何在 Windows 上享受更棒的字体渲染  | 实用技巧](https://sspai.com/post/52557)），`微软雅黑`等字体在Windows进行Hint处理会导致模糊、笔画高低不平。
+    - Windows 给 `微软雅黑` 等字体做 Hint 时，可能出现模糊、笔画高低不平。[如何在 Windows 上享受更棒的字体渲染  | 实用技巧](https://sspai.com/post/52557)
 
         前端解决方案（避免Hint导致以上问题）：替换字体、提升`font-size`、去除粗体。如：微软雅黑，≥17px的粗体，≥14的非粗体。
 
-        >Hint：Windows对于低分辨率屏幕下字体显示进行的特殊处理，当**屏幕分辨率过低**或**字太小**不足以显示所有文字细节时，Windows会启动Hint让文字变得更清晰。
+        >**分辨率低**或**字太小**时，Windows 用 Hint 调整笔画，让字更清楚。
         >
-        >每个字体本身会带有一个GASP表，Windows的渲染引擎会根据这些GASP表来判断是否需要做处理。然而如果字体的GASP表不完善，就会让Hint误操作。
+        >是否调整要看字体里的 GASP 表。表不完善，反而可能调错。
 
 ### 水平居中、垂直居中
 1. 水平居中
@@ -493,12 +491,12 @@
             ```
 
 ### 自适应宽度布局
-1. [`flex`实现](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/弹性盒子（Flexbox）.md#flex布局实践)
+1. [`flex`实现](./弹性盒子（Flexbox）.md#flex布局实践)
 2. <details>
 
     <summary><code>float</code></summary>
 
-    >`float`节点：可以填补在**之后节点**的水平`margin`内（`padding`内不可以）；不可以填补在**之前节点**的水平`margin`内。
+    >`float` 能填进**后面节点**的水平 `margin`。后面的 `padding`、前面节点的水平 `margin` 都填不进去。
 
     1. 中间内容自适应，两边固定（中间内容最后加载）
 
@@ -606,17 +604,17 @@
 
     父`display: table;`，子`display: table-cell;`（子项会划分父级剩余空间）
 
-### [`flex`](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/弹性盒子（Flexbox）.md#flex语法)优雅解决布局、自适应问题
+### [`flex`](./弹性盒子（Flexbox）.md#flex语法)优雅解决布局、自适应问题
 1. 不使用`flex`导致不方便处理的问题：
 
     1. 栅格系统
-    2. [自适应宽度布局](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#自适应宽度布局)
-    3. [水平居中、垂直居中](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#水平居中垂直居中)
+    2. [自适应宽度布局](#自适应宽度布局)
+    3. [水平居中、垂直居中](#水平居中垂直居中)
 
-        >[图标和文字并排垂直水平居中](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/实现具体业务.md#图标和文字并排垂直水平居中)
-    4. [粘性页脚](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/实现具体业务.md#粘性页脚)
-    5. [多列等高](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/实现具体业务.md#多列等高)
-2. `flex`具体解决方案：[`flex`布局实践](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/弹性盒子（Flexbox）.md#flex布局实践)。
+        >[图标和文字并排垂直水平居中](./实现具体业务.md#图标和文字并排垂直水平居中)
+    4. [粘性页脚](./实现具体业务.md#粘性页脚)
+    5. [多列等高](./实现具体业务.md#多列等高)
+2. `flex`具体解决方案：[`flex`布局实践](./弹性盒子（Flexbox）.md#flex布局实践)。
 
 ### 组件样式使用方案（如：React、Vue）
 除了引入.css文件（或CSS预处理器文件）之外，其他支持：
@@ -625,7 +623,7 @@
 
     >可以与CSS预处理器配合使用。
 
-    构建期间修改组件要使用的样式类名，使其成为该组件特殊的类名而不会污染全局样式（当然也支持全局作用域的写法），额外支持选择器互相继承（composition）。
+    构建时给类名加上组件独有的标记，避免污染全局。也能写全局样式，或用 composition 组合其他类。
 2. CSS in JS/CSS-in-JS方案：
 
     CSS由JS生成而不是~~在外部文件（.css文件或CSS预处理器文件）中定义~~。
@@ -786,35 +784,21 @@
 
 ### Tips
 1. 限定布局宽度，让内容决定布局高度。
-2. `<a>`的属性`target="_blank"`，在一些浏览器中，无论`href`值是什么内容（包括`#`和`javascript:`）都会打开新页面。
-3. 在拥有`target="_blank"`的`<a>`中添加`rel="noopener"`或`rel="noreferrer"`。
+2. `<a target="_blank">`新开页面，能不能通过`window.opener`拿到原窗口？
 
-    >没有`target="_blank"`属性的新打开的页面和原页面不存在关系。
+    1. 现代浏览器默认带有`rel="noopener"`的效果，新页面中`window.opener === null`。需要保留这种联系时，可以显式写`rel="opener"`。
+    2. `window.open(地址, '_blank')`默认会保留`opener`。要断开这层联系，写`window.open(地址, '_blank', 'noopener')`。
 
-    1. 没有添加额外的`rel`属性的开启新窗口：
+    ><details>
+    ><summary>以前用Chrome任务管理器看的进程分配（未显式设置rel）</summary>
+    >
+    >![Chrome任务管理器图](./images/chrome-task-1.png)
+    >
+    >2个页面是否在同一个进程，由浏览器决定，不能根据有没有`opener`来判断。
+    ></details>
+3. 若还希望浏览器跳转时不带上来源地址，用`rel="noreferrer"`或`window.open(地址, '_blank', 'noreferrer')`。
 
-        1. 新页面将与原页面在同一个进程上运行，若执行开销大的JS，会互相影响性能。
-        2. 新页面可以通过`window.opener`访问原窗口对象，并使用`window.opener.location`改变原页面导航。
-
-        ><details>
-        ><summary>Chrome任务管理器展示：<code>target="_blank"</code>但未设置<code>rel</code></summary>
-        >
-        >![Chrome任务管理器图](./images/chrome-task-1.png)
-        ></details>
-    2. 添加额外的`rel`属性：
-
-        1. `rel="noopener"`的新窗口：
-
-            与原页面不在同一个进程、且`window.opener`返回`null`。
-
-            - 相同：`window.open(地址, '_blank', 'noopener')`。
-        2. `rel="noreferrer"`（不限于`target="_blank"`）：
-
-            >包含`rel="noopener"`。
-
-            （不在一个进程、且`window.opener`返回`null`，）http请求不发送`Referer`（`document.referrer`返回`''`）。
-
-            - 相同：`window.open(地址, '_blank', 'noreferrer')`。
+    >包含`noopener`的效果，另外HTTP请求不发送`Referer`，新页面的`document.referrer`为`''`。
 4. （SEO）对不想宣传的链接，在`<a>`中添加`rel="nofollow"`。
 
     ><details>
@@ -829,23 +813,23 @@
 
     1. 主流浏览器等于最外层子节点宽度。
     2. ie6等于所有子节点中最大的宽度。
-7. `inline`、`inline-block`的元素前可能有空隙（其实是行内标签前面的空白符，若拥有`font-size`之后便会有高宽），通过以下办法解决：
+7. `inline`、`inline-block` 之间的缝，常是标签间的空白符按字号占了宽度。
 
     1. 把`inline`、`inline-block`节点设置为`block`。
     2. 给父级节点设置`font-size: 0;`（可用此方法排查是否是空格造成的）。
-8. 页面是按照顺序加载资源，当且仅当有使用需求时才会去加载外部资源。
+8. 加载 CSS 文件时，不一定马上请求里面所有背景图。
 
-    已加载完成的CSS文件内有多个URL请求（`background`），但仅在页面节点要引用某个URL请求时（无论节点是否隐藏），才会去请求这个资源，而不是在加载CSS文件时就加载外部资源。可以用于监控用户行为（当用户某些操作导致展示背景时加载外部资源——外部资源可以是上报接口）。
+    浏览器通常等节点用到对应的 `background` 才请求 URL。可借这个请求上报用户操作，但节点隐藏时也可能加载，不能凭请求判断用户真看到了背景。
 9. 使用动态DOM加载，替代内容的`display: none;`（免去构建复杂的DOM）：
 
     1. `<script type="text/template"></script>`
     2. `<template></template>`
     3. `<textarea style="display:none;"></textarea>`
-10. WAP端页面或支持伪类的浏览器，能用`:before/after`的就不要添加标签（但是不要在`content`里加业务文字）。
-11. CSS的`content`不要放业务逻辑耦合的内容（如：`楼主`等业务逻辑词汇），可以放固定不变的交互逻辑的内容（如：`：`、`展开/收起`）。
+10. WAP 等支持伪元素的页面，用 `:before/after` 加装饰，少写标签。
+11. `content` 可放固定的 `：`、`展开/收起` 等。像 `楼主` 这样跟业务走的文字放在内容里。
 12. 单选`<input type="radio">`、多选`<input type="checkbox">`按钮开关自定义样式：
 
-    用`input:checked + 兄弟节点`操作选项选中与否的不同样式；可以隐藏`<input>`，点击在`<label>`上改变`<input>`的`:checked`状态（`<label>`的`for`绑定`<input>`的`id`），用自定义样式来制作单选框、复选框。避免使用JS。
+    用 `<label>` 的 `for` 关联 `<input>` 的 `id`。点击 label 就能切换选中状态。隐藏原控件外观，用 `input:checked + 兄弟节点` 画选中样式，不用 JS。
 13. 输入框仅输入数字的：
 
     1. `<input type="number" pattern="[0-9]*" onchange="处理函数">`
@@ -896,21 +880,16 @@
 
     1. 用绝对定位把内容设置在外部
 
-        不要把超出内容区域的绝对定位设置在`<body>`直接子级，而是设置在`<body>`下拥有`overflow: hidden;`的父级下。
+        超出内容区的绝对定位元素包在 `overflow: hidden;` 的父级里，别直接放在 `<body>` 下。
     2. ~~大背景模式~~
 18. `CSS.supports(CSS语句[, 值])`判断浏览器是否支持一个给定CSS语句。
 
     >`CSS.supports('--变量名', '非空任意值')`可判断是否支持CSS变量。
 19. 切图时`<img>`外嵌套一层标签，好应对可能要在图片上添加东西的需求。
-20. 没有背景内容（透明背景无效、局部背景只能在有背景处有效）、或没有文本、或没有其他内容（如：`<img>`、`<iframe>`等）** 承载的节点无法触发鼠标事件。
+20. 透明的空`<div>`也能触发鼠标事件。e.g. 在按钮上面盖一层透明的`<div>`，看得到按钮，点到的却是`<div>`。
 
-    >RN的实现可能也会有这种效果。
-
-    可以在全区域添加背景使鼠标事件有效。
-
-    1. 加透明背景：`background: rgba(0, 0, 0, .002)`（小于`0.002`的透明度无效）。
-    2. 加1x1像素的透明图：`background: url(1x1像素透明图地址) repeat;`。
-21. `border`分为上、右、下、左，每一块区域的`border-width`不为`0`时都是梯形（`width`或`height`为`0`时为三角形），`border-width`决定梯形（或三角形）的高。
+    >点不动时，先看下节点有没有宽高，再用`document.elementFromPoint(e.clientX, e.clientY)`看下点到了谁。若上面那层仅做展示，可以给它设置`pointer-events: none;`。
+21. 为什么 `border` 能画三角形？把盒子的 `width`、`height`、`padding` 都设成0，边框内沿就缩成一个点。e.g. 四边都给10px实线，只让上边有颜色，其他三边透明，就得到一个尖朝下的三角形。
 
     某些边设为`border-width`不为`0`、`border-right-color`为`transparent`可以制造一些形状。
 22. CSS的阴影相关属性
@@ -922,11 +901,11 @@
     | `filter: drop-shadow()` | 图片、SVG、等有alpha通道的元素 | ✅ | ❌ | ❌ |
 
     **用`filter: drop-shadow`（图像本身形状和alpha通道的阴影）替代`box-shadow`（盒阴影）**
-23. 若在视口中**添加/删除**节点导致滚动条变化，则浏览器会尽量保持视口最顶部节点固定不变（从而瞬间改变滚动条位置以使视口顶部节点尽量保持不随滚动条变化而位移）
+23. 视口里**增删节点**时，浏览器可能自动调整滚动位置，尽量让顶部内容留在原位。
 24. `overflow: hidden`无法处理`position: fixed`的子孙节点。
 
     `clip-path`可以裁剪大部分情况下的子孙节点（如：`position: fixed`的子孙节点）。
-25. `position: fixed`一般在任何嵌套情况下都是针对视口做相对定位，除非祖先元素包含以下属性之一，就会以这些祖先元素作为定位参照（而不再针对视口）：
+25. `position: fixed` 通常相对视口定位。祖先设了下面这些属性时，定位参照可能换成该祖先。
 
     1. `transform`
     2. `filter`
@@ -938,7 +917,7 @@
 
     可能和设置在父级的`line-height`有关，尝试把`line-height`改到设置在包裹文字的节点。
 28. （针对某些iOS机型，）`animation`和`transition`两种动画方式共用有兼容问题
-29. 若`<label>`和`<input>`相关联后，则点击`<label>`的默认行为（`preventDefault`）是聚焦或激活其关联的`<input>`
+29. `<label>` 关联 `<input>` 后，点击 label 默认聚焦或激活 input。用 `preventDefault` 可取消。
 
     >[MDN：label](https://developer.mozilla.org/zh-CN/docs/Web/HTML/Element/label)
 30. 当`<a>`元素没有文本值但`href`属性有链接时显示链接：`a[href^="http"]:empty::before { content: attr(href); }`
@@ -1045,7 +1024,7 @@
         1. 只要当前选择符的左边还有其他选择符，样式系统就会继续向左移动，直到找到和规则匹配的元素或因为不匹配而退出。
         2. 选择器最右边的选择符是决定效率的**关键选择器**，越具体的关键选择器，其性能越高。
 
-        >从右向左解析的原因：[Stack Overflow: Why do browsers match CSS selectors from right to left?](https://stackoverflow.com/questions/5797014/why-do-browsers-match-css-selectors-from-right-to-left)：更快地判断出某选择器不匹配某DOM，从而更高效匹配完所有内容。
+        >从右往左匹配，能更早排除不符合的节点。[Stack Overflow: Why do browsers match CSS selectors from right to left?](https://stackoverflow.com/questions/5797014/why-do-browsers-match-css-selectors-from-right-to-left)
     2. 效率（从高到低）
 
         1. ID选择器
@@ -1058,10 +1037,10 @@
         8. 属性选择器
         9. 伪类选择器、伪元素选择器
 
-        >尽量把`元素选择器`前面的`后代元素选择器`改成`子元素选择器`。因为可能有很多匹配的元素选择器，会向前查找过多而影响性能。但是`ID选择器`或`类选择器`前面的`子元素选择器`则无所谓，因为不会匹配太多选择器、不会向前查找太多次。
+        >最右边是标签名时，候选元素可能很多。只需查父级就用 `>`，省得一路往上找。最右边是 ID 或 class 时，候选通常少些。
     3. 避免使用 ~~@import~~，只用`<link>`；避免使用~~CSS表达式（CSS expression）~~。
     4. 移除空CSS规则、合理使用`display`、不滥用`float`、不滥用Web字体。
-3. [类型](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#选择器类型)
+3. [类型](#选择器类型)
 
 ### CSS继承
 >1. 初始值：该默认值由官方CSS规范定义（对于继承属性，初始值只能被用于没有指定值的根元素上；对于非继承属性，初始值可以被用于任意没有指定值的元素上）
@@ -1071,10 +1050,10 @@
 
 1. 继承属性
 
-    若元素的一个继承属性没有指定值，则取父元素的同属性的计算值（computed value）。只有文档根元素取该属性的初始值（initial value）。
+    可继承属性没指定值，就用父元素的计算值（computed value）。根元素没父级，用初始值（initial value）。
 
     ><details>
-    ><summary>若子节点设置了某属性 且 没有语法错误（语法错误导致本行CSS设置无效），则任何情况都不会再使用父级继承属性——继承属性是在子级未设置此属性时才生效</summary>
+    ><summary>子节点自己写了有效的属性值，就优先用自己的。语法错了，这条声明不生效。</summary>
     >
     >```html
     ><style>
@@ -1147,18 +1126,18 @@
     3. ~~`padding-box`~~
 
         （已废弃）
-3. [margin合并](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#margin合并)
+3. [margin合并](#margin合并)
 
 >ie低版本盒模型比较特殊。
 
 ### `margin`合并
-1. W3C定义：在CSS中，两个或多个毗邻（父子元素或兄弟元素）的普通流中的块元素**垂直方向**上的margin会发生叠加。这种方式形成的外边距即可称为外边距叠加（collapsed margin）。
+1. 普通流中，父子或兄弟块元素**垂直方向**上相邻的外边距可能合成一个（collapsed margin）。
 
     1. 毗邻：是指没有被**非空内容**、**padding**、**border**或**clear**分隔开。
-    2. 普通流：除了`float: left/right`、`position: absolute/fixed`之外的内容；flex子项参与弹性布局，其外边距不合并。
+    2. `float: left/right`、`position: absolute/fixed` 脱离普通流。flex 子项的外边距也不合并。
 2. 容器建立独立的BFC后，其外边距与子元素的外边距不合并；同一BFC内相邻块的外边距仍可能合并。
 
->ie6、7触发[haslayout](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/兼容至ie6/README.md#haslayout)会影响margin合并的发生。
+>ie6、7触发[haslayout](../兼容至ie6/README.md#haslayout)会影响margin合并的发生。
 
 ### BFC（Block Formatting Context）块级格式上下文
 
@@ -1166,35 +1145,33 @@
 
     <summary>W3C定义</summary>
 
-    1. 浮动元素、绝对定位元素、非块级盒子的块级容器（如：`inline-blocks`、`table-cells`、`table-captions`）、`overflow`计算值为`hidden`、`auto`或`scroll`的块级盒子，都会为它们的内容创建新的块级格式化上下文。
-    2. 在一个块级格式化上下文里，盒子从包含块的顶端开始垂直地一个接一个地排列，两个盒子之间的垂直的间隙是由它们的margin 值所决定的。两个相邻的块级盒子的垂直外边距会发生叠加。
-    3. 在块级格式化上下文中，每一个盒子的左外边缘（margin-left）会触碰到容器的左边缘（border-left）（对于从右到左的格式来说，则触碰到右边缘），即使存在浮动也是如此，除非这个盒子创建一个新的块级格式化上下文。
+    1. 浮动、绝对定位、`inline-block`、`table-cell`、`table-caption`，以及 `overflow` 计算值为 `hidden`、`auto`、`scroll` 的块级盒子，都会为内容创建 BFC。
+    2. BFC 里的块从上往下排。间距看 margin，相邻的垂直外边距可能合并。
+    3. 从左往右排时，盒子的左外边缘贴容器左边，从右往左则贴右边。旁边有浮动也一样，除非盒子自己建了新 BFC。
     </details>
 
-1. BFC是一个独立的布局环境，可以理解为一个箱子，箱子里物品的摆放不受外界影响，且每个BFC都遵守同一套布局规则。
-2. 对容器添加以下CSS属性使其成为独立的BFC
+1. BFC 是一块独立的布局区域。e.g. 容器建了 BFC，子元素的 margin 就不会和容器的合并。
+2. 建立 BFC 的常用写法
 
     1. `float: left / right;`
     2. `overflow: hidden / auto / scroll;`
     3. `display: flow-root / inline-block / table-cell / table-caption;`（`flex`和`inline-flex`建立弹性格式化上下文）
     4. `position: absolute / fixed;`
 
->ie6、7不支持BFC，但是有[haslayout](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/兼容至ie6/README.md#haslayout)。
+>ie6、7不支持BFC，但是有[haslayout](../兼容至ie6/README.md#haslayout)。
 
 ### 层叠上下文（stacking context）
 >参考：[张鑫旭：深入理解CSS中的层叠上下文和层叠顺序](http://www.zhangxinxu.com/wordpress/2016/01/understand-css-stacking-context-order-z-index/)。
 
 1. 满足以下任意条件则形成**层叠上下文**：
 
-    >`z-index: auto;`不形成层叠上下文。
-
     1. 根元素`<html>`。
     2. **`z-index`属性值不为~~auto~~的`position: relative/absolute;`定位元素。**
-    3. `position: fixed;`（仅限Chrome，其他浏览器遵循需要`z-index`为数值）。
-    4. `z-index`属性值不为~~auto~~的`flex`子项（父元素`display: flex/inline-flex;`）。
+    3. `position: fixed/sticky;`，即使`z-index: auto;`也会形成层叠上下文。
+    4. `z-index`属性值不为~~auto~~的`flex`或`grid`子项。
     5. `opacity`属性值`< 1`的元素。
     6. `transform`属性值不为~~none~~的元素。
-    7. `will-change`属性值指定任意CSS属性（即便没有直接指定这些属性的值）。
+    7. `will-change`指定的属性改成非初始值能形成层叠上下文，则提前形成。e.g. `will-change: opacity;`可以，`will-change: width;`不行。
     8. `-webkit-overflow-scrolling`属性值为`touch`的元素。
     9. `filter`属性值不为~~none~~的元素。
     10. `mix-blend-mode`属性值不为~~normal~~的元素。
@@ -1293,63 +1270,32 @@
 ### 换行属性
 1. 单词内断字
 
-    >默认效果：若此行放不下则整个单词换行，若下行也放不下则溢出（保持单词不断字）。
+    >`word-break`、`overflow-wrap` 默认都是 `normal`。单词放不下就整个移到下一行，还放不下就溢出。
 
-    1. `word-break`
+    1. `word-break: break-all;` 本行放不下，直接断字。
+    2. `overflow-wrap: break-word;`（别名 `word-wrap`）先整词换行，下一行也放不下才断字。
 
-        1. `normal`（默认）
+    >1. 用户输入、长度不定的内容可加 `word-wrap: break-word;` 防溢出。
+    >2. 也可设在 `<body>` 上让子级继承。ie10 及以下会影响 `text-overflow`，别全局加。
+2. `white-space` 决定空白怎么处理、内容怎么换行。`<br>` 会强制换行，表格里的换行符指文本中的换行。
 
-            默认效果。
-        2. `break-all`
-
-            若此行放不下则直接断字。
-    2. `overflow-wrap`（别名：`word-wrap`）
-
-        1. `normal`（默认）
-
-            默认效果。
-        2. `break-word`
-
-            若此行放不下则整个单词先换行，若下行也放不下才断字。
-
-    >1. 对于用户输入或不确定长度的内容，建议都加上`word-wrap: break-word;`，避免内容宽度溢出。
-    >2. 或直接在`<body>`上设置，让所有内容继承（ie10-使用`word-wrap: break-word;`会导致无法出现`text-overflow`的溢出效果，因此ie10-不要在body上全局添加）。
-2. `white-space`
-
-    处理空白和内容换行。
-
-    | 值 | 空格和制表符 | 换行符和`<br>` | 到达宽度极限 |
+    | 值 | 空格和制表符 | 文本换行符 | 到达宽度极限 |
     | :--- | :--- | :--- | :--- |
     | `normal`（默认） | 连续的合并为一个 | 当做空格 | 换行 |
     | `nowrap` | 连续的合并为一个 | 当做空格 | 不换行 |
     | `pre` | 保留 | 换行 | 不换行 |
     | `pre-wrap` | 保留 | 换行 | 换行 |
     | `pre-line` | 连续的合并为一个 | 换行 | 换行 |
-3. `text-overflow`
+3. `text-overflow` 决定溢出处怎么显示。`clip`（默认）截断，`ellipsis` 显示省略号。
 
-    溢出的样式。
-
-    1. `clip`（默认）
-
-        截断文本。
-    2. `ellipsis`
-
-        省略号。
-
-    >需要和`overflow: hidden;`、`white-space: nowrap;`配合产生溢出。
-4. `flex-wrap`
-
-    Flex容器内，一条主轴排不下的情况，如何换行。
+    >单行省略通常配合 `overflow: hidden;`、`white-space: nowrap;`。
+4. Flex 容器里主轴排不下，看 `flex-wrap`。
 
     1. `nowrap`（默认）：不换行。
     2. `wrap`：换行，第一行在上方。
     3. `wrap-reverse`：换行，第一行在下方。
-5. `word-spacing`
-
-    空白字符包裹的非空白字符的间距。
-6. `letter-spacing`
-
-    字符的间距。
+5. `word-spacing` 调整词间空白。
+6. `letter-spacing` 调整字符间距。
 
 ### CSS的小数、百分比
 1. 浏览器布局支持小数CSS像素；绘制边界和读取DOM尺寸时要区分单位与精度。
@@ -1410,7 +1356,7 @@
     ><details>
     ><summary>包含块（containing block）</summary>
     >
-    >不能简单地理解成是父元素。若是`position: static/relative;`元素，包含块是其父元素；若是`position: absolute;`元素，包含块是离它最近（**就近原则**）的`position: relative/absolute/fixed;`的祖先元素；若是`position: fixed;`元素，包含块是视口（viewport）。
+    >包含块不一定是父元素。常见布局下，`static/relative` 看父级块容器，`absolute` 找最近的定位祖先（如 `relative/absolute/fixed`），`fixed` 通常看视口。
     ></details>
 
     1. 乘以包含块的`width`：
@@ -1430,7 +1376,7 @@
         `vertical-align`
     6. 乘以节点自己的`width/height`：
 
-        >x轴方向的百分比：乘以节点自己的`width`；y轴方向的百分比：乘以节点自己的`height`。可以配合`calc`进行动态设计，如：`calc(100% - 50px)`。
+        >x 轴按自身宽度算，y 轴按自身高度算。也能用 `calc`，e.g. `calc(100% - 50px)`。
 
         `border-radius`、`background-size`、`translate`、`transform-origin`、`zoom`、`clip-path`、`border-image-width`
     7. 乘以主轴长度（`flex`）：
@@ -1470,7 +1416,7 @@
     - `line-height`是继承属性：
 
         1. `em`和`%`是计算出具体px再向后继承（其子节点的line-height=父级给的具体px）。
-        2. `无单位数字`是直接继承系数，其子节点会分别计算（子节点的line-height=父级给的无单位数字，再继续和自身font-size相乘）。
+        2. 无单位数字继承的是系数。子级行高 = 继承的系数 × 自己的 `font-size`。
 
 1. 单行文本情况下：
 
@@ -1488,7 +1434,7 @@
 ### `<img>`的`src`属性
 
 1. 不要用**空的`<img>`加上背景来用作默认图**，必须用其他标签来替代。
-2. 要谨慎给`<img>`设置背景（如：内容图片或头像的初始图，不要使用背景，应该使用[JS延时加载-图片lazyload](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#jquery图片延时加载lazyload)前的默认图），因为当图片是透明图时，会出现背景。
+2. 透明图片会透出 `<img>` 的背景。头像等占位图放在 [JS延时加载-图片lazyload](../JS方法积累/实用方法/README.md#jquery图片延时加载lazyload) 前当默认图，别放背景里。
 3. 隐藏没有`src`属性或`src`属性为空的`<img>`：
 
     ```css
@@ -1500,14 +1446,14 @@
     }
     ```
 4. （PC或WAP）下载保存的图片，与图片的`style`、节点属性等无关，仅与图片资源本身有关。
-5. 当`<img>`的地址为空或错误时，会出现浏览器默认灰色边框（和图片错误图标），无法去除，只能使用图片的`error`事件替换成默认图解决：[默认图组件](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#react默认图组件)。
+5. `<img>` 地址为空或出错，浏览器可能显示灰框和错误图标。监听 `error` 换成默认图，见 [默认图组件](../JS方法积累/实用方法/README.md#react默认图组件)。
 
 - `<img>`CSS相关特性：
 
     1. 设置`<img>`中[可替换元素](https://developer.mozilla.org/zh-CN/docs/Web/CSS/Replaced_element)的位置、拉升：`object-position`、`object-fit`。
 
         >类似于针对背景图的位置、拉升：`background-position`、`background-size`（当`background-repeat: no-repeat`时）。
-    2. `<img>`的`display`属性的默认值是`inline`，但是它的默认分辨率是由被嵌入的图片的原始宽高来确定的，使得它就像`inline-block`一样。
+    2. `<img>` 默认 `display: inline`，但有图片原始宽高，看起来像 `inline-block`。
     3. `<img>`可以设置`vertical-align`来指定与其他行内元素的垂直对齐方式。
 
         >`vertical-align`用来指定`inline`、`inline-block`、`table-cell`元素的垂直对齐方式。
@@ -1515,7 +1461,7 @@
 ### 安全区域适配
 1. iOS
 
-    iPhone的安全区域（[Apple: Layout — Safe areas](https://developer.apple.com/design/human-interface-guidelines/layout#Safe-areas)）：一个可视窗口范围，处于安全区域的内容不受 ~~圆角（corners）~~、~~齐刘海（sensor housing）~~、~~小黑条（Home Indicator）~~ 影响，如下图蓝色区域。
+    iPhone 安全区域（[Apple: Layout — Safe areas](https://developer.apple.com/design/human-interface-guidelines/layout#Safe-areas)）就是下图蓝色区域，内容不会被圆角（corners）、刘海（sensor housing）、小黑条（Home Indicator）挡住。
 
     ![Chrome任务管理器图](./images/safe-area-1.png)
 
@@ -1562,10 +1508,10 @@
 2. Android
 
     1. 针对Android的刘海屏、水滴屏等问题，写个固定值笼统处理。
-    2. 因为Android的屏幕版本太多，不同机型不同App需要单独适配，要想完美适配只能和原生进行交互，客户端可获取安全区域数据，从客户端拿到高度用于页面样式。
+    2. Android 各机型、App 差异大。要精确适配，让客户端取安全区域高度，传给页面设样式。
 
 ### 滚动条
-1. 若`overflow-x`和`overflow-y`相同，则等同于`overflow`；若不同，且其中一个值为`visible`，另一个为`hidden/scroll/auto`，则`visible`重置为`auto`。
+1. `overflow-x`、`overflow-y` 相同可合写为 `overflow`。一边是 `hidden/scroll/auto` 时，另一边的 `visible` 会算成 `auto`。
 2. 默认滚动条均来自`<html>`（而不是`<body>`）
 
     因此，除去默认滚动条应在`<html>`上设置`overflow`值。
@@ -1573,15 +1519,15 @@
 
     1. `document.body.scrollTop || document.documentElement.scrollTop`
     2. jQuery：`$(window).scrollTop()`或`$(document).scrollTop()`；Zepto：`$(window).scrollTop()`
-4. 滚动条会占用容器的可用高度或宽度（[JS获取滚动轴宽度（或高度）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#原生js获取滚动条宽度或高度)）。
+4. 滚动条会占用容器的可用高度或宽度（[JS获取滚动轴宽度（或高度）](../JS方法积累/实用方法/README.md#原生js获取滚动条宽度或高度)）。
 
-    >针对右边滚动条：（除了`<html>`的）DOM的滚动条，可以设置`margin-right: -某px;`（[`width: auto;`](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#块级元素的width)）[使滚动条向右移动、移出此DOM容器（`padding-right: 某px;`可以产生与滚动条的间隔）](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/实现具体业务.md#滚动条在容器外部)。
+    >针对右边滚动条：（除了`<html>`的）DOM的滚动条，可以设置`margin-right: -某px;`（[`width: auto;`](#块级元素的width)）[使滚动条向右移动、移出此DOM容器（`padding-right: 某px;`可以产生与滚动条的间隔）](./实现具体业务.md#滚动条在容器外部)。
 5. 能滚动的DOM（父`overflow`值非 ~~`hidden`~~）在iOS有额外滚动距离的效果，导致被遮盖的节点被显露：
 
     可以在父级设置`overflow: hidden`阻止滚动，从而规避需要被遮盖的节点被显露。
 
 ### `@font-face`
->使用[www.iconfont.cn](https://www.iconfont.cn/)方便生成字体图标，每个字体图标对应一个Unicode（也可用现存文字已使用的Unicode作为字体图标的Unicode）。
+>用 [www.iconfont.cn](https://www.iconfont.cn/) 生成字体图标。每个图标对应一个 Unicode 码位，也能用已有文字的码位。
 
 1. 加载
 
@@ -1624,7 +1570,7 @@
         ><details>
         ><summary><code>font-family</code>设置值时，在列表末尾应该添加至少一个通用字体族名。</summary>
         >
-        >`font-family`会[继承](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/HTML+CSS学习笔记/README.md#css继承)父级，但若子级设置了`font-family`就不再向上继承（覆盖），无论子级设置的字体是否全都不可用（未找到字体）。因此无论如何，都应该在设置字体时在列表末尾添加至少一个通用字体族名（否则按照浏览器默认字体处理）。如：`font-family: 字体族名, 通用字体族名;`。
+        >`font-family` 默认 [继承](#css继承)。子级一旦指定字体，即使全找不到也不会回头用父级的列表。末尾加上通用字体族，e.g. `font-family: 字体族名, 通用字体族名;`，否则可能用浏览器默认字体。
         >
         >- CSS的通用字体族名：
         >
@@ -1677,7 +1623,7 @@
         1. `'&#x16进制数;'`或`'&#10进制数;'`（都可省去`;`）；
         2. `'\u4位16进制数'`或`'\u{16进制数}'`或`'\x2位16进制数'`或`'\3位8进制数'`。
 
-            >数字数量有限制：[Unicode](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/程序员的自我修养/README.md#unicode)。
+            >数字数量有限制：[Unicode](../程序员的自我修养/README.md#unicode)。
 
 ### `text-align: justify;`
 `text-align`：定义行内内容（如：文字）如何相对它的块父元素对齐。并不控制块元素自己的对齐，只控制它的行内内容的对齐。
@@ -1742,11 +1688,11 @@ CSS渐变是以CSS背景图的形式展示，但没有内在尺寸（没有固�
     2. 没有设置宽度的项平分父级余下的宽度。若所有项都设定宽度则所有项按比例分父级余下的宽度。
     3. 内容不撑开`<table>`
 
->`<table>`（`display: table;`）各`<td>`或`<td>`项（`display: table-cell;`）默认内容垂直居中，用`vertical-align`调节垂直对齐。
+>`<table>`（`display: table;`）里的 `<td>`、`<th>`（`display: table-cell;`）默认垂直居中，用 `vertical-align` 调整。
 
 ### 横竖屏切换（模拟手机屏幕旋转）
 >1. 旋转效果的节点，若要增加内嵌滚动条，则不能在此节点上增加`border-radius`，否者滚动条横竖轴颠倒。
->2. 部分Android系统（或低端机）对内嵌的滚动条（`overflow: hidden/auto;`）支持不佳，尤其增加了旋转效果后，设置的滚动条（甚至`overflow: hidden;`）会导致更多样式问题。除了去除内嵌滚动条的`border-radius`，还可以尝试给兄弟节点设置`z-index`。部分硬件较差的WebView对CSS3支持非常有限，无法做到**旋转+内嵌滚动条**（内嵌滚动条横竖轴颠倒）。
+>2. 部分 Android 或低端机旋转后，内嵌滚动条（`overflow: hidden/auto;`）会出问题。试试去掉容器的 `border-radius`，或给兄弟节点加 `z-index`。有的 WebView 会把横竖轴弄反，没法兼顾**旋转和内嵌滚动**。
 >
 >- 其他解决方案：使用按钮（控制翻页或JS滚动）替代内嵌滚动条；使用`touchmove`实现滑动页面。
 
@@ -1770,7 +1716,7 @@ CSS渐变是以CSS背景图的形式展示，但没有内在尺寸（没有固�
 
     1. 因为浏览器都有头尾栏，所以要额外扩展横竖屏的媒体查询范围（大、小两方面都要扩展）。
     2. 竖屏（`orientation: portrait`）根据`width`，横屏（`orientation: landscape`）根据`height`。
-3. 用JS方法控制：[模拟手机旋转](https://github.com/realgeoffrey/knowledge/blob/master/网站前端/JS方法积累/实用方法/README.md#jquery模拟手机旋转使页面都以横屏展示)。
+3. 用JS方法控制：[模拟手机旋转](../JS方法积累/实用方法/README.md#jquery模拟手机旋转使页面都以横屏展示)。
 
 ---
 ## HTML + CSS
@@ -1811,92 +1757,42 @@ CSS渐变是以CSS背景图的形式展示，但没有内在尺寸（没有固�
 
     1. 基本选择器
 
-        1. `*`
-
-            通配符选择器，匹配所有元素。
-        2. `E`
-
-            元素选择器，匹配使用E标签的元素。
-        3. `.className`
-
-            类选择器，匹配class属性中包含「className」的元素。
-        4. `#idName`
-
-            ID选择器，匹配id属性等于「idName」的元素。
+        1. `*` 通配，选所有元素。
+        2. `E` 按标签名选。
+        3. `.className` 按 class 选。
+        4. `#idName` 按 id 选。
     2. 关系选择器
 
-        1. `E1,E2`
+        1. `E1,E2` 同时选 E1 和 E2。
 
-            多元素选择器，同时匹配E1元素或E2元素。
+        >下面 4 种是派生选择器，按 E2 和 E1 的位置关系选 E2。
 
-        >派生选择器：通过依据元素在其位置的上下文关系来定义样式。因此下面4个是派生选择器。
-
-        2. `E1 E2`
-
-            后代元素选择器，匹配属于E1元素后代的E2元素。
-        3. `E1>E2`
-
-            子元素选择器，匹配E1元素的直接子元素E2。
-        4. `E1+E2`
-
-            相邻兄弟选择器，匹配紧随E1元素之后的同级元素E2。
-        5. `E1~E2`
-
-            通用兄弟选择器，匹配在E1元素之后的同级E2元素。
-        >6. `A || B`
-        >
-        >    列选择器，指定 B 选择的元素在 A 指定的表格列中，跨越多列的元素被认为是所有这些列的成员。
+        2. `E1 E2` 后代，隔几层都行。
+        3. `E1>E2` 子级，只隔一层。
+        4. `E1+E2` 紧跟着 E1 的下一个兄弟元素 E2。
+        5. `E1~E2` 在 E1 之后的所有兄弟元素 E2。
+        >6. `A || B` 列选择器，B 在 A 指定的表格列中。跨列的元素属于跨过的每一列。
     3. 属性选择器
 
-        >1. 属性值的**引号**可加可不加；若属性值含有**空格**或**特殊字符**，必须用引号包围。
-        >2. 建议始终用（双）引号包围属性值。
+        >属性值建议统一加双引号，含空格或特殊字符时尤其要加。
 
-        1. `[attrName]`
-
-            匹配具有「attrName」属性的元素，不考虑它的值。
-        2. `[attrName=val]`
-
-            匹配「attrName」属性等于「val」的元素。
-        3. `[attrName~=val]`
-
-            匹配「attrName」属性具有多个空格分隔的值、其中一个值等于「val」的元素。
-        4. `[attrName|=val]`
-
-            匹配「attrName」属性等于「val」或以「val-」开头的元素。
-
-            >主要用于lang属性，如："en"、"en-us"、"en-gb"等。
-        5. `[attrName^=val]`
-
-            属性「attrName」的值以「val」开头的元素。
-        6. `[attrName$=val]`
-
-            属性「attrName」的值以「val」结尾的元素。
-        7. `[attrName*=val]`
-
-            属性「attrName」的值包含「val」字符串的元素。
-        8. `[上面的写法 i]`
-
-            在属性选择器的右方括号前添加一个用空格隔开的字母`i`（或`I`），可以在匹配属性值时忽略大小写（支持 ASCII 字符范围之内的字母）。
-        >9. `[上面的写法 s]`
-        >
-        >    在属性选择器的右方括号前添加一个用空格隔开的字母`s`（或`S`），可以在匹配属性值时区分大小写（支持 ASCII 字符范围之内的字母）。
-`
+        1. `[attrName]` 有这个属性，值不限。
+        2. `[attrName=val]` 值正好是 `val`。
+        3. `[attrName~=val]` 按空白分词，其中一个词是 `val`。
+        4. `[attrName|=val]` 等于 `val` 或以 `val-` 开头。常用在 lang 上，e.g. `en`、`en-us`、`en-gb`。
+        5. `[attrName^=val]` 以 `val` 开头。
+        6. `[attrName$=val]` 以 `val` 结尾。
+        7. `[attrName*=val]` 包含字符串 `val`。
+        8. `[上面的写法 i]` 在右方括号前加空格和 `i` 或 `I`，忽略 ASCII 字母大小写。
+        >9. `[上面的写法 s]` 换成 `s` 或 `S`，区分 ASCII 字母大小写。
     4. 伪元素选择器`::`（或`:`向下兼容）（Pseudo-elements）
 
-        代表不包含在 HTML 中的实体，允许对被选择元素的特定部分修改样式。
+        选中元素的特定部分，HTML 里不用另写标签。
 
-        1. `::before`
-
-            在元素之前插入生成的内容。
-        2. `::after`
-
-            在元素之后插入生成的内容。
-        3. `::first-line`
-
-            匹配元素的第一行。
-        4. `::first-letter`
-
-            匹配元素的第一个字母。
+        1. `::before` 在内容前插入生成的内容。
+        2. `::after` 在内容后插入生成的内容。
+        3. `::first-line` 第一行。
+        4. `::first-letter` 第一个字母。
         5. `::backdrop`
         6. `::cue`
         7. `::cue-region`
@@ -1914,79 +1810,33 @@ CSS渐变是以CSS背景图的形式展示，但没有内在尺寸（没有固�
 
         1. 普通伪类
 
-            1. `:link`
-
-                匹配未被点击的链接。
-            2. `:visited`
-
-                匹配已被点击的链接。
-            3. `:active`
-
-                匹配鼠标已经对其按下、还没有释放的元素。
-            4. `:hover`
-
-                匹配鼠标悬停其上的元素。
-            5. `:focus`
-
-                匹配获得当前焦点的元素。
-            6. `:lang(val)`
-
-                匹配lang属性等于「val」的元素。
+            1. `:link` 未访问的链接。
+            2. `:visited` 访问过的链接。
+            3. `:active` 正在激活，e.g. 鼠标按下还没松开。
+            4. `:hover` 鼠标悬停。
+            5. `:focus` 获得焦点。
+            6. `:lang(val)` 语言匹配 `val`。
         2. 与用户界面有关的伪类
 
-            1. `:enabled`
-
-                匹配表单中激活的元素。
-            2. `:disabled`
-
-                匹配表单中禁用的元素。
-            3. `:checked`
-
-                匹配表单中被选中的`radio`（单选框）或`checkbox`（复选框）。
+            1. `:enabled` 可用。
+            2. `:disabled` 禁用。
+            3. `:checked` 选中的 `radio`（单选框）或 `checkbox`（复选框）。
         3. 结构性伪类
 
-            1. `:root`
-
-                匹配文档的根元素，对于HTML文档，就是HTML元素。
-            2. `:nth-child(num)`
-
-                匹配其父元素的第num个子元素，第一个编号为1。
-            3. `:nth-last-child(num)`
-
-                匹配其父元素的倒数第num个子元素，倒数第一个编号为1。
-            4. `:nth-of-type(num)`
-
-                与`:nth-child(num)`作用类似，但是仅匹配使用同种标签的元素。
-            5. `:nth-last-of-type(num)`
-
-                与`:nth-last-child(num)`作用类似，但是仅匹配使用同种标签的元素。
-            6. `:first-child`
-
-                匹配父元素的第一个子元素，等同于`:nth-child(1)`。
-            7. `:last-child`
-
-                匹配父元素的最后一个子元素，等同于`:nth-last-child(1)`。
-            8. `:first-of-type`
-
-                匹配父元素下使用同种标签的第一个子元素，等同于`:nth-of-type(1)`。
-            9. `:last-of-type`
-
-                匹配父元素下使用同种标签的最后一个子元素，等同于`:nth-last-of-type(1)`。
-            10. `:only-child`
-
-                匹配父元素下仅有的一个子元素，等同于`:first-child:last-child`或`:nth-child(1):nth-last-child(1)`。
-            11. `:only-of-type`
-
-                匹配父元素下使用同种标签的唯一一个子元素，等同于`:first-of-type:last-of-type`或`:nth-of-type(1):nth-last-of-type(1)`。
-            12. `:empty`
-
-                匹配一个不包含任意子元素的元素。注意：文本节点也被看作子元素。
-            13. `:not(selector)`
-
-                匹配不符合「selector」选择器的元素。注意：「selector」不能再包含`:not`。
-            14. `:target`
-
-                匹配文档URI的片段标识符，对应相同id属性的元素。
+            1. `:root` 文档根元素，HTML 文档里就是 `<html>`。
+            2. `:nth-child(num)` 从前往后数第 num 个子元素，从 1 开始。
+            3. `:nth-last-child(num)` 倒数第 num 个子元素，从 1 开始。
+            4. `:nth-of-type(num)` 只看同标签的子元素，从前往后数第 num 个。
+            5. `:nth-last-of-type(num)` 同标签的子元素，倒数第 num 个。
+            6. `:first-child` 第一个子元素，等同 `:nth-child(1)`。
+            7. `:last-child` 最后一个子元素，等同 `:nth-last-child(1)`。
+            8. `:first-of-type` 同标签里的第一个，等同 `:nth-of-type(1)`。
+            9. `:last-of-type` 同标签里的最后一个，等同 `:nth-last-of-type(1)`。
+            10. `:only-child` 唯一的子元素，等同 `:first-child:last-child` 或 `:nth-child(1):nth-last-child(1)`。
+            11. `:only-of-type` 同标签里唯一的子元素，等同 `:first-of-type:last-of-type` 或 `:nth-of-type(1):nth-last-of-type(1)`。
+            12. `:empty` 没有子元素，也没有文本节点。
+            13. `:not(selector)` 排除匹配 selector 的元素，selector 里别再嵌套 `:not`。
+            14. `:target` URL 片段标识符指向的元素，通常按 id 匹配。
         4. 其他
 
             1. `:fullscreen`
@@ -2037,7 +1887,7 @@ CSS渐变是以CSS背景图的形式展示，但没有内在尺寸（没有固�
 
     jQuery兼容CSS所有选择器，并进行了扩展。
 
-    >因为不是CSS规范的一部分，专有选择器无法利用本机DOM的`document.querySelectorAll`提升性能。为了提高代码性能，建议使用`filter`、`not`、`has`、`eq`等jQuery方法以及转化为CSS规范的选择器，来合理使用。
+    >jQuery 专有选择器不属于 CSS 规范，不能直接用原生 `document.querySelectorAll` 加速。尽量先用标准选择器，再用 `filter`、`not`、`has`、`eq` 等方法筛选。
 
     1. `[attrName!=val]`
 
@@ -2185,7 +2035,7 @@ CSS渐变是以CSS背景图的形式展示，但没有内在尺寸（没有固�
                 }
                 ```
 
-                >[`calc`](https://developer.mozilla.org/zh-CN/docs/Web/CSS/calc)支持：可嵌套、不同单位间（或与无单位的数）、`val`变量计算、加减乘除（分别有空格或单位限制）
+                >[`calc`](https://developer.mozilla.org/zh-CN/docs/Web/CSS/calc) 可嵌套，能用 `var()`、不同单位的值和无单位数字做加减乘除，注意各运算符的空格、单位限制。
             2. 若变量值带有单位，则不能写成字符串。
 
                 ```css
