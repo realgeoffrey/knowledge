@@ -14,6 +14,7 @@
 1. [校验文件哈希](#校验文件哈希)
 1. [查看本机 IP](#查看本机-ip)
 1. [执行或加载脚本](#执行或加载脚本)
+1. [`make` 和 `Makefile`](#make-和-makefile)
 1. [Shell 类型与登录 Shell](#shell-类型与登录-shell)
 1. [Shell 启动配置文件](#shell-启动配置文件)
 1. [查看端口、网络连接和进程](#查看端口网络连接和进程)
@@ -295,6 +296,83 @@ bash "「路径/脚本.sh」"  # 显式用 Bash，无需执行权限
 . "「路径/脚本.sh」"     # 加载进当前 Shell，会改当前环境
 # Bash/Zsh 等价：source "「路径/脚本.sh」"
 ```
+
+#### `make` 和 `Makefile`
+
+`make` 读取当前目录的 `Makefile`，按依赖关系执行命令。`make build` 中的 `build` 是项目自定义的目标名。
+
+规则写成 `目标: 依赖项1 依赖项2`。先检查依赖，再决定是否执行目标下的命令。依赖项可省略，命令另起一行，默认以一个**制表符（Tab）**开头。
+
+**编译并运行 C 程序**
+
+安装 GNU Make 和 C 编译器 `cc` 后，在空目录下新建以下两个文件。
+
+`hello.c`
+
+```c
+#include <stdio.h>
+int main(void) { puts("Hello"); }
+```
+
+`Makefile`
+
+```makefile
+.DEFAULT_GOAL := build
+.PHONY: build run
+
+build: hello
+
+hello: hello.c
+	cc -o $@ $<
+
+run: build
+	./hello
+```
+
+**为什么运行两次，只编译一次？**
+
+`make run` 沿着 `run → build → hello → hello.c` 查找依赖，再从源文件开始逐层处理。
+
+1. **编译**　`hello` 不存在，或 `hello.c` 比它新时，才执行 `cc -o hello hello.c`。`$@` 表示当前目标，`$<` 表示第一个依赖项。
+2. **构建**　`build` 没有自己的命令。`hello` 准备好，构建就完成了。
+3. **运行**　`run` 是伪目标。每次构建成功后，`make run` 都会执行 `./hello`。
+
+```shell
+make run          # 首次编译并运行
+make run          # 源文件未变，只运行
+touch -m hello.c  # 只更新修改时间，内容不变
+make -n run       # 预览将执行的编译和运行命令
+make              # 本例等同于 make build，按需编译，不运行
+```
+
+**哪些变化会触发重建？**
+
+- **文件目标**按修改时间判断。目标不存在，或任一普通依赖文件比目标新，就会重建。若项目还有 `hello.h`，可写成 `hello: hello.c hello.h Makefile`，让头文件或 `Makefile` 的改动也触发重建。
+- **伪目标**每次都视为需要更新。`build: hello` 中，伪目标 `build` 不会强制重编 `hello`。
+- **依赖方向也很重要**。若 `hello` 依赖伪目标 `prepare`，写成 `hello: hello.c prepare` 就会每次重编。若只需先完成准备工作，写成 `hello: hello.c | prepare`。
+
+**顶部常见声明**
+
+下表前两项是特殊变量，`:=` 表示立即赋值。其余是特殊目标。
+
+| 写法 | 作用 |
+|---|---|
+| `.DEFAULT_GOAL := build` | 指定直接运行 `make` 时的默认目标 |
+| `SHELL := /bin/bash` | 指定执行命令的 Shell |
+| `.PHONY: build run` | 声明伪目标，避免同名文件或目录导致命令被跳过 |
+| `.NOTPARALLEL:` | 禁止本次构建并行执行，即使指定了 `-j` |
+| `.NOTPARALLEL: build` | GNU Make 4.4 起只让 `build` 的直接依赖串行执行，旧版会全局禁用并行 |
+| `.ONESHELL:` | 同一目标的多行命令共用一个 Shell，`cd` 对后续行生效（GNU Make 3.82 起） |
+| `.SILENT:` | 隐藏命令，保留输出 |
+| `.IGNORE:` | 忽略命令错误，可能掩盖构建失败 |
+| `.DELETE_ON_ERROR:` | 命令失败时删除本次改动的目标文件 |
+| `.PRECIOUS: app.o` | 构建中断时保留 `app.o` |
+| `.DEFAULT:` | 找不到构建规则时使用的后备命令 |
+| `.SUFFIXES:` | 清空隐式规则的后缀列表 |
+
+**常见用途**
+
+C/C++ 项目、Linux 内核和嵌入式固件用它做增量构建。多语言项目用它统一命令，例如用 `make build` 依次执行 `pnpm build` 和 `mvn package`。
 
 #### Shell 类型与登录 Shell
 1. 查看系统允许使用的登录 Shell
