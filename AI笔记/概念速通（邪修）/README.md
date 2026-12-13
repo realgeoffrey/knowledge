@@ -333,66 +333,68 @@ Spring 容器管理的对象叫 **Bean**。读代码时，先看有哪些 Bean�
         1. Dubbo 主要解决 **RPC 调用 + 服务治理**，网关、配置中心、链路追踪等仍需另行选型，不要指望一个框架全包。
         2. 除默认 Dubbo 协议外还支持 Triple（兼容 gRPC），跨语言或需要 HTTP/2 流式通信时优先选 Triple。
 
-5. **接入 Dubbo 和 Nacos**。准备两个 Spring Boot Web 项目和本地 Nacos 2.x（示例未开启鉴权）。两个项目都在 `pom.xml` 的 `<dependencies>` 中加入以下依赖，在各自启动类的 `@SpringBootApplication` 旁加 `@EnableDubbo`。实现类和控制器分别放在各自启动类所在包或子包中。
+5. **接入 Dubbo 和 Nacos**。
 
-    `@EnableDubbo` 来自 `org.apache.dubbo.config.spring.context.annotation`，其余两个 Dubbo 注解来自 `org.apache.dubbo.config.annotation`。
+    1. 准备两个 Spring Boot Web 项目和本地 Nacos 2.x（示例未开启鉴权）。两个项目都在 `pom.xml` 的 `<dependencies>` 中加入以下依赖，在各自启动类的 `@SpringBootApplication` 旁加 `@EnableDubbo`。实现类和控制器分别放在各自启动类所在包或子包中。
 
-    ```xml
-    <dependency>
-        <groupId>org.apache.dubbo</groupId>
-        <artifactId>dubbo-spring-boot-starter</artifactId>
-        <version>3.3.0</version>
-    </dependency>
-    <dependency>
-        <groupId>org.apache.dubbo</groupId>
-        <artifactId>dubbo-nacos-spring-boot-starter</artifactId>
-        <version>3.3.0</version>
-    </dependency>
-    ```
+        `@EnableDubbo` 来自 `org.apache.dubbo.config.spring.context.annotation`，其余两个 Dubbo 注解来自 `org.apache.dubbo.config.annotation`。
 
-    库存服务的 `application.properties` 如下。订单服务把应用名改为 `order-service`，端口改为 `8081`。Dubbo 自动注册和发现服务，无需手写 Nacos 客户端代码。
+        ```xml
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo-spring-boot-starter</artifactId>
+            <version>3.3.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo-nacos-spring-boot-starter</artifactId>
+            <version>3.3.0</version>
+        </dependency>
+        ```
 
-    ```properties
-    dubbo.application.name=stock-service
-    dubbo.registry.address=nacos://127.0.0.1:8848
-    server.port=8080
-    ```
+        库存服务的 `application.properties` 如下。订单服务把应用名改为 `order-service`，端口改为 `8081`。Dubbo 自动注册和发现服务，无需手写 Nacos 客户端代码。
 
-6. **共享接口**。放在两个项目都依赖的 `api` 模块中。
+        ```properties
+        dubbo.application.name=stock-service
+        dubbo.registry.address=nacos://127.0.0.1:8848
+        server.port=8080
+        ```
 
-    ```java
-    public interface StockService {
-        int available(long skuId);
-    }
-    ```
+    2. **共享接口**。放在两个项目都依赖的 `api` 模块中。
 
-7. **库存服务用 `@DubboService` 暴露接口**。
-
-    ```java
-    @DubboService
-    public class StockServiceImpl implements StockService {
-        @Override
-        public int available(long skuId) {
-            return 10; // 模拟查库存
+        ```java
+        public interface StockService {
+            int available(long skuId);
         }
-    }
-    ```
+        ```
 
-8. **订单服务用 `@DubboReference` 引用接口**。调用时只需写 `stockService.available(1001L)`。
+    3. **库存服务用 `@DubboService` 暴露接口**。
 
-    ```java
-    @RestController
-    public class OrderController {
-        @DubboReference
-        private StockService stockService;
-
-        @GetMapping("/stock")
-        public int stock() {
-            return stockService.available(1001L);
+        ```java
+        @DubboService
+        public class StockServiceImpl implements StockService {
+            @Override
+            public int available(long skuId) {
+                return 10; // 模拟查库存
+            }
         }
-    }
-    ```
+        ```
 
-9. **验证**。先启动库存服务，再启动订单服务。执行 `curl http://localhost:8081/stock`，预期返回 `10`。
+    4. **订单服务用 `@DubboReference` 引用接口**。调用时只需写 `stockService.available(1001L)`。
 
-10. **什么时候拆？** 业务边界清晰、需要独立发布或扩容、团队能承担运维成本时再拆。否则优先考虑单体或模块化单体。
+        ```java
+        @RestController
+        public class OrderController {
+            @DubboReference
+            private StockService stockService;
+
+            @GetMapping("/stock")
+            public int stock() {
+                return stockService.available(1001L);
+            }
+        }
+        ```
+
+    5. **验证**。先启动库存服务，再启动订单服务。执行 `curl http://localhost:8081/stock`，预期返回 `10`。
+
+6. **什么时候拆？** 业务边界清晰、需要独立发布或扩容、团队能承担运维成本时再拆。否则优先考虑单体或模块化单体。
