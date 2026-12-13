@@ -15,7 +15,8 @@
     1. [多线程](#多线程)
     1. [MyBatis](#mybatis)
     1. [java岗位学习](#java岗位学习)
-1. [mysql](#mysql)
+1. [微服务](#微服务)
+
 
 ---
 
@@ -285,4 +286,113 @@ Spring 容器管理的对象叫 **Bean**。读代码时，先看有哪些 Bean�
 10. Bug 复现、定位、修复与回归测试
 11. ECS 云服务器部署与运维
 
-## mysql
+## 微服务
+
+**微服务 = 按业务拆分，独立部署，通过网络通信。**
+
+1. 以订单服务调用库存服务为例
+
+    1. **拆服务**：用 Spring Boot 分别搭建订单和库存服务，按需选用 [Spring Cloud](#spring-cloud) 组件做服务治理。
+    2. **找服务**：Nacos 管注册、发现和配置，LoadBalancer 从多个库存实例中选一个。
+    3. **调服务**：Gateway 统一接收外部请求、鉴权和路由。订单服务用 OpenFeign 发 HTTP 请求，或用 Dubbo 发起 RPC 调用。
+    4. **保护服务**：Sentinel 做限流、熔断和降级，SkyWalking 追踪调用链，定位慢请求和故障。
+    5. **保一致性**：下单和扣库存可用 Seata 协调[分布式事务](#分布式事务)。发通知等操作可交给消息队列（MQ）异步处理，解耦、削峰。
+
+2. 主要特点
+
+    1. **独立部署**：改库存逻辑，只需发布库存服务。
+    2. **技术多样性**：各服务可按需选择语言和数据库。
+    3. **可扩展性**：库存查询压力大，就多部署几个库存实例。
+    4. **容错性**：用超时、熔断和降级隔离故障，避免拖垮整条调用链。
+    5. **敏捷性**：支持敏捷开发和持续集成/持续部署（CI/CD），新功能的迭代和发布更快、更灵活。
+
+3. 主要挑战
+
+    1. **服务间协调**：调用链变长，需要定义好接口契约、超时与重试策略，并配合链路追踪定位问题。
+    2. **数据一致性**：订单和库存各自提交事务时，可用 Saga 在失败后补偿，达到最终一致。
+    3. **服务发现与负载均衡**：实例动态伸缩，需要注册中心（如 Nacos、Eureka）配合客户端或网关侧负载均衡。
+    4. **运维复杂度**：部署单元、日志、监控和配置成倍增加，需要网关、配置中心与可观测性体系支撑。
+
+4. Dubbo
+
+    **Dubbo 在架构上分为数据面和控制面。** 数据面是真正跑业务的服务进程，控制面是治理入口，负责下发规则和提供可视化。
+
+    1. 数据面
+
+        1. **Dubbo Consumer** 引用服务，**Dubbo Provider** 暴露服务，二者进程间基于 **RPC 协议**通信。
+        2. 一次调用的路径：Consumer 从 Nacos 等注册中心订阅 Provider 地址列表 → 客户端负载均衡选一个实例 → 直接发起 RPC → 按结果或异常做重试、容错。
+
+    2. 控制面
+
+        1. 是服务治理的**抽象入口**，由一系列**可选组件**构成，负责 Dubbo 集群的**服务发现、流量管控策略、可视化监测**。
+        2. 常见组件：ZooKeeper / Nacos 存放实例与元数据，Kubernetes / Istio 提供容器与网格侧的服务发现，Dubbo Admin 提供可视化控制台（Console）。
+        3. 服务发现、流量管控等**治理数据流**由控制面下发到数据面；业务调用链本身不经过控制面转发，控制面短暂不可用时，客户端通常仍可通过缓存地址调用存活实例。
+
+    3. 和 Spring Cloud 的分工
+
+        1. Dubbo 主要解决 **RPC 调用 + 服务治理**，网关、配置中心、链路追踪等仍需另行选型，不要指望一个框架全包。
+        2. 除默认 Dubbo 协议外还支持 Triple（兼容 gRPC），跨语言或需要 HTTP/2 流式通信时优先选 Triple。
+
+5. **接入 Dubbo 和 Nacos**。准备两个 Spring Boot Web 项目和本地 Nacos 2.x（示例未开启鉴权）。两个项目都在 `pom.xml` 的 `<dependencies>` 中加入以下依赖，在各自启动类的 `@SpringBootApplication` 旁加 `@EnableDubbo`。实现类和控制器分别放在各自启动类所在包或子包中。
+
+    `@EnableDubbo` 来自 `org.apache.dubbo.config.spring.context.annotation`，其余两个 Dubbo 注解来自 `org.apache.dubbo.config.annotation`。
+
+    ```xml
+    <dependency>
+        <groupId>org.apache.dubbo</groupId>
+        <artifactId>dubbo-spring-boot-starter</artifactId>
+        <version>3.3.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.dubbo</groupId>
+        <artifactId>dubbo-nacos-spring-boot-starter</artifactId>
+        <version>3.3.0</version>
+    </dependency>
+    ```
+
+    库存服务的 `application.properties` 如下。订单服务把应用名改为 `order-service`，端口改为 `8081`。Dubbo 自动注册和发现服务，无需手写 Nacos 客户端代码。
+
+    ```properties
+    dubbo.application.name=stock-service
+    dubbo.registry.address=nacos://127.0.0.1:8848
+    server.port=8080
+    ```
+
+6. **共享接口**。放在两个项目都依赖的 `api` 模块中。
+
+    ```java
+    public interface StockService {
+        int available(long skuId);
+    }
+    ```
+
+7. **库存服务用 `@DubboService` 暴露接口**。
+
+    ```java
+    @DubboService
+    public class StockServiceImpl implements StockService {
+        @Override
+        public int available(long skuId) {
+            return 10; // 模拟查库存
+        }
+    }
+    ```
+
+8. **订单服务用 `@DubboReference` 引用接口**。调用时只需写 `stockService.available(1001L)`。
+
+    ```java
+    @RestController
+    public class OrderController {
+        @DubboReference
+        private StockService stockService;
+
+        @GetMapping("/stock")
+        public int stock() {
+            return stockService.available(1001L);
+        }
+    }
+    ```
+
+9. **验证**。先启动库存服务，再启动订单服务。执行 `curl http://localhost:8081/stock`，预期返回 `10`。
+
+10. **什么时候拆？** 业务边界清晰、需要独立发布或扩容、团队能承担运维成本时再拆。否则优先考虑单体或模块化单体。
