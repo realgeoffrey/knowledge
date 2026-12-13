@@ -205,7 +205,7 @@
   </dialog>
   <dialog id="detail" class="drawer" aria-labelledby="detail-heading">
     <div class="drawer-head">
-      <div><h2 id="detail-heading" tabindex="-1">申请详情</h2></div>
+      <div><h2 id="detail-heading" tabindex="-1">申请详情（一级审批演示）</h2></div>
       <form method="dialog"><button autofocus aria-label="关闭申请详情抽屉">关闭</button></form>
     </div>
     <div class="drawer-body">
@@ -219,13 +219,14 @@
       <div id="approval-actions" class="controls" hidden><button id="open-approval" class="primary" type="button">审批申请</button></div>
     </div>
   </dialog>
-  <dialog id="approval" class="drawer" aria-labelledby="approval-heading">
+  <dialog id="approval" class="drawer" aria-labelledby="approval-heading" aria-describedby="approval-scope">
     <div class="drawer-head">
       <h2 id="approval-heading">审批采购申请</h2>
       <form method="dialog"><button autofocus aria-label="关闭审批抽屉">关闭</button></form>
     </div>
     <div class="drawer-body">
       <p id="approval-summary"></p>
+      <p id="approval-scope" class="hint">仅演示主管一级审批，不含按金额加签。</p>
       <button id="review-request" type="button">查看申请记录</button>
       <div class="field"><label for="reason">审批说明（驳回必填）</label><textarea id="reason" rows="3" maxlength="200" aria-describedby="reason-help reason-error"></textarea><small id="reason-help">最多 200 字。</small><small id="reason-error" class="inline-error" hidden></small></div>
     </div>
@@ -238,7 +239,7 @@
   </dialog>
   <dialog id="request-record" class="drawer" aria-labelledby="record-heading">
     <div class="drawer-head">
-      <h2 id="record-heading">申请记录</h2>
+      <h2 id="record-heading">申请记录（演示）</h2>
       <form method="dialog"><button autofocus aria-label="关闭申请记录">关闭</button></form>
     </div>
     <div class="drawer-body"><div id="review-details"></div><h3>处理记录</h3><ol id="review-history"></ol></div>

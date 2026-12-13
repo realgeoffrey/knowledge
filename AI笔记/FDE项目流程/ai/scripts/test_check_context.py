@@ -384,6 +384,134 @@ class CheckContextCLI(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("未识别到 REQ 或 AC", result.stdout)
 
+    def test_spec_links_must_stay_inside_spec(self):
+        self.write("spec/notes.md", "# 内部\n")
+        self.write("spec/README.md", "# 规格\n\n[内部](notes.md)\n[锚点](#规格)\n")
+        self.write("spec/module/index.md", "[内部](../notes.md) [占位](../{name}.md)\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        (self.root / "alias.md").symlink_to(self.root / "spec/notes.md")
+        for target in (
+            "../README.md", "../ai/README.md", "https://example.invalid/spec",
+            "//example.invalid/spec", "../alias.md", "../ai/{name}.md",
+            "../ai/合同%7B2026%7D.md", "../ai/说明(内部).md",
+            "https://example.invalid/notice(1).html",
+        ):
+            with self.subTest(target=target):
+                self.write("spec/README.md", f"# 规格\n\n[外链]({target})\n")
+                result = self.run_check()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("业务规格不得引用目录外内容", result.stdout)
+                self.assertIn(target, result.stdout)
+
+        (self.root / "spec/linked.md").symlink_to(self.root / "README.md")
+        self.write("spec/README.md", "# 规格\n\n[软链接](linked.md)\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("业务规格不得引用目录外内容", result.stdout)
+
+    def test_external_documents_may_link_into_spec(self):
+        self.write("spec/notes.md", "# 内部\n")
+        self.write("README.md", "[规格](spec/README.md) [章节](spec/notes.md#内部)\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_parentheses_in_link_destinations_and_titles(self):
+        self.write("spec/说明(内部).md", "# 详情\n")
+        self.write("spec/README.md", (
+            '# [说明](说明(内部).md#详情 "内部资料")\n\n'
+            '[目录](#说明) [详情](说明(内部).md (资料))\n'
+        ))
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_registered_legal_url_is_allowed_but_other_pages_are_not(self):
+        legal_url = "https://example.invalid/law/123(1)"
+        source = self.script.read_text(encoding="utf-8")
+        self.script.write_text(source.replace(
+            'if __name__ == "__main__":',
+            f'LEGAL_REFERENCE_URLS = {{{legal_url!r}}}\n\nif __name__ == "__main__":',
+        ), encoding="utf-8")
+        for target, expected in ((legal_url, 0), (legal_url + "/other", 1)):
+            with self.subTest(target=target):
+                self.write("spec/README.md", f"[法规]({target})\n")
+                result = self.run_check()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
+    def test_spec_absolute_paths_are_not_portable(self):
+        self.write("spec/notes.md", "# 内部\n")
+        self.write("spec/README.md", f"[内部]({self.root / 'spec/notes.md'})\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+    def test_spec_reference_definition_cannot_point_outside(self):
+        for prefix in ("", "> ", "- ", "1. "):
+            with self.subTest(prefix=prefix):
+                self.write("spec/README.md", f'[详情][入口]\n\n{prefix}[入口]: <../ai/README.md> "资料"\n')
+                result = self.run_check()
+                self.assertIn("spec/README.md:3: 业务规格不得引用目录外内容", result.stdout)
+        self.write("spec/README.md", '[详情][入口]\n\n[入口]: README.md "资料"\n[^注]: 这是脚注\n')
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_reference_definition_must_match_the_whole_line(self):
+        self.write("README.md", "[说明]: 本期内容 暂时无法交付\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_indented_reference_in_list_but_not_standalone_code(self):
+        definition = "    [入口]: ../ai/README.md\n"
+        self.write("spec/README.md", "[资料][入口]\n\n- 标题\n\n" + definition)
+        result = self.run_check()
+        self.assertIn("spec/README.md:5: 业务规格不得引用目录外内容", result.stdout)
+        self.write("spec/README.md", "# 示例\n\n" + definition)
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_empty_destination_does_not_interrupt_numbered_checks(self):
+        self.write("spec/README.md", (
+            '[空](<>)\n<a id="ac-001"></a>\n[验收 AC-002](#ac-001)\n'
+        ))
+        result = self.run_check()
+        self.assertIn("链接编号不符", result.stdout, result.stderr)
+
+    def test_numbered_link_to_a_different_group(self):
+        self.write("spec/README.md", '<a id="ac-001"></a>\n[验收 AC-002](#ac-001)\n')
+        self.assertIn("链接编号不符", self.run_check().stdout)
+        self.write("spec/README.md", '<a id="ac-001"></a>\n[验收 AC-001](#ac-001)\n')
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_group_links_allow_a_title_starting_with_a_number(self):
+        heading = "### AC-001 50000 元边界\n\n"
+        for label, expected in (("AC-001", 0), ("AC-00", 1), ("AC-002", 1)):
+            with self.subTest(label=label):
+                self.write("spec/README.md", heading + f"[验收 {label}](#ac-001-50000-元边界)\n")
+                result = self.run_check()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
+    def test_numbered_links_compare_full_case_ids_and_code_labels(self):
+        self.write("spec/cases.md", (
+            '<a id="ac-001-01"></a>\n<a id="REQ-001"></a>\n'
+            '### REQ-001 创建申请\n### AC-001-01 提交申请\n'
+        ))
+        self.write("spec/README.md", (
+            '[验收 AC-002-01](cases.md#ac-001-01)\n'
+            '[AC-001-02](cases.md#ac-001-01)\n'
+            '[验收 `AC-002-01`](cases.md#ac-001-01)\n'
+            '[`REQ-002`](cases.md#REQ-001)\n'
+            '[REQ-002](cases.md#req-001-创建申请)\n'
+            '[验收 AC-002-01](cases.md#ac-001-01-提交申请)\n'
+        ))
+        result = self.run_check()
+        for line in range(1, 7):
+            self.assertIn(f"spec/README.md:{line}: 链接编号不符", result.stdout)
+        self.write("spec/README.md", (
+            '[验收 `AC-001-01`](cases.md#ac-001-01) [REQ-001](cases.md#REQ-001)\n'
+            '[REQ-001](cases.md#req-001-创建申请) [AC-001-01](cases.md#ac-001-01-提交申请)\n'
+            '`[AC-002-01](cases.md#ac-001-01)`\n'
+        ))
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_duplicate_ac_definitions_are_detected_in_specs(self):
         self.write("spec/README.md", (
             '# 需求\n\n| AC | Given | When | Then |\n| --- | --- | --- | --- |\n'
