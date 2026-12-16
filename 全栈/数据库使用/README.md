@@ -121,7 +121,7 @@
     - 不可重复读，读同一行，别人提交更新或删除后，第二次结果变了。
     - 幻读，用同一条件查，别人提交插入、删除或改变匹配条件的更新后，匹配的行变了。
 
-    标准隔离级别从弱到强是 `READ UNCOMMITTED`、`READ COMMITTED`、`REPEATABLE READ`、`SERIALIZABLE`。各级别的区别与设置见 [MySQL](#mysql) 的事务、隔离与锁。两库默认行为见 [PostgreSQL 与 MySQL 对比](#postgresql)。
+    标准隔离级别从弱到强是 `READ UNCOMMITTED`、`READ COMMITTED`、`REPEATABLE READ`、`SERIALIZABLE`。各级别的区别与设置见 [MySQL](#mysql) 的事务、隔离与锁。两库默认行为见 [PostgreSQL 与 MySQL 对比](#postgresql-与-mysql-对比)。
 
     **并发写入**
 
@@ -345,7 +345,7 @@ TTL demo:greeting
     | 重试 | 等锁超时默认只撤当前语句。启用 `innodb_rollback_on_timeout` 就要整笔重试。唯一键冲突按业务判断重复或报错，保留幂等键 |
     | 客户端 | `mysql>` 粘贴可能遇错继续，`mysql < 文件` 默认遇错停。JDBC 抛异常后由调用方处理。事务仍活跃就要显式提交或回滚 |
 
-    三种异常的含义见上文事务。下表按 InnoDB，另见[与 PostgreSQL 的对照](#postgresql)。
+    三种异常的含义见上文事务。下表按 InnoDB，另见[与 PostgreSQL 的对照](#postgresql-与-mysql-对比)。
 
     | 隔离级别 | 脏读 | 不可重复读 | 幻读 | 说明 |
     | --- | --- | --- | --- | --- |
@@ -567,21 +567,97 @@ TTL demo:greeting
 
 ### PostgreSQL
 
-PostgreSQL（PG）是开源的对象关系型数据库，支持**自定义类型、运算符和索引方法**，内置数组、范围类型和物化视图。
+PostgreSQL（PG）是开源的对象关系型数据库，允许自定义数据类型、运算符和索引方法。拿会议室预约举例，PG 能用索引查设备清单里有没有 HDMI 接口，还能把**同一间房的预约时段不能重叠**写成表约束。
+
+以下用 PostgreSQL 17。[用 `psql` 连上本地练习库](#postgresql服务安装启动与连接)，在同一连接里依次执行。`pg_temp` 指当前连接的临时模式，最后的 `ROLLBACK` 会撤销本次创建的临时表和新启用的扩展。
+
+1. **用 `jsonb` 和 GIN 索引按设备找会议室**
+
+    8 个人开会，投影仪要有 HDMI 接口。座位数用整数列，各房间的设备和参数放进 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb)，一条 SQL 就能同时筛选。
+
+    ```sql
+    BEGIN;
+    CREATE TEMP TABLE room (id int PRIMARY KEY, seats int NOT NULL, equipment jsonb NOT NULL);
+    INSERT INTO pg_temp.room VALUES
+        (101,  8, '{"投影仪":{"接口":["HDMI","USB-C"]},"白板":true}'),
+        (102, 12, '{"投影仪":{"接口":["HDMI"]}}'),
+        (103,  6, '{"投影仪":{"接口":["HDMI"]}}'),
+        (104,  8, '{"投影仪":{"接口":["USB-C"]}}');
+
+    CREATE INDEX ON pg_temp.room USING gin (equipment);
+    SELECT id FROM pg_temp.room
+    WHERE seats >= 8 AND equipment @> '{"投影仪":{"接口":["HDMI"]}}'
+    ORDER BY id;
+    ```
+
+    返回 101、102。`@>` 判断左边的 JSON 是否包含右边的结构，101 多了白板和 USB-C 也符合。103 座位不够，104 缺 HDMI。
+
+    GIN 是倒排索引，能按文档里的键和值找到候选行，再检查座位数。这里只有 4 行，优化器也可能直接扫表。
+
+1. **用范围类型和排他约束防止预约冲突**
+
+    101 已订了 9 点到 10 点。再订 9 点半到 10 点半，起止时间都不同，`UNIQUE (room_id, start_at, end_at)` 挡不住。用 `tstzrange` 把两个 `timestamptz` 时刻存成一个范围，`&&` 就能判断两段时间有没有交集。
+
+    GiST 索引原本就支持范围重叠。`btree_gist` 让它也能判断整数房间号是否相等，两种判断就能放进同一个约束。服务端需提供该扩展，首次启用需要当前库的 `CREATE` 权限。
+
+    ```sql
+    CREATE EXTENSION IF NOT EXISTS btree_gist;
+    SET LOCAL TIME ZONE 'Asia/Shanghai';
+    CREATE TEMP TABLE booking (
+        room_id int NOT NULL REFERENCES pg_temp.room(id),
+        slot tstzrange NOT NULL CHECK (NOT isempty(slot)),
+        cancelled_at timestamptz,
+        CONSTRAINT no_overlap EXCLUDE USING gist (room_id WITH =, slot WITH &&)
+            WHERE (cancelled_at IS NULL)
+    );
+
+    INSERT INTO pg_temp.booking (room_id, slot)
+    VALUES (101, '[2026-06-01 09:00+08, 2026-06-01 10:00+08)');
+
+    INSERT INTO pg_temp.booking (room_id, slot) VALUES
+        (101, '[2026-06-01 09:30+08, 2026-06-01 10:30+08)'),  -- 同一间房，重叠
+        (101, '[2026-06-01 10:00+08, 2026-06-01 11:00+08)'),  -- 同一间房，首尾相接
+        (102, '[2026-06-01 09:30+08, 2026-06-01 10:30+08)')   -- 另一间房
+    ON CONFLICT ON CONSTRAINT no_overlap DO NOTHING
+    RETURNING room_id, slot;
+    ```
+
+    - **怎么判冲突？** `EXCLUDE` 要求「房间相同」和「时段重叠」不能同时成立。`WHERE` 只检查未取消的预约，取消后记录还在，时段可以再订。
+    - **哪几场订上了？** `[)` 含开始、不含结束，10 点可以接着订。第二条 `INSERT` 用 `DO NOTHING` 跳过冲突行，`RETURNING` 只返回 101 的 10 点场和 102 的 9 点半场。去掉 `ON CONFLICT` 那一行，冲突会让整条 `INSERT` 失败。
+    - **两个人同时订呢？** 实际业务中两个连接写同一张预约表。默认隔离级别下，A 已插入但还没提交，B 用上面的写法订同一间房的重叠时段，就会等 A 的结果。A 提交，B 跳过这条预约。A 回滚，B 就能订上。
+
+1. **用 `DISTINCT ON` 取每间房的第一场预约**
+
+    ```sql
+    SELECT DISTINCT ON (room_id) room_id, slot
+    FROM pg_temp.booking
+    WHERE cancelled_at IS NULL
+    ORDER BY room_id, lower(slot);
+    ROLLBACK;
+    ```
+
+    `MIN(lower(slot))` 只能算出最早的开始时刻。`DISTINCT ON (room_id)` 每间房保留排序后的第一行，能取到完整时段。101 是 9 点到 10 点，102 是 9 点半到 10 点半。
+
+    `ORDER BY` 开头要和 `DISTINCT ON` 对应，先写 `room_id`，再按 `lower(slot)`（开始时刻）升序。若组内可能并列，末尾再按唯一键排序。
+
+>扩展还能引入新的类型和索引。比如用 PostGIS 查附近的场地，把场地描述转成向量后用 pgvector 做相似度检索。两者都需要服务端安装并在当前库启用。
+
+#### PostgreSQL 与 MySQL 对比
 
 | 对比项 | PostgreSQL 17 | MySQL 8.4（InnoDB） |
 | --- | --- | --- |
 | 库与模式 | 一个连接绑定一个库，库内可有多个模式（Schema） | 模式与数据库同义，可跨库查询 |
-| 索引 | 默认 B-tree。GIN 适合数组和 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 包含查询，GiST 适合区间和空间检索 | 常规索引用 B+ 树，JSON 常按指定路径建索引 |
-| 约束 | 部分唯一索引只约束符合条件的行，排他约束可禁止区间重叠 | 无部分索引和排他约束，可用生成列配合唯一索引实现条件唯一 |
-| 写入冲突 | `ON CONFLICT` 可指定冲突目标，跳过或更新 | 主键或任一唯一键冲突都可触发 `ON DUPLICATE KEY UPDATE` |
+| 物化视图 | 内置物化视图，保存查询结果，用 `REFRESH MATERIALIZED VIEW` 刷新 | 可用汇总表，自己维护刷新逻辑 |
+| 索引 | 默认 B-tree。GIN 适合数组和 `jsonb` 包含查询，GiST 适合区间和空间检索 | 常规索引用 B+ 树，JSON 常按指定路径建索引 |
+| 约束 | 部分唯一索引可只要求未删除用户的邮箱唯一，排他约束可禁止区间重叠 | 无部分索引和排他约束，可用生成列配合唯一索引实现条件唯一 |
+| 写入冲突 | `ON CONFLICT` 可指定唯一键，跳过或更新。排他约束只能配 `DO NOTHING` | 主键或任一唯一键冲突都可触发 `ON DUPLICATE KEY UPDATE` |
 | 写入结果 | 增删改均可用 `RETURNING` 直接返回受影响的行 | 不支持 `RETURNING`，插入后可用 `LAST_INSERT_ID()` 取首个自增值 |
 | **默认隔离级别** | **读已提交**，每条普通查询取新快照 | **可重复读**，事务内普通查询沿用首次一致性读的快照 |
 | 范围锁定读 | `FOR UPDATE` 锁住命中的行，不锁索引间隙 | 默认隔离级别下还可能锁住索引间隙 |
 | 唯一键冲突报错 | 显式事务须回滚或退回保存点 | 通常只回滚出错的语句 |
 | **表结构变更** | 建表、改表、删表和 `TRUNCATE` 均可随事务回滚 | 常规表 DDL 隐式提交，无法回滚 |
 | **主键与存储** | 表数据存放在堆中，主键索引指向行版本 | 按主键聚簇存储，二级索引保存主键值 |
-| 旧版本清理 | `VACUUM` 回收旧行版本占用的空间 | 通过 undo 日志重建旧版本，由 purge 清理 |
+| 旧版本清理 | 普通 `VACUUM` 清理不再需要的旧行版本，空间通常留在表内复用 | 通过 undo 日志重建旧版本，由 purge 清理 |
 
 ---
 
