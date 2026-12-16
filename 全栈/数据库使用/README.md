@@ -90,8 +90,8 @@
 
         - 按事务要求、生态、运维和团队经验选 DBMS。库、表、字段统一命名，如 `snake_case`。少用 `data1`、`tmp` 或难懂的缩写，团队缩写记进文档。
         - 数量用数值，保留前导零的邮编用字符串。定长 `CHAR`、变长 `VARCHAR`、超长文本用 `TEXT` 或对象存储。金额用 `DECIMAL` 或整数分，避开 `FLOAT`、`DOUBLE`。
-        - **支付发生在哪一刻？** PostgreSQL `timestamptz` 和 MySQL `TIMESTAMP` 都按会话时区显示。MySQL 8.4 的 `TIMESTAMP` 上限在 2038 年，超出可约定 `DATETIME` 存 UTC。
-        - **预约当地几点？** MySQL `DATETIME` 或 PostgreSQL `timestamp` 存当地日期时间，另存门店时区。夏令时拨快会跳过一些时间，拨慢会重复。确认预约时处理这两种情况，记下最终选定的时刻。
+        - **绝对时刻**　PostgreSQL `timestamptz` 和 MySQL `TIMESTAMP` 都按会话时区显示。MySQL 8.4 的 `TIMESTAMP` 上限在 2038 年，超出可约定用 `DATETIME` 存 UTC。
+        - **当地日期时间**　PostgreSQL `timestamp` 和 MySQL `DATETIME` 不存时区。需要还原为绝对时刻时，另存时区，并处理夏令时导致的时间缺失或重复。
         - 主键要短、稳定。自增 ID 和 UUID 怎么选，看是否多节点发号、对索引写入影响多大。用 `deleted_at` 软删除，先约定查询包不包含已删行。
         - 照真实 `WHERE`、`JOIN`、`ORDER BY` 建索引，代价是空间和额外写入。看执行计划和实测再决定是否用冗余列、汇总表、物化视图减少热点列表和报表的联表次数。
         - 反范式要说清**谁改、何时改**。订单缓存当前姓名，可在改名事务里同步更新，或提交后异步刷新。异步要约定能晚多久、失败怎么补。历史快照则保留原值。
@@ -121,11 +121,11 @@
     - 不可重复读，读同一行，别人提交更新或删除后，第二次结果变了。
     - 幻读，用同一条件查，别人提交插入、删除或改变匹配条件的更新后，匹配的行变了。
 
-    标准隔离级别从弱到强是 `READ UNCOMMITTED`、`READ COMMITTED`、`REPEATABLE READ`、`SERIALIZABLE`。各挡住什么、默认值和 `SET` 写法见 [MySQL](#mysql) 的事务、隔离与锁。JDBC 和 Spring 看后面的 Java 访问。
+    标准隔离级别从弱到强是 `READ UNCOMMITTED`、`READ COMMITTED`、`REPEATABLE READ`、`SERIALIZABLE`。各级别的区别与设置见 [MySQL](#mysql) 的事务、隔离与锁。两库默认行为见 [PostgreSQL 与 MySQL 对比](#postgresql)。
 
-    **两个人同时写，先看会多一行还是改错一行。**
+    **并发写入**
 
-    1. **重复报名**　`user_id`、`activity_id` 都设 `NOT NULL`，再加 `UNIQUE (user_id, activity_id)`。两个请求都查到没报名，也只会有一条提交成功。竞争时可能等对方提交或回滚。MySQL 和 PostgreSQL 的唯一键默认允许多行含 `NULL`。
+    1. **防止重复插入**　用主键或唯一约束保证唯一性。先查再插仍有并发冲突。两库的唯一约束默认允许多个 `NULL`，必填列还要加 `NOT NULL`。
     2. **乐观锁**　改个人资料很少撞车，可先读后改。`UPDATE … SET …, version = version + 1 WHERE id=? AND version=?`。只验旧版本、不抬版本，下一个拿旧版本的人也能写。影响 0 行说明记录没了或版本变了，重读后再决定是否重试。
     3. **悲观锁**　必须先读再判断，就在同一事务、同一连接里 `SELECT … FOR UPDATE`，查完再写。冲突的写入会等锁，也可能超时或死锁。持锁时别调 HTTP / RPC。只依赖本行就能判断时，可像后面扣库存那样一条 SQL 完成。
 
@@ -161,7 +161,7 @@ mysql -h 127.0.0.1 -P 3306 -u app_user -p -D app_db --default-character-set=utf8
 
 ### PostgreSQL服务安装、启动与连接
 
-以 PostgreSQL 17 为例。Homebrew 首次安装会初始化数据目录，初始超级用户默认与运行 `initdb` 的 macOS 用户同名，这里假设就是当前用户。
+Homebrew 首次安装 PostgreSQL 17 时会初始化数据目录。初始超级用户默认与运行 `initdb` 的 macOS 用户同名。
 
 ```shell
 brew install postgresql@17
@@ -170,38 +170,19 @@ brew services start postgresql@17
 psql -h 127.0.0.1 -p 5432 -U "$(id -un)" -d postgres
 ```
 
-看前台日志可用 `postgres -D "$(brew --prefix)/var/postgresql@17"` 代替 `brew services start`，同一数据目录一次只能跑一个实例。另开终端连接，找不到 `psql` 就再跑一次上面的 `export`。
+同一数据目录一次只能启动一个实例。需要在前台看日志时，用 `postgres -D "$(brew --prefix)/var/postgresql@17"` 代替 `brew services start`。`export` 只对当前终端及其子进程生效。
 
-**交互查询**　看到 `postgres=#` 或 `postgres=>` 就可以输入 SQL，分号 `;` 执行。以反斜杠开头的是 `psql` 元命令，单独占一行，末尾不加分号。
+在 `psql` 中，SQL 以分号结束。反斜杠命令单独占一行，不加分号。
 
-```text
-SELECT version(), current_database(), current_user;
-\conninfo
-\l
-SHOW search_path;
-\dn
-\dt
-\dt public.*
-```
-
-| 想做什么 | 在 `psql` 输入 |
+| 操作 | 命令 |
 | --- | --- |
-| 确认连到了哪里、有哪些库和角色 | `\conninfo` 看连接，`\l` 列库，`\du` 列角色，`\c app_db` 重连到已有库 `app_db` |
-| 找表 | `\dn` 列模式，`\dt` 列搜索路径中可见的表，`\dt public.*` 只看 `public` 模式 |
-| 查列、约束和索引 | 建好[下文的报名表](#postgresql)后用 `\d signup`，更多细节用 `\d+ signup` |
-| 结果太宽或太长 | `\x auto` 让宽结果按行展开，`\x off` 恢复。进入分页器后按 `q` 返回 |
-| 查帮助、退出 | `\?` 列元命令，`\h SELECT` 看 SQL 语法，`\q` 退出客户端 |
+| 连接与库 | `\conninfo` 查看连接，`\l` 列出数据库，`\c` 后接库名重连 |
+| 角色与模式 | `\du` 列出角色，`\dn` 列出模式，`SHOW search_path;` 查看搜索顺序 |
+| 表结构 | `\dt` 列出可见表，`\d` 后接表名查看列、约束和索引，`\d+` 查看详情 |
+| 调整显示 | `\x auto` 自动展开宽结果，`\x off` 恢复默认显示，分页时按 `q` 返回 |
+| 帮助与退出 | `\?` 查看客户端命令，`\h` 查看 SQL 语法，`\q` 退出 |
 
-提示符变成 `postgres-#` 或 `postgres->` 表示还在等后续输入。漏了分号就补上再回车，想放弃当前输入就按 `Ctrl+C`。查不到表时先用 `\conninfo` 核对库，再检查模式和 `search_path`。
-
-**从终端执行**　`-h`、`-p`、`-U`、`-d` 分别指定主机、端口、登录角色和数据库。退出 `psql` 后，可以用 `-c` 执行一条命令，或把下文的建表、插入和查询按顺序存为 `signup.sql`，用 `-f` 一次执行。
-
-```shell
-psql -h 127.0.0.1 -p 5432 -U "$(id -un)" -d postgres -c 'SELECT current_database(), current_user;'
-psql -h 127.0.0.1 -p 5432 -U "$(id -un)" -d postgres -X -v ON_ERROR_STOP=1 -f signup.sql
-```
-
-`-X` 跳过启动配置，`ON_ERROR_STOP=1` 让脚本遇错停止，已提交的操作不会自动回滚。在现有交互会话里可用 `\i signup.sql` 读取文件。每次重新运行 `psql` 都会新建连接，无法访问上一次连接的临时表。
+`psql` 的 `-h`、`-p`、`-U`、`-d` 分别指定主机、端口、角色和数据库。`-c` 执行命令，`-f` 执行文件，已有连接用 `\i` 读取文件。`-X` 跳过启动配置，`-v ON_ERROR_STOP=1` 遇错停止，已提交的操作不会回滚。
 
 ### MongoDB服务安装、启动与连接
 
@@ -364,7 +345,7 @@ TTL demo:greeting
     | 重试 | 等锁超时默认只撤当前语句。启用 `innodb_rollback_on_timeout` 就要整笔重试。唯一键冲突按业务判断重复或报错，保留幂等键 |
     | 客户端 | `mysql>` 粘贴可能遇错继续，`mysql < 文件` 默认遇错停。JDBC 抛异常后由调用方处理。事务仍活跃就要显式提交或回滚 |
 
-    三种异常的含义见上文事务。下表按 InnoDB；PostgreSQL 默认是 `READ COMMITTED`。
+    三种异常的含义见上文事务。下表按 InnoDB，另见[与 PostgreSQL 的对照](#postgresql)。
 
     | 隔离级别 | 脏读 | 不可重复读 | 幻读 | 说明 |
     | --- | --- | --- | --- | --- |
@@ -586,133 +567,21 @@ TTL demo:greeting
 
 ### PostgreSQL
 
-PostgreSQL 是开源的对象关系型数据库管理系统，支持事务、关联查询，以及自定义类型、函数和扩展。
+PostgreSQL（PG）是开源的对象关系型数据库，支持**自定义类型、运算符和索引方法**，内置数组、范围类型和物化视图。
 
-先按[命令行连接步骤](#postgresql服务安装启动与连接)进入 `psql`，在同一个连接里依次运行示例。`pg_temp` 指向当前连接的临时模式。断开连接后临时表自动删除，重连后直接执行 `INSERT INTO pg_temp.signup` 会报错，避免误写同名永久表。
-
-- **对象层级与角色**
-
-    `集群（Cluster） -> 数据库（Database） -> 模式（Schema） -> 表、视图、函数等对象`
-
-    - 一个集群可有多个库。角色（Role）归集群，有 `LOGIN` 才能登录。
-    - 一个连接对应一个库。`psql` 的 `\c 「数据库名」` 会重连。
-    - Schema 是库里的命名空间，不同 Schema 可有同名对象。不写 Schema 就按 `search_path` 找，顺序用 `SHOW search_path;` 看。
-
-    >排在前面的同名对象会遮住后面的。生产环境要管好 Schema 所有者和 `CREATE` 权限，别把不可信用户能建对象的 Schema 加进 `search_path`。迁移脚本写全 Schema。
-
-- **特色类型与 SQL**
-
-    | 能力 | 适合场景 | 边界 |
-    | --- | --- | --- |
-    | `UUID` | 跨系统生成标识 | 评估索引大小和写入局部性 |
-    | [PostgreSQL `jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) | 查询半结构化数据 | 稳定且高频查询的字段仍优先使用普通列 |
-    | 数组、范围类型 | 短小同类值、区间与重叠判断 | 高频关联或独立更新的数据更适合子表 |
-    | `RETURNING` | 插入、更新时可返回写入后的值，删除时可返回被删行的值 | 减少额外查询，仍在同一事务内 |
-    | `INSERT ... ON CONFLICT` | `DO UPDATE` 做原子 upsert，`DO NOTHING` 跳过冲突行 | `DO UPDATE` 必须写冲突目标；`DO NOTHING` 省略目标时处理所有可用的唯一或排他冲突。外键、非空等约束错误仍会报错 |
-    | CTE、窗口函数 | 拆分复杂查询，计算排名或累计值 | 仍需结合执行计划判断成本 |
-
-    >在同一连接创建下面的临时报名表，再执行两次 `INSERT`。第一次返回 `(42, 7)`，第二次因重复报名返回零行。如果改用另一个用户但沿用同一票号，则触发 `ticket_code` 唯一约束错误。
-
-    ```sql
-    CREATE TEMP TABLE signup (
-        user_id bigint NOT NULL,
-        event_id bigint NOT NULL,
-        ticket_code text NOT NULL UNIQUE,
-        PRIMARY KEY (user_id, event_id)
-    );
-
-    INSERT INTO pg_temp.signup (user_id, event_id, ticket_code)
-    VALUES (42, 7, 'T-001')
-    ON CONFLICT (user_id, event_id) DO NOTHING
-    RETURNING user_id, event_id;
-    ```
-
-- **查明细、分页和统计**
-
-    接着上面的报名记录，再加两条报名和三场活动。第 9 场还没人报名。
-
-    ```sql
-    INSERT INTO pg_temp.signup (user_id, event_id, ticket_code)
-    VALUES (43, 7, 'T-002'), (42, 8, 'VIP-003');
-
-    CREATE TEMP TABLE events (id bigint PRIMARY KEY, title text NOT NULL);
-    INSERT INTO pg_temp.events VALUES (7, '数据库入门'), (8, '索引实践'), (9, '事务实践');
-    ```
-
-    **查第 7 场票号以 `t-` 开头的报名。** `SELECT` 指定返回列，`FROM` 指定表，`WHERE` 筛选行。`ILIKE` 忽略大小写，`%` 匹配零个或多个字符。
-
-    ```sql
-    SELECT user_id, ticket_code
-    FROM pg_temp.signup
-    WHERE event_id = 7 AND ticket_code ILIKE 't-%'
-    ORDER BY user_id
-    LIMIT 1 OFFSET 0;
-    ```
-
-    第一页得到 `42, T-001`。把 `OFFSET` 改为 `1`，跳过一行，得到 `43, T-002`。同一场活动里 `user_id` 唯一，排序确定。按可能重复的列分页时，末尾再加唯一键排序。
-
-    **每场活动有多少人报名？** 用 `LEFT JOIN` 保留没有报名的活动，按活动分组。结果依次为 2、1、0。
-
-    ```sql
-    SELECT e.id, e.title, count(s.user_id) AS signup_count
-    FROM pg_temp.events AS e
-    LEFT JOIN pg_temp.signup AS s ON s.event_id = e.id
-    GROUP BY e.id, e.title
-    ORDER BY e.id;
-    ```
-
-    第 9 场匹配不到报名，右表列为 `NULL`。`count(s.user_id)` 忽略空值，换成 `count(*)` 会把这一行也算进去。只看至少两人报名的活动，在 `GROUP BY` 和 `ORDER BY` 之间加 `HAVING count(s.user_id) >= 2`。记住 `WHERE` 在分组前筛行，`HAVING` 在分组后筛组。
-
-- **修改和删除前先确认范围**
-
-    先用相同条件查出目标行，再在事务里试改、试删。`RETURNING` 显示实际影响的行，最后撤销两步操作。
-
-    ```sql
-    SELECT * FROM pg_temp.signup WHERE user_id = 42 AND event_id = 7;
-    BEGIN;
-    UPDATE pg_temp.signup SET ticket_code = 'T-009'
-    WHERE user_id = 42 AND event_id = 7
-    RETURNING *;
-
-    DELETE FROM pg_temp.signup WHERE user_id = 42 AND event_id = 7
-    RETURNING *;
-    ROLLBACK;
-    SELECT * FROM pg_temp.signup WHERE user_id = 42 AND event_id = 7;
-    ```
-
-    最后仍能查到 `T-001`。`psql` 默认自动提交，省略 `BEGIN` 时，成功的单条写操作通常已经提交，事后再执行 `ROLLBACK` 无法撤回。
-
-- **索引与执行计划**
-
-    | 索引 | 常见用途 |
-    | --- | --- |
-    | B-tree | 默认索引，适合等值、范围和排序 |
-    | GIN | 适合数组、`JSONB`、全文检索等“一个值包含多个元素”的查询 |
-    | GiST | 可扩展的搜索框架，常用于范围、几何、最近邻等操作 |
-
-    >按操作符和数据分布选索引。`EXPLAIN` 看估算，`EXPLAIN (ANALYZE, BUFFERS)` **会实际执行**，可对比估算和实际行数、查看缓冲区访问。写操作到测试库分析，即使 `BEGIN` 后 `ROLLBACK`，分出去的序列值也收不回。
-
-- **MVCC、VACUUM 与扩展**
-
-    - MVCC 让旧快照还能读到旧行，所以得等没人需要时才能清理。普通 `VACUUM` 回收后通常留给表内复用，`ANALYZE` 更新优化器统计。
-    - autovacuum 负责清理、更新统计和防事务 ID 回卷，按写入量调，别关。`VACUUM FULL` 要重写表、拿强锁，日常用普通 `VACUUM`。
-    - `CREATE EXTENSION` 把服务器已安装的扩展注册到当前库。先查权限、升级、备份恢复和目标环境是否支持。
-
-- **从 MySQL 8.4 切换到 PostgreSQL 17**
-
-    | 操作 | MySQL 8.4 | PostgreSQL 17 |
-    | --- | --- | --- |
-    | 切库、定位表 | `USE app_db;`，可写 `app_db.signup` | `\c app_db` 重连，`public.signup` 中的 `public` 是当前库里的模式 |
-    | 列表、看表结构 | `SHOW TABLES;`、`DESCRIBE signup;` | 在 `psql` 用 `\dt`、`\d signup` |
-    | 引用列名 | 用反引号，如 `` `userId` `` | 用双引号，如 `"userId"`。不加引号的 `userId` 会折成 `userid`。字符串用单引号 |
-    | 忽略大小写匹配 | `LIKE` 是否区分大小写取决于排序规则 | 用 `ILIKE 't-%'` |
-    | 跳过 20 行取 10 行 | `LIMIT 20, 10` 或 `LIMIT 10 OFFSET 20` | 用 `LIMIT 10 OFFSET 20`，两边通用 |
-    | 唯一键冲突时更新 | `ON DUPLICATE KEY UPDATE`，主键或其他唯一键冲突都可能触发 | `ON CONFLICT (user_id, event_id) DO UPDATE SET ticket_code = EXCLUDED.ticket_code`，只处理指定冲突，`EXCLUDED` 代表原本要插入的行 |
-    | 取回自增主键 | 单行插入后在同一连接查 `SELECT LAST_INSERT_ID();` | 在 `INSERT` 末尾加 `RETURNING id`，多行插入也可逐行返回 |
-
-    - **隔离级别**　InnoDB 默认 `REPEATABLE READ`，PostgreSQL 默认 `READ COMMITTED`，同一事务两次普通查询可能看到不同的已提交结果。PostgreSQL 的 `REPEATABLE READ` 快照也能防幻读，仍可能出现无法按串行解释的结果。它和 `SERIALIZABLE` 遇到序列化失败（SQLSTATE `40001`），都要从头重试整个事务。
-    - **报错后怎么继续？** 显式事务里普通 SQL 报错，要 `ROLLBACK` 或退回出错前的保存点。InnoDB 许多错误只撤当前语句。
-    - **主键与存储**　MySQL 常用 `AUTO_INCREMENT`，PostgreSQL 可写 `id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY`。`IDENTITY` 发号，`PRIMARY KEY` 保证唯一。普通表数据在堆里，主键索引指向堆中的行版本。
+| 对比项 | PostgreSQL 17 | MySQL 8.4（InnoDB） |
+| --- | --- | --- |
+| 库与模式 | 一个连接绑定一个库，库内可有多个模式（Schema） | 模式与数据库同义，可跨库查询 |
+| 索引 | 默认 B-tree。GIN 适合数组和 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 包含查询，GiST 适合区间和空间检索 | 常规索引用 B+ 树，JSON 常按指定路径建索引 |
+| 约束 | 部分唯一索引只约束符合条件的行，排他约束可禁止区间重叠 | 无部分索引和排他约束，可用生成列配合唯一索引实现条件唯一 |
+| 写入冲突 | `ON CONFLICT` 可指定冲突目标，跳过或更新 | 主键或任一唯一键冲突都可触发 `ON DUPLICATE KEY UPDATE` |
+| 写入结果 | 增删改均可用 `RETURNING` 直接返回受影响的行 | 不支持 `RETURNING`，插入后可用 `LAST_INSERT_ID()` 取首个自增值 |
+| **默认隔离级别** | **读已提交**，每条普通查询取新快照 | **可重复读**，事务内普通查询沿用首次一致性读的快照 |
+| 范围锁定读 | `FOR UPDATE` 锁住命中的行，不锁索引间隙 | 默认隔离级别下还可能锁住索引间隙 |
+| 唯一键冲突报错 | 显式事务须回滚或退回保存点 | 通常只回滚出错的语句 |
+| **表结构变更** | 建表、改表、删表和 `TRUNCATE` 均可随事务回滚 | 常规表 DDL 隐式提交，无法回滚 |
+| **主键与存储** | 表数据存放在堆中，主键索引指向行版本 | 按主键聚簇存储，二级索引保存主键值 |
+| 旧版本清理 | `VACUUM` 回收旧行版本占用的空间 | 通过 undo 日志重建旧版本，由 purge 清理 |
 
 ---
 
@@ -1118,7 +987,7 @@ Redis 主要在内存里读写。订单、库存以 MySQL 为准，Redis 缓存�
 
     **试跑再回滚也会执行语句**，会拿锁、消耗 I/O。PostgreSQL 的 `nextval()` 回滚后可能留空号。MySQL 的 `ALTER TABLE`、`TRUNCATE TABLE` 等隐式提交，事后 `ROLLBACK` 撤不掉。
 
-    >- **查询计划**：普通 `EXPLAIN` 用于查看计划。`EXPLAIN ANALYZE` 会实际执行受支持的语句，例如在 PostgreSQL 上分析 `UPDATE` 会真的更新行。
+    >- **查询计划**　普通 `EXPLAIN` 只查看计划。`EXPLAIN ANALYZE` 会实际执行受支持的语句，分析写操作也会修改数据。
     >- **恢复演练**：在隔离环境中从备份恢复，再检查数据并记录耗时，才能验证恢复目标。
 
     >**工具示例**：Flyway Teams 的 dry run 可输出待执行的 SQL 迁移。Liquibase 的 `update-sql` 用于审阅将要执行的 SQL。Prisma 的 `migrate diff --script` 输出两份结构间的差异，覆盖范围限于 Prisma 支持的特性。
