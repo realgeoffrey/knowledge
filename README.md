@@ -162,6 +162,7 @@
             1. [Cron表达式](./工具使用/Cron表达式/README.md)
         1. [IDEs设置](./工具使用/IDEs设置/README.md)
         1. [科学上网](./工具使用/科学上网/README.md)
+        1. [cloudflared使用](./工具使用/cloudflared使用//README.md)
 
     ><details>
     ><summary>废弃内容</summary>
