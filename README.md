@@ -14,9 +14,12 @@
     >    1. [我用的AI工具](./AI笔记/我用的AI工具.md)
     >    1. [FDE注意事项](./AI笔记/FDE注意事项/README.md)
     >    1. [AI设计](./AI笔记/AI设计.md)
-    >    1. [AI应用学习清单与词汇速查](./AI笔记/AI应用学习清单与词汇速查.md)
     >    1. [AI视频](./AI笔记/AI视频/README.md)
-    >    1. [dsh](./AI笔记/dsh.md)
+    >    - todo
+    >
+    >        1. [dsh](./AI笔记/dsh.md)
+    >        1. [AI应用学习清单与词汇速查](./AI笔记/AI应用学习清单与词汇速查.md)
+    >
     ></details>
 
 1. [全栈](./全栈/README.md)
