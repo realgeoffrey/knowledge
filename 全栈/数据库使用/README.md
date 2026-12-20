@@ -11,7 +11,7 @@
 1. [关系型数据库](#关系型数据库)
 
     1. [MySQL](#mysql)
-    1. [PostgreSQL](#postgresql)
+    1. [PostgreSQL 和 MySQL 怎么选](#postgresql)
 1. [NoSQL 数据库](#nosql-数据库)
 
     1. [MongoDB](#mongodb)
@@ -22,7 +22,7 @@
 
 数据库是有组织的数据集合，DBMS 是管理这些数据的软件。下文习惯上把 MySQL、Redis 等产品也叫数据库。
 
-拿订单举例。MySQL 存订单，管事务和约束。[Redis](#redis) 缓存能重建的查询结果，读写怎么配合见 Cache Aside。
+拿订单举例。[MySQL 或 PostgreSQL](#postgresql) 存订单，管事务和约束。[Redis](#redis) 缓存能重建的查询结果，读写怎么配合见 Cache Aside。
 
 ---
 
@@ -567,110 +567,31 @@ TTL demo:greeting
 
 ### PostgreSQL
 
-PostgreSQL（PG）是开源的对象关系型数据库。相比 MySQL，PG 的**约束和索引更灵活**，还支持扩展数据类型、运算符和索引方法。
+PostgreSQL（简称 PG）和 MySQL 都是开源关系型数据库，都用 SQL 读写数据，用事务保证下单和扣库存一起成功或一起撤销。
 
-**什么时候优先考虑 PostgreSQL？**
-
-- **预约、排班**　按房间号和起止时间建唯一键，只能挡住时段完全相同的预约。用 PG 的范围类型和排他约束，同一间房的两场预约即使只重叠 5 分钟也能拦住。
-- **多品类商品筛选**　MySQL 的 JSON 常按固定路径建索引。不同品类要查的规格各不相同时，PG 可给整列 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 建 GIN 倒排索引，按嵌套属性做包含查询。价格、库存仍用普通列。
-- **批量导入订单**　订单号设为唯一键后，可用 `ON CONFLICT` 跳过订单号重复的记录，再用 `RETURNING` 一次取回实际插入的订单 ID。
-- **订单明细和销售报表**　用 `DISTINCT ON` 取每个用户的最新一单，能同时拿到金额和状态。销售汇总查得多、允许延迟更新，可用物化视图保存结果，定期刷新。
-- **附近门店、相似商品**　用 PostGIS 按地理位置查附近门店，把商品描述转成向量后用 pgvector 找相似商品。两者都是可选扩展，先确认部署环境支持安装和启用。
-
-如果主要按主键查订单、按条件扣库存，两个库都能胜任。团队已有成熟的 MySQL 开发、备份和运维流程，可以继续沿用。
-
-<details>
-<summary>会议室预约 SQL 示例（按设备筛选、防止时段冲突、取每间房的首场预约）</summary>
-
-以下用 PostgreSQL 17。[用 `psql` 连上本地练习库](#postgresql服务安装启动与连接)，在同一连接里依次执行。`pg_temp` 指当前连接的临时模式，最后的 `ROLLBACK` 会撤销本次创建的临时表和新启用的扩展。
-
-1. **用 `jsonb` 和 GIN 索引按设备找会议室**
-
-    8 个人开会，投影仪要有 HDMI 接口。座位数用整数列，各房间的设备和参数放进 `jsonb`，一条 SQL 就能同时筛选。
-
-    ```sql
-    BEGIN;
-    CREATE TEMP TABLE room (id int PRIMARY KEY, seats int NOT NULL, equipment jsonb NOT NULL);
-    INSERT INTO pg_temp.room VALUES
-        (101,  8, '{"投影仪":{"接口":["HDMI","USB-C"]},"白板":true}'),
-        (102, 12, '{"投影仪":{"接口":["HDMI"]}}'),
-        (103,  6, '{"投影仪":{"接口":["HDMI"]}}'),
-        (104,  8, '{"投影仪":{"接口":["USB-C"]}}');
-
-    CREATE INDEX ON pg_temp.room USING gin (equipment);
-    SELECT id FROM pg_temp.room
-    WHERE seats >= 8 AND equipment @> '{"投影仪":{"接口":["HDMI"]}}'
-    ORDER BY id;
-    ```
-
-    返回 101、102。`@>` 判断左边的 JSON 是否包含右边的结构，101 多了白板和 USB-C 也符合。103 座位不够，104 缺 HDMI。
-
-    GIN 是倒排索引，能按文档里的键和值找到候选行，再检查座位数。这里只有 4 行，优化器也可能直接扫表。
-
-1. **用范围类型和排他约束防止预约冲突**
-
-    101 已订了 9 点到 10 点。再订 9 点半到 10 点半，起止时间都不同，`UNIQUE (room_id, start_at, end_at)` 挡不住。用 `tstzrange` 把两个 `timestamptz` 时刻存成一个范围，`&&` 就能判断两段时间有没有交集。
-
-    GiST 索引原本就支持范围重叠。`btree_gist` 让它也能判断整数房间号是否相等，两种判断就能放进同一个约束。服务端需提供该扩展，首次启用需要当前库的 `CREATE` 权限。
-
-    ```sql
-    CREATE EXTENSION IF NOT EXISTS btree_gist;
-    SET LOCAL TIME ZONE 'Asia/Shanghai';
-    CREATE TEMP TABLE booking (
-        room_id int NOT NULL REFERENCES pg_temp.room(id),
-        slot tstzrange NOT NULL CHECK (NOT isempty(slot)),
-        cancelled_at timestamptz,
-        CONSTRAINT no_overlap EXCLUDE USING gist (room_id WITH =, slot WITH &&)
-            WHERE (cancelled_at IS NULL)
-    );
-
-    INSERT INTO pg_temp.booking (room_id, slot)
-    VALUES (101, '[2026-06-01 09:00+08, 2026-06-01 10:00+08)');
-
-    INSERT INTO pg_temp.booking (room_id, slot) VALUES
-        (101, '[2026-06-01 09:30+08, 2026-06-01 10:30+08)'),  -- 同一间房，重叠
-        (101, '[2026-06-01 10:00+08, 2026-06-01 11:00+08)'),  -- 同一间房，首尾相接
-        (102, '[2026-06-01 09:30+08, 2026-06-01 10:30+08)')   -- 另一间房
-    ON CONFLICT ON CONSTRAINT no_overlap DO NOTHING
-    RETURNING room_id, slot;
-    ```
-
-    - **怎么判冲突？** `EXCLUDE` 要求「房间相同」和「时段重叠」不能同时成立。`WHERE` 只检查未取消的预约，取消后记录还在，时段可以再订。
-    - **哪几场订上了？** `[)` 含开始、不含结束，10 点可以接着订。第二条 `INSERT` 用 `DO NOTHING` 跳过冲突行，`RETURNING` 只返回 101 的 10 点场和 102 的 9 点半场。去掉 `ON CONFLICT` 那一行，冲突会让整条 `INSERT` 失败。
-    - **两个人同时订呢？** 实际业务中两个连接写同一张预约表。默认隔离级别下，A 已插入但还没提交，B 用上面的写法订同一间房的重叠时段，就会等 A 的结果。A 提交，B 跳过这条预约。A 回滚，B 就能订上。
-
-1. **用 `DISTINCT ON` 取每间房的第一场预约**
-
-    ```sql
-    SELECT DISTINCT ON (room_id) room_id, slot
-    FROM pg_temp.booking
-    WHERE cancelled_at IS NULL
-    ORDER BY room_id, lower(slot);
-    ROLLBACK;
-    ```
-
-    `MIN(lower(slot))` 只能算出最早的开始时刻。`DISTINCT ON (room_id)` 每间房保留排序后的第一行，能取到完整时段。101 是 9 点到 10 点，102 是 9 点半到 10 点半。
-
-    `ORDER BY` 开头要和 `DISTINCT ON` 对应，先写 `room_id`，再按 `lower(slot)`（开始时刻）升序。若组内可能并列，末尾再按唯一键排序。
-
-</details>
+先看项目和平台支持哪个库。两者都支持时，团队熟悉 MySQL 且已有备份恢复流程，就**沿用 MySQL**。新项目成本相近时，可**优先选 PG**，把预约时段不能重叠这类规则交给数据库检查。
 
 #### PostgreSQL 与 MySQL 对比
 
-| 对比项 | PostgreSQL 17 | MySQL 8.4（InnoDB） |
+下表比较截至 2026-12-20 的最新正式版。MySQL 26.10 属于创新版，想减少升级次数可选长期支持版（LTS）9.7.4.1。
+
+| 项目需求 | PostgreSQL 19.0 | MySQL 26.10.0.1（InnoDB） |
 | --- | --- | --- |
-| 库与模式 | 一个连接绑定一个库，库内可有多个模式（Schema） | 模式与数据库同义，可跨库查询 |
-| 物化视图 | 内置物化视图，保存查询结果，用 `REFRESH MATERIALIZED VIEW` 刷新 | 可用汇总表，自己维护刷新逻辑 |
-| 索引 | 默认 B-tree。GIN 适合数组和 `jsonb` 包含查询，GiST 适合区间和空间检索 | 常规索引用 B+ 树，JSON 常按指定路径建索引 |
-| 约束 | 部分唯一索引可只要求未删除用户的邮箱唯一，排他约束可禁止区间重叠 | 无部分索引和排他约束，可用生成列配合唯一索引实现条件唯一 |
-| 写入冲突 | `ON CONFLICT` 可指定唯一键，跳过或更新。排他约束只能配 `DO NOTHING` | 主键或任一唯一键冲突都可触发 `ON DUPLICATE KEY UPDATE` |
-| 写入结果 | 增删改均可用 `RETURNING` 直接返回受影响的行 | 不支持 `RETURNING`，插入后可用 `LAST_INSERT_ID()` 取首个自增值 |
-| **默认隔离级别** | **读已提交**，每条普通查询取新快照 | **可重复读**，事务内普通查询沿用首次一致性读的快照 |
-| 范围锁定读 | `FOR UPDATE` 锁住命中的行，不锁索引间隙 | 默认隔离级别下还可能锁住索引间隙 |
-| 唯一键冲突报错 | 显式事务须回滚或退回保存点 | 通常只回滚出错的语句 |
-| **表结构变更** | 建表、改表、删表和 `TRUNCATE` 均可随事务回滚 | 常规表 DDL 隐式提交，无法回滚 |
-| **主键与存储** | 表数据存放在堆中，主键索引指向行版本 | 按主键聚簇存储，二级索引保存主键值 |
-| 旧版本清理 | 普通 `VACUUM` 清理不再需要的旧行版本，空间通常留在表内复用 | 通过 undo 日志重建旧版本，由 purge 清理 |
+| 同一间房已订 9:00–10:00，要拒绝 9:30–10:30 | 可设置时段不能重叠的约束，由数据库拦截 | 常见做法是在事务里先锁住房间记录，再查冲突、写预约 |
+| 创建标签，重名就取回原编号 | 19 版一条 SQL 即可完成，无须修改原记录 | 通常在重名后再查一次编号 |
+| 按商品的 JSON 属性筛选，如内存、材质 | 可给 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 整列建索引，方便匹配不同属性 | 通常分别给常查的属性建索引 |
+| 同一实例的订单库和会员库要一起查 | 跨库需额外配置 | 有权限就能直接跨库关联查询 |
+| 同一事务里，两次普通查询之间有人提交了修改 | 默认读已提交，第二次能看到修改 | 默认可重复读，沿用第一次查询的快照 |
+
+#### 社区怎么选
+
+Stack Overflow 2026 数据库调查（12,061 人作答，可多选）中，过去一年用过 PG 的占 **57.9%**，用过 MySQL 的占 **35.1%**。未来一年想用 PG 的占 **43.9%**，想用 MySQL 的占 **15.3%**。这些比例不能当作新项目的选用率。
+
+GitLab 为减少维护两套代码和测试的成本，统一用 PG。GitHub 已围绕 MySQL 建好自动化测试和故障切换机制，选择继续用 MySQL。
+
+#### 让 AI 帮你选
+
+> 我要做【项目】，目前【从零开始或已有数据库及版本】，团队熟悉【技术】，部署在【平台】。多人同时【操作】时，绝不能发生【错误】。请对比 PostgreSQL 和 MySQL 如何防止这个错误，核对平台支持的版本和扩展，结合迁移和维护成本推荐一个，并说明什么条件会让你改选。
 
 ---
 
