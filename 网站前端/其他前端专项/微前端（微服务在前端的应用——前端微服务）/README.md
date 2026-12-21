@@ -8,3 +8,5 @@
 按业务边界把前端拆成可独立交付的子应用，再在同一产品中组合。主应用管理路由、挂载位置和共享能力，子应用负责自己的业务和生命周期。
 
 [single-spa](https://single-spa.js.org/docs/microfrontends-concept/) 和 [qiankun](https://github.com/umijs/qiankun) 可编排子应用的挂载、卸载。webpack 模块联邦（Module Federation）解决不同构建间的模块加载与共享，可作为集成手段。
+
+>e.g. 从订单页切到用户页，再切回来，点一次却发了两次请求。先看订单子应用卸载时有没有移除全局监听、清掉定时器和订阅。再看上次没结束的请求回来时，会不会覆盖这次的页面。

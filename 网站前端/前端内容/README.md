@@ -46,10 +46,10 @@
 
         1. 移动端、跨平台开发
 
-            RN、flutter、ionic、~~weex~~，小程序。
-        2. web组件和微前端
+            React Native（RN）、Flutter、Ionic、~~Weex~~，小程序。
+        2. Web 组件和微前端
 
-            1. shadow dom、custom elements
+            1. Shadow DOM、Custom Elements
             2. [qiankun](https://github.com/umijs/qiankun)、[single-spa](https://github.com/single-spa/single-spa)、webpack模块联邦（Module Federation）
         3. 低代码
 
@@ -58,13 +58,13 @@
 
             1. webpack，替代webpack的一系列轮子
             2. 监控、分析
-            3. 性能api：`PerformanceNavigationTiming`
+            3. 性能 API：`PerformanceNavigationTiming`
         5. 与人工智能结合
 
             TensorFlow.js（在浏览器中运行机器学习模型，支持图像、文本和声音等多种应用场景）、
-              BrainJS（js实现，用于创建和训练神经网络，支持多种类型的神经网络）
-              convnetjs（在浏览器中进行图像分类、物体检测等任务）
-              ml5js（js实现，用于创建和训练机器学习模型，支持多种应用场景，包括图像、文本、音频等）
+              Brain.js（用 JavaScript 创建和训练神经网络）、
+              ConvNetJS（在浏览器中训练神经网络，做图像分类等）、
+              ml5.js（提供图像、文本、音频等任务的机器学习接口）。
         6. WebAssembly
 
 ### 前端工程化
@@ -80,7 +80,7 @@
 8. 根据项目运行情况决定是否要做性能优化。
 9. 项目越来越复杂，需要重构以提高可维护性。
 - 项目越来越大，可以考虑是否按业务边界拆分前端；多个团队需要独立交付时，可评估微前端。
-- 不想自己管理服务器或数据库，可以考虑使用 Serverless。
+- 不想自己管理服务器，可以考虑 Serverless。数据库也可以单独选用托管服务。
 
 
 <details>
@@ -116,7 +116,7 @@
     1. CI/CD，融入：测试、校验、打包发布CDN等。
     2. 资源管理
 
-        >静态资源加载的技术实现。不包括.html（`.html`设置不缓存或协商缓存或超短时间强缓存）。
+        >这里把入口 HTML 和它引用的 JS、CSS、图片分开处理。入口要能及时更新，静态资源可按内容哈希做长期缓存。
 
         1. 静态资源管理系统 = 资源表 + 资源加载框架
         2. [大公司的静态资源优化方案](https://github.com/fouber/blog/issues/6)：
@@ -140,15 +140,17 @@
 </details>
 
 ### 网站性能优化
->性能优化是一个[工程](#前端工程化)问题。所有优化都是梳理完整个执行链路后，逐步优化链路中每个环节。
+>性能优化是一个[工程](#前端工程化)问题。先从用户操作到页面反馈，找出耗时最多的环节，改完再测。
 
 先分清用户觉得哪儿慢。移动端和桌面端分别看真实访问的第 75 百分位，Core Web Vitals 的良好标准如下。[Web Vitals 指标说明](https://web.dev/articles/vitals)
 
 | 用户看到的现象 | 指标 | 本地录制重点看 |
 | --- | --- | --- |
-| 主要内容出来晚 | LCP ≤ 2.5 秒 | 关键请求 |
-| 操作后反应慢 | INP ≤ 200 毫秒 | 长任务 |
-| 加载时页面跳动 | CLS ≤ 0.1 | 位移来源 |
+| 主要内容出来晚 | LCP ≤ 2.5 秒 | 首字节、主图请求的开始和结束时间、渲染延迟 |
+| 操作后反应慢 | INP ≤ 200 毫秒 | 输入延迟、事件处理耗时、到下一帧的等待时间 |
+| 页面内容意外跳动 | CLS ≤ 0.1 | 哪些元素移动了、谁改变了它们的位置 |
+
+>三个指标都达到上述标准才算通过。CLS 也会计入加载后的意外位移。间隔小于 1 秒的连续位移归入同一组，每组最长 5 秒，取分数最高的一组。
 
 1. <details>
 
@@ -156,13 +158,13 @@
 
     服务端（运维）对HTTP请求、资源发布和缓存、服务器配置的优化。
 
-    1. 服务器开启gzip（如：nginx）。
+    1. 给 HTML、CSS、JS 等文本资源启用 gzip 或 Brotli 压缩。
 
-        >前端查看Response头是否有：`Content-Encoding: gzip`。
+        >在 Network 里看响应头有无 `Content-Encoding: gzip` 或 `Content-Encoding: br`。
     2. 优先开启使用[HTTP/3或HTTP/2](../HTTP相关/README.md#http协议迭代http3http2http1)（替代HTTP/1.1、HTTP/1.0）
     3. 减少DNS查找，设置合适的TTL值，避免重定向。
     4. 使用CDN。
-    5. [静态资源和API分开域名放置](./基础知识.md#静态资源使用额外域名的原因)，少存 cookie，精简 HTTP 头。浏览器会随请求带上符合域名、路径、Secure、SameSite 等条件的 cookie。
+    5. [静态资源和API分开域名放置](./基础知识.md#静态资源使用额外域名的原因)之前，先看静态资源请求有没有带多余的 cookie。若 cookie 设置在共同的父域，换一个子域名仍可能带上。浏览器会随请求带上符合域名、路径、Secure、SameSite 等条件的 cookie。
     6. 对资源进行缓存：
 
         1. 多页复用的 JS、CSS 适合独立缓存。少量首屏关键样式可内联，代价是随每份 HTML 重复传输。
@@ -175,7 +177,7 @@
 
             [非覆盖式更新资源](https://github.com/fouber/blog/issues/6)。
 
-            - 针对无法修改url地址的资源（如：头像等），若既要长缓存又要及时更新，则后台需要额外存储资源更新时间
+            - 头像等文件路径固定时，可把版本号或更新时间放进查询参数。内容一变就换参数，并确认 CDN 的缓存键包含该参数。
 
                 e.g. https://xxx.com/avatar/uid?t=更新时间
     </details>
@@ -196,17 +198,17 @@
                 3. 功能文件按需加载（模块化、组件化）。
 
                     [webpack的动态加载](../webpack学习笔记/README.md#动态加载按需加载代码分割异步组件路由组件-懒加载)
-            2. 使AJAX可缓存。
+            2. 缓存适合复用的 AJAX 响应。
 
-                当用GET方式时添加缓存HTTP头：`Expires` `Cache-Control` `Last-Modified/If-Modified-Since`。
+                e.g. 公共列表可由服务端设置 `Cache-Control` 和 `ETag`。过期后浏览器可带 `If-None-Match` 重新验证。用户私有数据要避免被共享缓存复用。
         4. 使用缓存替代每次请求。
 
-            客户端： Web Storage（`localStorage`、`sessionStorage`）、cookie、IndexedDB等；服务端：Redis等。
+            客户端可按需用 Web Storage（`localStorage`、`sessionStorage`）、IndexedDB 等，服务端可用 Redis 等。先约定数据过期和主动更新的时机。
         5. 当前页关键资源发现得晚，用 `preload`。下次跳转可能用到，用低优先级的 `prefetch`。[预加载](../JS学习笔记/README.md#预加载)
         6. 第三方经典脚本相互依赖用 `defer`，独立执行用 `async`。只给关键资源加[`<link>`预加载](../JS学习笔记/README.md#预加载)。
         - 其他
 
-            1. 利用CDN combo（利用构建打包工具，如webpack，把多个文件合并为一个文件，并使用特定的URL来请求该合并后的文件）。
+            1. 旧项目可见 CDN Combo，用一个请求指定多个文件，由服务端合并返回。构建时打包则是预先生成一个文件。
             2. ~~避免使用空链接的`<img>`、`<link>`、`<script>`、`<iframe>`（老版本浏览器依旧会请求）。~~
     2. 最小化字节：
 
@@ -230,7 +232,7 @@
         在 `<head>` 尽早声明首屏样式；需要 DOM 的外部经典脚本可在同处用 `defer` 加载，使下载与 HTML 解析并行。
     4. 用户体验：
 
-        >本质上是减弱用户对加载时长的感知，并没有真的提高程序性能。
+        >占位能让用户知道页面正在加载。轮廓和实际内容大小接近时，还能减少布局偏移。
 
         1. <details>
 
@@ -245,7 +247,7 @@
 
                 1. 当内容布局和排版不固定时，轮廓和内容布局之间会有巨大差异，使用骨架屏不仅不能给用户顺畅和期待感，反而会造成落差。
                 2. 当内容区域有空页面时，不建议使用骨架屏。
-                3. 当加载时长低于1秒时或加载游戏资源这种场景过长时，不建议展示加载样式；当加载时长高于10秒时，建议给出用户加载失败反馈和出口。
+                3. 内容很快就出来，骨架屏可能一闪而过。耗时较长且能估计进度（如加载游戏资源），可显示进度条。请求超时或失败时，再提示原因并提供重试入口。
             </details>
         2. lazyload默认图
         3. loading图/进度条
@@ -266,7 +268,7 @@
         3. [定时器取舍，合理使用重绘函数替代](../JS学习笔记/README.md#定时器--重绘函数)。
         4. `scroll`、`mousemove`、`touchmove` 触发频繁，回调别做耗时操作。可用[函数防抖、函数节流](../JS学习笔记/README.md#函数防抖函数节流)。
         5. 将布局读取和 DOM 写入分批处理。在循环中修改宽度后立刻读取 `offsetWidth`，可能反复触发同步布局。
-        6. 使用`Web Worker`处理复杂的计算。
+        6. 可把耗时计算移到 `Web Worker`。Worker 不能直接操作页面 DOM，需把结果发回主线程。比较耗时时也要算上数据传递的开销。
 
             >[MDN：Web Workers可以使用的函数和类](https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Workers_API/Functions_and_classes_available_to_workers)。
         7. 正则表达式尽可能准确地匹配目标字符串，以减少不必要的回溯。
@@ -274,7 +276,7 @@
 
             1. [vue性能优化](../Vue.js学习笔记/README.md#vue性能优化)
             2. [react性能优化](../React学习笔记/README.md#react性能优化)
-        9. 长列表考虑虚拟列表（针对非可见区域先销毁，注意分析具体场景的重新创建优劣）
+        9. 长列表可只渲染可见项和前后少量缓冲项，滚动时更新。注意复用节点时别把上一项的输入状态带过来。
     2. CSS性能：
 
         1. [CSS选择器性能](../HTML+CSS学习笔记/README.md#css选择器)。
@@ -282,18 +284,18 @@
 
             1. 样式缩小计算范围、降低复杂度。
             2. 减少重绘和重排。
-            3. 动画合理触发GPU加速。
-            4. 尽量仅使用`opacity`、`transform: translate/scale/rotate/skew`处理动画。
+            3. 在 Performance 面板里确认动画每帧有没有触发布局和绘制。
+            4. 淡入淡出、移动、缩放等动画优先考虑 `opacity` 和 `transform`。能否只做合成还取决于图层等条件。
     3. HTML：
 
         1. 减少层级嵌套。
-        2. 在拥有`target="_blank"`的`<a>`中添加`rel="noopener"`。
+        2. 控制页面里同时存在的 DOM 节点数。链接的 `target="_blank"` 在现代浏览器中已隐含 `noopener`，显式写 `rel="noopener"` 可兼顾旧环境，主要作用是隔离 `window.opener`。
 4. 客户端配合优化
 
     1. [WebView优化](../Hybrid前端开发/README.md#webview性能)：
 
         配合客户端开发落地优化方案。
-    2. 首屏数据请求 提前至 页面加载前（利用客户端加载页面阶段，并行数据请求）
+    2. 客户端加载页面时，并行发起首屏数据请求。页面就绪后复用结果，避免重复请求。
     3. 离线包（内置包、缓存包，运行前已提前下载准备好）
     - [hippy流程和优化（前端）](../Hippy学习笔记/README.md#hippy流程和优化前端)
 
@@ -307,10 +309,10 @@
 >
 >        1. 用 Performance 面板找到长帧和长任务，再从调用栈判断时间花在脚本、样式计算、布局还是绘制。
 >        2. Rendering、Layers查看CSS渲染情况。
->        3. Memory、JavaScript Profiler、Performance monitor查询内存占用情况。
+>        3. 用 Memory 对比堆快照，用 Performance monitor 观察 JS 堆大小和 DOM 节点数的变化。
 >    2. 以真实用户数据观察分布和变化，再用以下工具定位具体页面的问题
 >
->        - 在客户端运行[`window.performance`](./标准库文档.md#performance)查看页面从打开到加载完成的时间数据，或其他约定好的性能口径。
+>        - 可从 [`performance.getEntriesByType('navigation')[0]`](./标准库文档.md#performance) 读取本次导航的各阶段时间。要取 `loadEventEnd`，需等 `load` 事件处理完再读。
 >
 >        1. [lighthouse](https://github.com/GoogleChrome/lighthouse)
 >
@@ -328,14 +330,16 @@
 >    </details>
 >- <details>
 >
->    <summary>网络应用的生命期建议：</summary>
+>    <summary>旧版 RAIL 模型的时间预算</summary>
+>
+>    下面是帮助分配时间的经验值。衡量真实用户体验时，看前面的 Core Web Vitals。
 >
 >    1. load
 >
->        1000ms内完成CRP。
+>        旧目标是约 1 秒内显示有用内容。记得注明网络和设备条件。
 >    2. idle
 >
->        进行50ms内的空闲时期预加载，包括图片、多媒体文件、后续内容（如：评论）。
+>        把预取评论等后台工作拆成小段，给下一次输入留时间。`requestIdleCallback` 的 `deadline.timeRemaining()` 可能远小于 50 毫秒。
 >    3. animations
 >
 >        60 Hz 屏幕每帧约 16.7 毫秒，120 Hz 约 8.3 毫秒。脚本、布局和绘制共享这段预算。[浏览器渲染性能](https://web.dev/articles/rendering-performance)
@@ -352,9 +356,9 @@
 ><details>
 ><summary>约定</summary>
 >
->1. 判断是否DOM构造：打印该DOM。
->2. 判断是否完成新的渲染：查看页面显示的DOM结果（DOM结构和样式效果）。
->3. 可以利用抓包工具（如：Charles），breakpoints静态资源来模拟加载缓慢或加载失败，从而判断是否会影响后面的解析或渲染。
+>1. 想知道节点是否已解析到，可在对应位置用 `console.log(!!document.querySelector('选择器'))` 打印当时的结果。
+>2. 想知道用户什么时候看到新内容，在 Performance 面板录制时开启截图，对照各帧查看。
+>3. 用 Network 的限速、请求阻止功能，或抓包工具（如 Charles）的断点，观察某个资源加载慢或失败时对后续解析和渲染的影响。
 >4. 利用DevTools的Network中的Waterfall判断资源加载的开始时间、是否并行。
 ></details>
 
@@ -380,7 +384,7 @@
 
     1. 发现并解析样式表，生成 CSSOM。浏览器会结合 DOM 与样式规则计算各元素的最终样式（Recalculate Style）。
 
-        1. 首屏所需且匹配当前媒体条件的样式表可能**阻塞渲染**。例如仅用于打印的 `media="print"` 样式表通常不会推迟屏幕首绘。
+        1. 在 `<head>` 里声明且匹配当前媒体条件的样式表可能**阻塞渲染**。例如仅用于打印的 `media="print"` 样式表通常不会推迟屏幕首绘。
         2. 下载外部样式表时，HTML 解析通常可以继续。若后续同步脚本需要等待该样式表，解析会间接停在脚本处。
 
         >动态添加或修改样式也可能触发样式重算；如果几何尺寸改变，还需要重新布局。
@@ -399,7 +403,7 @@
         >  }
         ></style>
         >
-        ><a href="javascript:">a标签</a>
+        ><a href="#">a标签</a>
         >```
         ></details>
     2. 加载并执行脚本。以下以解析器插入的同步经典脚本为例。
@@ -412,32 +416,32 @@
         3. 执行脚本，访问、更改DOM和CSSOM。
 
             ><details>
-            ><summary>一个<code>&lt;script&gt;</code>最多执行一次。</summary>
+            ><summary>同一个经典脚本元素已执行过，再改它的内容会重新执行吗？</summary>
             >
-            >1. 已经执行过的脚本（`<script>`：外部脚本`src`或内嵌脚本），若再次修改或删除，不会再执行，也不会影响执行过的内容。
+            >1. 已执行过的 `<script>`，修改其 `src` 或脚本文本、移除再插回页面，都不会让这个元素再执行一遍。
             >
-            >    已经执行过的脚本，若删除外部脚本`src`或删除内嵌脚本内容，之后再添加外部脚本`src`或添加内嵌脚本内容，也不会再次执行。
-            >2. 没有执行过内容的空脚本`<script></script>`，若添加外部脚本`src`或添加内嵌脚本，会执行一次。
+            >    若创建新的经典脚本元素，即使用相同的 `src` 且命中 HTTP 缓存，加载成功后也会再次执行。
+            >2. 通过 `document.createElement('script')` 创建的空脚本插入文档后，再设置有效的 `src`，仍可加载执行。用 `innerHTML` 插入的 `<script>` 不会这样执行。
             >3. 已经被浏览器执行到的`<script>`，一旦开始处理，修改元素内容或移除元素都不能可靠取消脚本。外部资源加载失败时会触发 `error`，其中的代码不会执行。
             ></details>
-        4. 脚本执行完毕，继续 解析HTML（DOM构造）。
+        4. 脚本执行完毕，继续解析 HTML、构造 DOM。
 
             >[`<script>`的加载和执行时机](./基础知识.md#script的加载和执行时机)。
 
-    - 事件完成顺序
+    - 解析过程和事件顺序
 
         1. 开始解析HTML；
-        2. （额外线程、并行）加载外部资源文件（CSS、JS、图片、媒体、等）；
+        2. 解析过程中可并行下载外部资源（CSS、JS、图片、媒体等）。
         3. 处理阻塞解析的经典脚本
 
             1. 外部脚本先等自身下载完成；
             2. 待阻塞该脚本的样式表就绪后执行。
-        4. DOM构造完毕；
+        4. DOM 构造完毕，`document.readyState` 变成 `interactive`。
 
-            浏览器处理完延迟执行的经典脚本和默认模块脚本后，`document` 触发 `DOMContentLoaded`，通常不等图片和 `async` 脚本。
-        5. HTML 解析完成，普通图片、样式表、脚本等资源也加载完，才触发 `load`。启用脚本时不等 `loading="lazy"` 的图片。禁用脚本时它们按普通图片加载，可能延迟 `load`。
+            处理完 `defer` 经典脚本和默认模块脚本后，`document` 触发 `DOMContentLoaded`。不直接等图片或 `async` 脚本，也不用等模块顶层 `await` 暂停后剩余的代码执行完。
+        5. 等会推迟 `load` 的子资源（如普通图片、样式表和脚本）加载完成或失败后，`document.readyState` 变成 `complete`，随后 `window` 触发 `load`。
 
-            完毕后触发：`window`的`load`事件。
+            >启用脚本时，`loading="lazy"` 的图片不会推迟 `load`。禁用脚本时，浏览器按普通图片加载。
 2. 根据当时已有的 DOM 和 CSSOM 进行渲染，后续解析和样式变化仍可更新页面：
 
     Render Tree（渲染树）：Layout -> Paint -> Composite
@@ -487,7 +491,7 @@
       dom3.innerHTML = 'hello'
       console.log(dom3.innerHTML); // 能打印出：'hello'
 
-      (function sleep (ms) {       // js运行期间，阻塞浏览器渲染
+      (function sleep (ms) {       // 演示主线程被占用的情况，页面会卡住约 3 秒
         ms += new Date().getTime()
         while (new Date() < ms) {}
       }(3000))
@@ -526,13 +530,13 @@
 
         （类似low-code）以组件维度开发，多个组件可以任意拼接后由运营人员配置发布，支持换肤、配置活动id（后台服务支持）。
     6. 抽奖配置系统，支持配置奖项内容、次数、用户频控、时间频控
-    7. native任意位置弹窗能力，额外支持产品配置的 频控、用户画像等能力
+    7. 客户端弹窗，按用户特征和展示频次配置投放条件
     8. 用户画像系统
     9. 发布相关的CI/CD，还包含发布内容的版本控制、灰度控制
     10. 开发调试效率
     11. 用户反馈系统（弥补监控）
 
-    >产品、运营 不做特别区分。
+    >这里对产品、运营不做特别区分。
     </details>
 
 ### 前端项目中 文件、依赖库的精简

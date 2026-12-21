@@ -34,19 +34,19 @@
 
     根据错误日志，找到错误根源。
 
-    1. 还原错误源代码、还原错误堆栈
+    1. 根据错误堆栈定位源码
 
-        >SourceMap。
-    2. 错误触发所在的UA（系统版本、app版本、浏览器版本）
+        >记录发布版本、出错文件、行号和列号，用同一次构建的 source map 还原。若版本对不上，可能跳到无关代码。
+    2. 记录报错环境（系统、App 版本、浏览器或 WebView 版本）
 
-        >判断是否是某些特定版本系统，如：低版本Android等。
+        >先比较各版本的出错比例，再选相同环境复现。User-Agent 可能被精简，只能作为线索。
 
 ### PC端
->1. 遵循[devtools-protocol](https://github.com/chromedevtools/devtools-protocol)协议的应用都拥有打开Chrome的[DevTools](https://developers.google.com/web/tools/chrome-devtools/)进行调试的能力。
+>1. 应用暴露了兼容 [Chrome DevTools Protocol](https://github.com/chromedevtools/devtools-protocol) 的调试目标后，可用 Chrome 的 [DevTools](https://developers.google.com/web/tools/chrome-devtools/) 连接。具体能用哪些面板，还取决于目标实现了哪些接口。
 >2. Safari 的「开发」菜单可检查应用开放调试的 `WKWebView` 或 JavaScriptCore 的 `JSContext`。[WebKit 检查机制](https://webkit.org/blog/13936/enabling-the-inspection-of-web-content-in-apps/)
 
-1. Sources断点（`debugger`、配合SourceMap，通过Call Stack查看调用栈）。
-2. Elements，右键标签可以Break On：子节点修改、attribute修改、Node移除。
+1. Sources 在源码行号处打断点，或在代码里加 `debugger`。暂停后看 Call Stack 找调用者，看 Scope 核对变量的值。
+2. Elements 选中节点，右键选 Break on，可在子树修改、属性修改或节点移除时暂停，反查是哪段脚本改了 DOM。
 
 #### Node.js调试
 
@@ -59,7 +59,7 @@
 
 1. Cursor/VS Code调试Node.js项目
 
-    - 优先用JavaScript Debug Terminal（JavaScript调试终端）或Auto Attach（普通终端需配置`"debug.javascript.autoAttachFilter": "always"`或`"smart"`）：按原命令启动，单文件用`node xxx.js`，Egg.js用`npm run dev`。
+    - 优先用 JavaScript Debug Terminal（JavaScript 调试终端）。也可在 VS Code 命令面板运行 `Debug: Toggle Auto Attach`，选 `smart` 或 `always` 后新建集成终端。按平时的命令启动，单文件用 `node xxx.js`，Egg.js 用 `npm run dev`。
 
         > 需要指定Node版本时，先在终端执行`nvm use 版本号`，或在固定配置里按需加`runtimeVersion`。
 
@@ -75,7 +75,6 @@
               "type": "node",
               "request": "launch",
               "name": "Node: 当前文件",
-              "runtimeVersion": "nvm安装的Node.js版本号",
               "program": "${file}",
               "cwd": "${workspaceFolder}",
               "console": "integratedTerminal",
@@ -85,7 +84,6 @@
               "type": "node",
               "request": "launch",
               "name": "npm: dev",
-              "runtimeVersion": "nvm安装的Node.js版本号",
               "runtimeExecutable": "npm",
               "runtimeArgs": ["run", "dev", "--", "--inspect"],
               "cwd": "${workspaceFolder}",
@@ -131,9 +129,9 @@
 
         3. `Attach: 9229`：连接已启动的Inspector进程。先用`node --inspect app.js`、`node --inspect-brk app.js`、`egg-bin dev --inspect`，或对Egg.js使用`npm run dev -- --inspect`暴露端口；端口不是`9229`就同步修改`port`。Egg.js业务断点优先用`npm: dev`，手动attach时按终端打印的worker端口连接。
 
-        - 需要固定Node版本时再加`runtimeVersion`，该版本必须已通过nvm/nvs安装。
+        - 需要固定 Node 版本时，在启动配置里加 `runtimeVersion`，版本号填 nvm 或 nvs 已安装的版本。`attach` 连接现有进程，不能借此改变它的 Node 版本。
         - `request: "launch"`的调试端口由启动命令决定；`port`主要用于`request: "attach"`。
-        - 要进入依赖库代码时，不要把`node_modules`加入`skipFiles`。
+        - 要进入依赖库代码时，不要把`node_modules`加入`skipFiles`。断点变灰时，先确认连到真正执行业务代码的进程，再看运行文件路径、构建产物和 source map 是否匹配。
         </details>
 
 1. WebStorm（JetBrains）调试Node.js
@@ -141,7 +139,7 @@
     - 无配置最快路径：
 
         1. 服务端Node调试：先让进程以Inspector模式启动，例如`node --inspect app.js`、`egg-bin dev --inspect`，或按需改用`--inspect-brk`。
-        2. 终端、Run窗口或Debug控制台出现`Debugger listening <host>:<port>`后，按住`Ctrl/command+Shift`点击该链接；WebStorm会生成临时`Attach to Node.js/Chrome`配置并连接对应Inspector端口。
+        2. 终端、Run 窗口或 Debug 控制台出现 `Debugger listening on ws://…` 后，用 IDE 提供的链接连接调试器。链接不可用时，按下文的 `Attach to Node.js/Chrome` 配置填入实际主机和端口。
 
     - <details>
 
@@ -192,43 +190,42 @@
 
     1. Android
 
-        PC端的Chrome的Remote devices（`<chrome://inspect/#devices>`）可以调试**Android已开启调试功能的APP**的WebView。
+        用数据线连接已开启「USB 调试」的手机，在设备上确认这台电脑的调试授权。电脑端 Chrome 打开 `chrome://inspect/#devices`，勾选 Discover USB devices，在对应页面下点 inspect。
 
         >远程调试连接的是设备上实际运行的 WebView。打开桌面 DevTools 不会更新设备的渲染引擎，排查 CSS 兼容性时应核对设备端 WebView 版本。[Chrome 远程调试文档](https://developer.chrome.com/docs/devtools/remote-debugging/webviews)
 
-        - Android已开启调试功能的APP：
+        - 能在列表里看到的调试目标包括
 
-            1. Chrome
+            1. Android 版 Chrome 中打开的页面
             2. 用 ~~<http://debugx5.qq.com/>~~（已失效）打开TBS内核调试功能的[腾讯X5内核WebView](https://x5.tencent.com/)（如：Android的QQ、QQ浏览器、旧版微信）
-            3. 开启调试功能的debug包APP
+            3. App 中已启用网页调试的 WebView。若只有 Chrome 标签页，先确认 App 已打开目标页面，再检查调试包的 WebView 配置。
 
-        >若PC端的Chrome识别不到手机WebView，可以下载[Android Debug Bridge (adb)](https://developer.android.google.cn/studio/releases/platform-tools.html?hl=zh-cn#downloads)（macOS可以用brew安装：`brew install android-platform-tools`）并运行（进入文件夹后运行`adb.exe devices`或`adb devices`连接手机设备）。
+        >仍找不到设备时，在 Android SDK 的 platform-tools 目录使用 [Android Debug Bridge (adb)](https://developer.android.google.cn/studio/releases/platform-tools.html?hl=zh-cn#downloads)。运行 `adb devices` 看连接状态。`unauthorized` 时在手机上确认授权，列表为空时优先检查数据线和 USB 调试设置。
 
-        >若APP没有开启调试功能，只能连接电脑的logcat看日志。
+        >App 没开放 WebView 调试时，可以先看页面内日志或 Logcat。需要打断点时，用开启了网页调试的测试包。
     2. iOS
 
-        macOS的Safari的`开发`可以调试**iOS已开启调试功能的APP**的WebView。
+        在 iOS 的 Safari 高级设置中打开「网页检查器」，连接并信任 Mac。Mac 端 Safari 开启开发者功能后，在「开发」菜单中依次选择设备和目标页面。
 
-        - iOS已开启调试功能的APP：
+        - 可以检查的页面包括
 
-            1. Safari
-            2. 开启调试功能的debug包APP
+            1. Safari 中打开的页面
+            2. App 允许检查的 `WKWebView`。从 iOS 16.4 起可通过 `isInspectable` 控制，别只凭 Debug 或 Release 判断能否连接。
 
         >App没开放WebView远程调试时，页面内的vConsole等工具能看日志或样式，没法直接连调试器打断点。要调试，找开发同事拿开启调试的包。旧工具有~~[spy-debugger](https://github.com/wuchangming/spy-debugger)~~、~~[ios-webkit-debug-proxy](https://github.com/google/ios-webkit-debug-proxy)~~。
 
-        >若APP没有开启调试功能，只能连接Xcode看日志。
+        >应用侧日志还可以在 Xcode 的调试控制台查看。
 3. 使用抓包工具查看请求、Map请求，如：[Charles](../../工具使用/Charles使用/README.md#charles使用)、[whistle](../../工具使用/whistle使用/README.md#whistle使用)。
 
     >tips：
     >
-    >1. 若命中强缓存（本地缓存），则不会发起请求，所以抓包工具也无法抓到命中强缓存（本地缓存）的资源，也就无法对这些资源进行代理操作。
-    >2. （高版本Android默认禁止了明文通道、只信任系统CA证书，）客户端开发需要设置APP能够信任自定义CA证书，才能正常抓包。
+    >1. 命中本地强缓存时，浏览器可能不会发出网络请求。调试时打开 DevTools，勾选 Network 的 Disable cache 再刷新。如果仍没请求，再看是否由 Service Worker 返回。
+    >2. 明文 HTTP 和 HTTPS 证书信任是两项配置。Android App 以 API 28 及以上为目标时默认禁用明文流量，以 API 24 及以上为目标时默认不信任用户安装的 CA。仅在获授权的测试设备和调试包中配置所需信任，别把调试证书带到正式包里。
 
 #### 其他语言2Native调试
 >1. iOS用Xcode模拟器运行客户端调试APP（Xcode文档：<https://developer.apple.com/documentation/xcode>）
 >
->    若升级Xcode版本导致无法运行代码，可以尝试再安装一个[旧版本Xcode](https://developer.apple.com/download/all/?q=xcode)（或使用[XcodesApp
-](https://github.com/RobotsAndPencils/XcodesApp)）。
+>    升级 Xcode 后项目无法运行，先核对项目要求的 SDK 和模拟器运行时。需要并存多个版本时，可安装[旧版本 Xcode](https://developer.apple.com/download/all/?q=xcode)或使用 [XcodesApp](https://github.com/RobotsAndPencils/XcodesApp)。
 >2. Android用真机安装APK调试APP（Android Studio文档：<https://developer.android.com/studio/intro>）
 
 1. Android（真机）
@@ -237,15 +234,15 @@
 
         1. `adb reverse tcp:「手机端口号」 tcp:「PC端口号」`
 
-            手机访问「手机端口号」的流量都会转发到PC的「PC端口号」。
+            设备访问本机对应 TCP 端口时，连接转发到电脑指定的 TCP 端口。
         2. `adb forward tcp:「PC端口号」 tcp:「手机端口号」`
 
-            PC访问「PC端口号」的流量都会转发到手机的「手机端口号」。
+            电脑访问本机对应 TCP 端口时，连接转发到设备指定的 TCP 端口。
     2. debugger
 
         1. JS日志、断点：
 
-            `chrome://inspect/#devices`设置Target`localhost:「PC端口号」`
+            若目标提供可转发的调试端口，先确认 `adb forward` 已建立映射，再到 `chrome://inspect/#devices` 配置网络目标 `localhost:「PC端口号」`。
         2. 客户端日志：
 
             1. `adb logcat`
@@ -278,27 +275,19 @@
 
     - Android Studio编译APK（Android Application Package）
 
-        1. 改动代码 -> Make -> Run -> target获得APK
+        1. 在 Android Studio 选好运行配置和目标设备（真机或模拟器），点 Run。默认配置会先构建再安装、启动，通常无需每次手动 Make。
 
-            >Make === Build === 编译。APK路径：app/build/outputs/apk/debug/app-debug.apk。
+            >普通 app 模块构建的调试包常见于 `app/build/outputs/apk/debug/app-debug.apk`。目录和文件名随模块、构建变体而变。
 
-            1. Make一次后已生成编译好的文件，之后都可以直接Run 「项目名」（不需要再Make）
-
-                1. 可以仅对改动的地方进行「增量」编译后运行：
-
-                    1. `Make Module 「模块名」`
-                    2. `Make Project`
-                2. 使用Rebuild Project（或：Clean Project）删除已编译文件后重新编译整个项目
-                3. 改动代码后若不编译，则Run的结果为之前编译的内容
-        2. Run需要有target（真机或模拟器）
+            1. 旧版菜单中 `Make Module`、`Make Project` 分别构建模块、项目。Gradle 会按输入和输出判断哪些任务需要重跑。
+            2. Clean Project 清理已有产物，清理后要再次构建。怀疑增量构建结果有问题时再尝试全量重建。
+        2. 只生成 APK 不需要连接设备。需要分发测试包时，用生成 APK 的构建选项，并核对选中的构建变体。
 
         - 若出问题，可以考虑：
 
-            1. 报错哪些SDK没有安装，就去安装哪些SDK
-            2. 若报错的某些SDK，但又明确SDK目录有这些文件夹，则可能之前先安装后删除时没有删除干净，导致文件夹存在，系统判定已装但使用报错。
-
-                根据错误提示，尝试去SDK安装目录（如：`~/Library/Android/sdk/`），手动删除导致问题的某SDK文件夹，让其能够重新下载同步。
-            3. Android Studio右上角的Project Structure（command + ;） -> SDK Location -> Android NDK location 设置ndk位置
+            1. 根据报错核对项目使用的 SDK 目录和版本，打开 SDK Manager 安装缺少的组件。
+            2. 目录存在却仍提示组件损坏，先在 SDK Manager 里检查安装状态，按需重新安装对应版本并重新同步 Gradle。
+            3. 项目依赖 NDK 时，检查模块 `build.gradle` 或 `build.gradle.kts` 的 `ndkVersion`，确认 SDK Tools 中安装了对应版本的 NDK（Side by side）。
 
         - <details>
 
@@ -310,25 +299,25 @@
             >Gradle优势：
             >
             >1. `Apache Ant`可以自动化打包逻辑。
-            >2. `Apache Maven`也可以自动化打包，相比于ant，它多做的事是帮你下载jar包。但是maven的打包逻辑太死板，定制起来太麻烦，不如ant好用。
-            >3. `Gradle`又能自动下jar包，又能自己写脚本，并且脚本写起来还比ant好用。针对依赖的库，下载-编译-放到指定位置，直接import就可以使用。
+            >2. `Apache Maven` 提供约定的构建生命周期和依赖管理，可通过插件扩展。
+            >3. `Gradle` 能管理依赖、编排构建任务，还可用 Kotlin 或 Groovy 自定义脚本。
             </details>
 2. iOS（Simulator）
 
-    >Xcode的Parallelization并行化设置为最大，增加编译效率。Xcode无法安装任何应用，只能安装代码编译上去的应用。
+    >Xcode 可以并行构建彼此独立的任务。项目间有依赖时，先检查依赖关系，再对比编译耗时。
 
     1. Xcode模拟器构建运行App
 
-        Run（command + R） 或 Run Without Building（command + control + R）
+        Run（Command + R）会先构建再运行。Run Without Building 尝试复用已有产物，刚改的代码可能还没编进去。
 
-        >.ipa（iPhone application archive）文件仅支持（真机）iPhone、iPod Touch、iPad、使用Apple Silicon平台的Mac，不支持模拟器；.app文件支持模拟器和真机。
+        >安装到 Simulator 之前，先确认应用是为相应模拟器平台和架构构建的。即使同为 Apple Silicon 上的 arm64，真机构建产物也不能直接当模拟器构建产物使用。仅看 `.app` 或 `.ipa` 后缀无法判断能否运行。
     2. debugger
 
         1. JS日志、断点：
 
             Safari的网页检查器（自动显示JSContext、自动暂停连接到JSContext）
 
-            >调试H5页面时要关闭「️自动显示JSContext的网页检查器」，无效且影响页面切换性能。
+            >调试 H5 页面时，选择对应的 WebView。只在调试独立的 JSContext 时考虑开启自动检查或暂停，避免页面切换时频繁弹出检查器。
         2. 客户端日志：
 
             Xcode底部
@@ -336,7 +325,7 @@
 
         1. Xcode的Debug View Hierarchy
 
-            查看时会阻塞进程。结束点击Continue program excution。
+            检查视图层次时应用可能暂停，结束后点击 Continue program execution。
     4. 性能调试
 
         1. （基础）Xcode -> Show the Debug navigator -> debug gauges
@@ -345,13 +334,13 @@
 
     - Simulator
 
-        >若模拟器内`command+其他`的快捷键无效，则尝试先按`option+其他`再按`command+其他`会有效。
+        >若模拟器的快捷键无效，先检查焦点、硬件键盘连接和当前版本的菜单快捷键。
 
         1. 代理到whistle（端口8899，或其他任意代理）
 
             1. Simulator内安装whistle证书
 
-                Safari输入`127.0.0.1:8899`，安装、同意证书。
+                只在自己的测试模拟器中使用。确认本机服务地址、端口和证书来源，调试结束后移除调试证书并恢复原代理设置。
             2. Simulator设置http请求发送到8899
 
                 1. 方法一：设置系统代理为8899，Simulator设置走系统代理
@@ -381,7 +370,7 @@
 
                 Simulator -> I/O -> Keyboard -> 取消选择：Connect Hardware Keyboard
 
-                >取消连接到硬件keyboard，这样就取消了连接到电脑的键盘，而使用iOS模拟器自己的键盘。
+                >断开硬件键盘后，点输入框可调出模拟器的软键盘。
             2. 模拟定位：
 
                 Simulator -> Features -> Location
@@ -391,7 +380,7 @@
 
                 Simulator -> Edit -> Automatically Sync Pasteboard
 
-                >若失败，则：[Copy/Paste not working in XCode 13 Simulators with M1 Macbook Pro](https://stackoverflow.com/questions/71569778/copy-paste-not-working-in-xcode-13-simulators-with-m1-macbook-pro/73878520#73878520)（非M1亲测也可）。或升级打开的模拟器iOS系统版本大于16.x（bugfix）。
+                >若失败，则：[Copy/Paste not working in XCode 13 Simulators with M1 Macbook Pro](https://stackoverflow.com/questions/71569778/copy-paste-not-working-in-xcode-13-simulators-with-m1-macbook-pro/73878520#73878520)（非M1亲测也可）。旧版模拟器的问题也可以换一个较新的运行时复现对比。
 
 - 客户端可能走其他通信协议。先确认协议，再选对应的调试工具。
 - 前端组件最终由客户端组件渲染。在客户端工具里看组件名有没有前端标识，就能辅助判断它来自哪里。
@@ -407,64 +396,51 @@
 
             1. 「显示触摸操作」
             2. 「指针位置」
-            4. 「“仅充电”模式下允许ADB调试」
-            5. 「保持唤醒状态」
-            6. 「演示模式」
+            3. 「“仅充电”模式下允许ADB调试」
+            4. 「保持唤醒状态」
+            5. 「演示模式」
         - 可选
 
             1. 「显示布局边界」：会展示Native渲染边界，方便区分WebView的H5与Native内容，也可判断布局是否合理
             2. 「最小宽度」：设置手机的宽度dp
             3. 「GPU呈现模式分析」：渲染时间展示
             4. 「调试GPU过度绘制」：重复渲染展示
-    2. 打开其他APP时设置的允许/拒绝信息，可以操作当前APP「清除数据」恢复提醒。
-    3. 连接着的手机，无法识别，
+    2. 需要重复测试权限请求时，先在系统设置里核对并重置对应权限。「清除数据」会删除 App 本地数据，还可能无法重置由系统或其他 App 保存的选择。
+    3. 连接手机后，电脑识别不到设备
 
-        1. 刷新一下`<chrome://inspect/#devices>`
+        1. 在 `chrome://inspect/#devices` 确认已勾选 Discover USB devices，再刷新。
         2. 切换一下「USB 调试」的开关（或「撤销 USB 调试授权」后重新授权）
 
-        - `<chrome://inspect/#devices>`中，关闭`Discover USB devices`可以减少断连手机。
+        - 如果 `adb devices` 能看到设备，Chrome 却只找不到某个 App 的页面，优先核对 WebView 是否允许调试。
 2. 其他策略
 
-    1. 对于App内不方便查看的信息，可以把需要查看的信息发送HTTP请求、再抓包的方式进行调试。
-    2. 上线的页面中藏着某些「后门」调试（如：隐蔽操作开启`console`）
+    1. App 内不便查看的信息，优先在调试包中写到本地日志。确需上报时先去掉凭据、个人信息和业务敏感字段。
+    2. 测试包中的调试入口
 
-        1. 可以在URL中判断某些特定的`search`值，以开启调试模式。
+        1. 在已限制访问的测试环境中，可用 URL 查询参数控制调试面板的显示。
 
-            >e.g. `xxx?debug=1`开启
-        2. WAP端可以用一些隐蔽的手势触发log信息展示。
+            >e.g. `xxx?debug=1`。参数或手势只是显示开关，不能用作身份验证。正式包中移除调试代码及相关依赖。
+        2. WAP 端也可以用手势切换调试面板。下面假设测试包已经引入 eruda 且页面已加载，两次检测到至少四个触点时初始化。
 
             ><details>
             ><summary>e.g.</summary>
             >
             >```js
-            >let consolelogId = 0
-            >
-            >function wapConsole () {
-            >  if (event.touches.length >= 4) {    // 4个触发点以上
-            >    consolelogId += 1
-            >
-            >    if (consolelogId >= 2) {    // 2次以上触发
-            >      // 展示隐藏的调试信息
-            >      const newScript = document.createElement('script')
-            >      const appendPlace = document.getElementsByTagName('body')[0] || document.getElementsByTagName('head')[0]
-            >
-            >      newScript.onload = function () { // 只能保证加载完成，但不能判断是否执行
-            >        eruda.init()   // new VConsole()
-            >        newScript.onload = null
-            >      }
-            >
-            >      // onerror表示加载失败
-            >
-            >      newScript.src = '//unpkg.com/eruda'    // '//unpkg.com/vconsole'
-            >
-            >      appendPlace.appendChild(newScript)
-            >
-            >      document.removeEventListener('touchstart', wapConsole, false)
-            >    }
+            >let count = 0
+            >let active = false
+            >function wapConsole(event) {
+            >  if (event.touches.length < 4) {
+            >    active = false
+            >    return
             >  }
+            >  if (active) return
+            >  active = true
+            >  if (++count < 2) return
+            >  eruda.init()
+            >  for (const type of events) document.removeEventListener(type, wapConsole)
             >}
-            >
-            >document.addEventListener('touchstart', wapConsole, false)
+            >const events = ['touchstart', 'touchend', 'touchcancel']
+            >for (const type of events) document.addEventListener(type, wapConsole)
             >```
             ></details>
 
@@ -476,36 +452,31 @@
 
 1. Network的Filter支持普通字符串、正则（前后加`/`）、属性过滤（`key:value`）、负向过滤（前缀`-`）和界面上的Invert反转。
 
-    1. 普通包含或排除路径时，优先不用正则（推荐写法：`a/b/c/d`、`-a/b/c/d`），多个排除条件用空格分隔（`-a/b/c/d -e/f`），`-`后面不能跟着`/`（~~`-/b/c`~~）
-    1. 只想临时反选整组结果，勾Invert。想保存或复制过滤规则，用 `-` 排除字符串、属性或正则，e.g. `-main.css`、`-status-code:404`、`-/api|xhr/`。注意区分路径里的 `/` 和正则分隔符。
-    1. 需要OR时再用正则：`/api|xhr/`。如果正则里要匹配多级路径，不要连续写多个`\/`（正则里`|`的一个分支只支持写1个`\/`），DevTools的Filter解析容易截断；改用`\x2F`表示`/`，例如：`/a\x2Fb\x2Fc\x2Fd|e\x2Ff/`，排除则写`-/a\x2Fb\x2Fc\x2Fd|e\x2Ff/`。
+    1. 按路径筛选时可直接写 `a/b/c/d`，排除它用 `-a/b/c/d`。多个条件用空格分隔，要同时满足，如 `method:GET status-code:404`。
+    2. 排除单个条件可写 `-main.css`、`-status-code:404` 或 `-/api|xhr/`。勾选 Invert 时会对每个条件分别取反。e.g. `method:GET status-code:404` 反选后，留下方法不是 GET 且状态码不是 404 的请求。
+    3. 要匹配多个候选项中的任意一个，用正则 `/api|xhr/`。多级路径里的 `/` 怕和分隔符混淆，可写成 `\x2F`，如 `/a\x2Fb\x2Fc\x2Fd|e\x2Ff/`。
 
         不要写成`a/b/c/d | e/f`；`|`只有在`/.../`正则里才是OR。
 
 #### Console面板
+>下面是 Chrome DevTools 控制台提供的辅助方法，在普通页面脚本里不能直接使用。
 >来自：[Chrome Developers:Console Utilities API reference](https://developer.chrome.com/docs/devtools/console/utilities/)。
 
 1. `$0`、`$1`、`$2`、`$3`、`$4`
 
-    返回在Elements面板中选中的 当前、上1个、上2个、上3个、上4个节点。
-2. `monitor(「函数名」)`、`unmonitor(「函数名」)`
+    依次返回最近 5 个在 Elements 中检查的 DOM 节点或在 Memory 中选中的堆对象。`$0` 是最近选中的一个。
+2. `monitor(函数)`、`unmonitor(函数)`
 
-    观察/取消观察某函数，若观察的函数被调用，则输出函数名和参数。
+    传入函数本身，调用它时输出函数名和参数。e.g. `monitor(fn)` 开始，`unmonitor(fn)` 停止。
 3. `monitorEvents(「DOM」[, 事件名或事件名数组])`、`unmonitorEvents(「DOM」[, 事件名或事件名数组])`
-
-    >Safari相同。
 
     观察/取消观察DOM的事件，若观察的DOM事件被触发，则输出事件名、事件对象。
 4. `copy(「值或变量名」)`
 
-    >Safari相同。
-
-    拷贝一个对象（DOM也可）为字符串表示方式到系统剪切板。
+    把值的字符串表示复制到系统剪贴板。e.g. `copy($0.outerHTML)` 复制选中元素的 HTML。
 5. `getEventListeners(「DOM」)`
 
-    >Safari相同。
-
-    获取注册到一个DOM上的所有事件监听器。
+    获取直接注册在指定对象上的事件监听器，按事件类型分组。若代码用了事件委托，还要查看绑定监听器的祖先节点。
 
 ---
 ## [服务端调试](../../全栈/服务端相关/README.md#接口错误排查)

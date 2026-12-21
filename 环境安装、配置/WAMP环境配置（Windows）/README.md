@@ -3,8 +3,6 @@
 >历史环境记录：文中 Wampserver 3.0.6、PHP 5.x/7.0、Windows XP/7 等版本均已过期，新环境请使用仍受支持的 Windows、WampServer、Apache/PHP/MySQL 版本。
 
 >[官网](https://wampserver.aviatechno.net/)下载。本文使用版本 **Wampserver 3.0.6 64 bit x64** ，其中包括Apache 2.4.23、PHP 5.6.25/7.0.10、MySQL 5.7.14、PhpMyAdmin 4.6.4、Adminer 4.2.5、PhpSysInfo 3.2.5。
->
->旧记录中提到的 Windows 7/XP 兼容方式仅适合维护遗留环境，不建议新装。
 
 >WAMP：Windows Apache MySQL PHP。
 
@@ -87,7 +85,7 @@
             </VirtualHost>
             ```
 
-            >在www文件内新建demo文件夹，再在demo文件夹内新建123.me文件夹。
+            >先建好 `E:/www/demo/123.me/`。`ServerName` 写浏览器访问的域名，`DocumentRoot` 写磁盘目录，两者可以不同。这里的 `Require local` 把访问限定在本机。
 
         ![WAMP图](./images/4.png)
     2. 用管理员权限打开 *C:\WINDOWS\system32\drivers\etc* 下的 **hosts**，增加代码：
@@ -96,7 +94,7 @@
         127.0.0.1 demo.test
         ```
     3. 确认 `httpd.conf` 已包含 `conf/extra/httpd-vhosts.conf`，重启 Apache。将首页放在 `E:/www/demo/123.me/`，用本机浏览器访问 `http://demo.test/`。
-8. 在APACHE服务器上的访问方式上去除**index.php**
+8. 访问 Apache 站点时，省略 URL 里的 **index.php**
 
     启用 Apache 的 `rewrite_module`，在项目对应的 `<Directory>` 中允许 `AllowOverride FileInfo` 并启用 `Options +FollowSymLinks`，修改服务器配置后重启 Apache。在与入口 `index.php` 相同的目录新建 `.htaccess`。下面的旧项目从 `PATH_INFO` 读取路由，需确认 PHP 处理器接受 `index.php/路径`：
 
@@ -132,7 +130,7 @@
         </VirtualHost>
         ```
 
-        将两个后端地址改为实际运行的 HTTP 服务地址，按第 7 节把 `proxy.test` 映射到本机并重启 Apache，即可访问 `http://proxy.test/`。
+        将两个后端地址改为实际运行的 HTTP 服务地址，按第 7 节把 `proxy.test` 映射到本机并重启 Apache，即可访问 `http://proxy.test/`。`ProxyPass` 转发请求，`ProxyPassReverse` 改写后端重定向响应里的 `Location` 等头，不会替换 HTML 正文里的绝对地址。
 10. 后续
 
     升级Chrome之后导致出现 Aestan Tray Menu 找不到有效路径问题，查看 `路径\wamp` 下的 **wampmanager.ini** 和 **wampmanager.conf**，先退出 WampServer，在 `wampmanager.conf` 中将浏览器路径改为实际的 Chrome 可执行文件路径，再启动 WampServer。`wampmanager.ini` 是生成的菜单文件，重启后可核对其中的路径。

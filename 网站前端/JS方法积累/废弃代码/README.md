@@ -1,5 +1,7 @@
 # JS废弃代码
 
+>保留旧项目里的写法，方便维护时对照。每段代码单独使用。新项目可先看各节末尾的替代方案。
+
 ## 目录
 1. [原生JS方法](#原生js方法)
 
@@ -47,9 +49,11 @@
 
 ### *原生JS*格式化日期
 ```ts
-// 时间戳 -> yyyy.MM.dd
+// 毫秒时间戳（数字或数字字符串） -> 本地时间 yyyy.MM.dd
 export function formatTimestamp(timestamp: number | string): string {
-  const date = new Date(timestamp);
+  if (typeof timestamp === 'string' && !timestamp.trim()) return '';
+  const date = new Date(Number(timestamp));
+  if (Number.isNaN(date.getTime())) return '';
   const month = date.getMonth() + 1;
   const day = date.getDate();
   return `${date.getFullYear()}.${month >= 10 ? month : `0${month}`}.${day >= 10 ? day : `0${day}`}`;
@@ -57,7 +61,7 @@ export function formatTimestamp(timestamp: number | string): string {
 
 
 /* 使用测试 */
-formatTimestamp(new Date("2020/09/09").getTime())
+formatTimestamp(new Date(2020, 8, 9).getTime()) // '2020.09.09'
 ```
 
 ```js
@@ -114,14 +118,20 @@ var a = format.date(new Date(), 'yyyy-MM-dd HH:mm:ss S毫秒 EEE 季度q');
 /**
  * 获取年龄
  * @param {String|Number} birthday - 年月日（8位，如：'19900220'或19900220） 或 空字符串
- * @returns {String} age - 年龄 或 空字符串
+ * @returns {String} 周岁（未满一周岁返回 '0'），日期无效或在未来则返回空字符串
  */
 function getAge (birthday) {
-  birthday = birthday.toString()
+  birthday = String(birthday)
 
-  var age = 0
+  var age = -1
 
-  if (birthday && birthday.length === 8) {
+  if (/^\d{8}$/.test(birthday)) {
+    var year = Number(birthday.slice(0, 4))
+    var month = Number(birthday.slice(4, 6))
+    var day = Number(birthday.slice(6))
+    var birth = new Date(0)
+    birth.setFullYear(year, month - 1, day)
+    if (year === 0 || birth.getFullYear() !== year || birth.getMonth() + 1 !== month || birth.getDate() !== day) return ''
     var now = new Date()
     var nowYear = now.getFullYear()
     var nowMonth = now.getMonth() + 1
@@ -137,7 +147,7 @@ function getAge (birthday) {
     age = Math.floor((parseInt('' + nowYear + nowMonth + nowDay, 10) - parseInt(birthday, 10)) / 10000)
   }
 
-  if (age > 0) {
+  if (age >= 0) {
     age = age.toString()
   } else {
     age = ''
@@ -147,7 +157,7 @@ function getAge (birthday) {
 }
 ```
 
->格式化日期可用 [moment](https://github.com/moment/moment/)、[dayjs](https://github.com/iamkun/dayjs) 或 [date-fns](https://github.com/date-fns/date-fns)。
+>处理日期可用 [moment](https://github.com/moment/moment/)、[dayjs](https://github.com/iamkun/dayjs) 或 [date-fns](https://github.com/date-fns/date-fns)。
 
 ### *原生JS*倒计时显示
 1. 统一输出
@@ -157,7 +167,7 @@ function getAge (birthday) {
      * 显示倒计时，统一输出
      * @constructor
      * @param {Object} data
-     * @param {Number} data.deadline - 到期的时间戳
+     * @param {Number} data.deadline - 到期的毫秒时间戳
      * @param {Object} [data.dom] - 输出节点，若不是节点则console.log输出
      * @param {Function} [data.callback] - 到点后的回调函数
      * @param {Number} [data.leftSec = 0] - 提前到期的秒数
@@ -165,7 +175,7 @@ function getAge (birthday) {
      * @param {String} [data.dType = ' '] - 「天」后面的文字
      * @param {String} [data.hType = ' '] - 「时」后面的文字
      * @param {String} [data.mType = ' '] - 「分」后面的文字
-     * @param {String} [data.sType = ' '] - 「秒」后面的文字
+     * @param {String} [data.sType = ''] - 「秒」后面的文字
      */
     function CountDown (data) {
       const _dTypeSend = (typeof data.dType !== 'undefined') && data.dType !== ''
@@ -218,7 +228,7 @@ function getAge (birthday) {
         }
 
         if (_isElement) {
-          data.dom.innerHTML = text
+          data.dom.textContent = text
         } else {
           console.log(text)
         }
@@ -237,24 +247,20 @@ function getAge (birthday) {
         data.sType = ''
       }
 
-      /* 初始化时就输出一遍 */
-      _print(Math.round((data.deadline - Date.now()) / 1000))
-
-      const obj = new _SetInterval(() => {
-        const time = Math.round((data.deadline - Date.now()) / 1000)
-
-        if (time < (data.leftSec || 0)) {
+      function tick () {
+        const time = Math.max(0, Math.ceil((data.deadline - Date.now()) / 1000))
+        _print(time)
+        if (time <= (data.leftSec || 0)) {
           obj.stop()
           if (typeof data.callback === 'function') {
             data.callback()
           }
-          return
         }
+      }
 
-        _print(time)
-      }, 1000)
-
+      const obj = new _SetInterval(tick, 1000)
       this.stop = obj.stop
+      tick() // 初始化时就输出一遍，已到期则立即停止
     }
 
 
@@ -281,7 +287,7 @@ function getAge (birthday) {
     /**
      * 显示倒计时，单独输出每一个位数（秒个位、秒十位、分个位、分十位、时个位、时十位、天）
      * @constructor
-     * @param {Number} deadline - 到期的时间戳
+     * @param {Number} deadline - 到期的毫秒时间戳
      * @param {Function} [callback] - 到点后的回调函数
      * @param {Array} [DOMList] - 展示的DOM集合，前7个项有效（若存在，则从最小的时间开始展示；若不存在，则console.log）
      */
@@ -345,7 +351,7 @@ function getAge (birthday) {
         const timeObj = formatSeconds(time)
 
         if (DOMList.length > 0) {
-          DOMList.map((value, index) => { // 仅输出有给DOM展示的内容，多余的时间丢弃
+          DOMList.slice(0, timeMapDom.length).forEach((value, index) => { // 最多输出7项
             requestAnimationFrame(() => {
               value.innerText = timeObj[timeMapDom[index]]
             })
@@ -355,24 +361,20 @@ function getAge (birthday) {
         }
       }
 
-      // 初始化时就输出一遍
-      print(Math.round((deadline - Date.now()) / 1000))
-
-      // 每秒输出一遍
-      const obj = new SetInterval(() => {
-        const time = Math.round((deadline - Date.now()) / 1000)
-
-        if (time < 0) {
+      function tick () {
+        const time = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+        print(time)
+        if (time === 0) {
           obj.stop()
           if (typeof callback === 'function') {
             callback()
           }
-        } else {
-          print(time)
         }
-      }, 1000)
+      }
 
+      const obj = new SetInterval(tick, 1000)
       this.stop = obj.stop
+      tick()
     }
 
 
@@ -409,7 +411,7 @@ function getAge (birthday) {
 ### *原生JS*多异步返回后才执行总回调函数（利用jQuery的`$.ajax`）
 ```js
 /**
- * 异步函数都成功返回后，执行func
+ * 异步函数都成功返回后，执行func。任一请求失败则不调用func，重复的URL只保留最后返回的结果
  * @param {Function} func
  * @param {...String} url - AJAX请求的地址
  */
@@ -417,7 +419,7 @@ function multiCallback(func, url) {
     if (typeof func === 'function' && arguments.length >= 2) {
         var urlLength = arguments.length - 1,
             handle = function () {
-                var self = arguments.callee;
+                var self = handle;
 
                 if (self.count === urlLength) {
                     func.call(undefined, self.result);
@@ -425,7 +427,7 @@ function multiCallback(func, url) {
             };
 
         handle.count = 0;
-        handle.result = {};
+        handle.result = Object.create(null);
 
         for (var i = 1; i <= urlLength; i++) {
             (function (url) {
@@ -459,18 +461,22 @@ function multiCallback(func, url) {
 
 ### *原生JS*对象合二为一（改变第一个参数）
 ```js
+// 仅处理无循环引用的普通对象和数组。跳过继承的属性和下面3个特殊键。
 function extend(target, options) {
     var copy, name;
 
     for (name in options) {
+        if (!Object.prototype.hasOwnProperty.call(options, name) ||
+            name === '__proto__' || name === 'constructor' || name === 'prototype') continue;
         copy = options[name];
 
         if (Object.prototype.toString.call(copy) === '[object Array]') {
-            target[name] = arguments.callee([], copy);
+            target[name] = extend([], copy);
         } else if (Object.prototype.toString.call(copy) === '[object Object]') {
-            target[name] = arguments.callee(target[name] ? target[name] : {}, copy);
+            var current = Object.prototype.hasOwnProperty.call(target, name) ? target[name] : null;
+            target[name] = extend(Object.prototype.toString.call(current) === '[object Object]' ? current : {}, copy);
         } else {
-            target[name] = options[name];
+            target[name] = copy;
         }
     }
 
@@ -485,19 +491,20 @@ function extend(target, options) {
 ```js
 /**
  * 通过类名获取一组元素
- * @param {String} className - 类名
+ * @param {String} className - 空格分隔的类名，如 "btn btn-primary"
  * @param {Object} [parentDom = document] - 父级DOM
- * @returns {Array} - 类名匹配的DOM数组
+ * @returns {HTMLCollection|NodeList|Array} - 第一种方式返回动态集合，其余两种返回静态结果
  */
 function getElementsByClassName(className, parentDom) {
     parentDom = parentDom || document;
 
     className = className.replace(/(^\s+)|(\s+$)/g, ''); // 去除前后空格
+    if (!className) return [];
 
-    if (document.getElementsByClassName) {  /* ie9+ */
+    if (parentDom.getElementsByClassName) {  /* ie9+ */
 
         return parentDom.getElementsByClassName(className);
-    } else if (document.querySelectorAll) { /* ie8+ */
+    } else if (parentDom.querySelectorAll && /^[a-zA-Z_][\w-]*(?:\s+[a-zA-Z_][\w-]*)*$/.test(className)) {
 
         className = '.' + className.split(/\s+/).join('.');
 
@@ -507,13 +514,12 @@ function getElementsByClassName(className, parentDom) {
             nameArr = className.split(/\s+/),
             nameLen = nameArr.length,
             domArr = [],
-            i, len, j, regex;
+            i, len, j, classes;
 
         for (i = 0, len = doms.length; i < len; i++) {  /* 遍历所有标签 */
+            classes = ' ' + doms[i].className.replace(/\s+/g, ' ') + ' ';
             for (j = 0; j < nameLen; j++) { /* 遍历类名 */
-                regex = new RegExp('\\b' + nameArr[j] + '\\b');
-
-                if (!regex.test(doms[i].className)) {
+                if (classes.indexOf(' ' + nameArr[j] + ' ') === -1) {
                     break;
                 }
             }
@@ -528,7 +534,7 @@ function getElementsByClassName(className, parentDom) {
 }
 ```
 
->可以使用jQuery的`$('.类名')`，完全替代。
+>也可用jQuery的`$('.类名', parentDom)`，返回的是jQuery对象。
 
 ### *原生JS*操作cookie
 >参考：[MDN：cookie](https://developer.mozilla.org/zh-CN/docs/Web/API/Document/cookie#一个小框架：一个完整支持unicode的cookie读取写入器)。
@@ -542,35 +548,38 @@ var cookieFuc = {
      * @returns {String|Null} - 值 或 null
      */
     getItem: function (key) {
-        if (!key) {
-
-            return null;
-        } else {
-
-            return decodeURIComponent(document.cookie.replace(new RegExp('(?:(?:^|.*;)\\s*' + encodeURIComponent(key).replace(/[\-\.\+\*]/g, '\\$&') + '\\s*\\=\\s*([^;]*).*$)|^.*$'), '$1')) || null;
+        if (!key) return null;
+        var prefix = encodeURIComponent(key) + '=';
+        var pairs = document.cookie.split(/;\s*/);
+        for (var i = 0; i < pairs.length; i++) {
+            if (pairs[i].indexOf(prefix) === 0) {
+                var value = pairs[i].slice(prefix.length);
+                try { return decodeURIComponent(value); } catch (e) { return value; }
+            }
         }
+        return null;
     },
 
     /**
      * 新建或更新一个cookie
      * @param {String} key - 名
      * @param {String} value - 值
-     * @param {Number|Date|String|Infinity} [deadline] - 过期时间。默认：关闭浏览器后过期
-     * @param {String} [path] - 路径。默认：当前文档位置的路径
-     * @param {String} [domain] - 域名。默认：当前文档位置的路径的域名部分
+     * @param {Number|Date|String} [deadline] - 数字为有效秒数（0表示立即过期），Date或GMT字符串指定到期时间，不传则为会话cookie
+     * @param {String} [path] - 路径。默认取当前文档所在目录
+     * @param {String} [domain] - 域名。不传则仅限当前主机
      * @param {Boolean} [secure] - 是否「仅通过https协议传输」。默认：否
-     * @param {String} [samesite] - SameSite，取值：Strict、Lax。默认：无
-     * @param {String} [priority] - 优先级，取值；Low、Medium、High。默认：Medium
-     * @returns {Boolean} - 操作成功或失败
+     * @param {String} [samesite] - Strict、Lax或None，设置None需同时设置Secure
+     * @param {String} [priority] - 部分浏览器支持Low、Medium、High
+     * @returns {Boolean} - 是否尝试写入，浏览器仍可能拒绝
      */
     setItem: function (key, value, deadline, path, domain, secure, samesite, priority) {
-      if (!key || (window.location.protocol === 'http:' && secure)) {   // fixme: 更多设置cookie失败的情况
+      if (!key || (window.location.protocol === 'http:' && secure) || (/^none$/i.test(samesite) && !secure)) {
 
         return false;
       } else {
         var expires = "";
 
-        if (deadline) {
+        if (deadline != null) {
           switch (deadline.constructor) {
             case Number:
               expires = deadline === Infinity ? "; expires=Fri, 31 Dec 9999 23:59:59 GMT" : "; max-age=" + deadline;
@@ -593,9 +602,9 @@ var cookieFuc = {
     /**
      * 删除一个cookie
      * @param {String} key - 名
-     * @param {String} [path] - 路径。默认：当前文档位置的路径
-     * @param {String} [domain] - 域名。默认：当前文档位置的路径的域名部分
-     * @returns {Boolean} - 操作成功或失败
+     * @param {String} [path] - 与写入时的路径一致
+     * @param {String} [domain] - 与写入时的域名一致
+     * @returns {Boolean} - 是否尝试删除
      */
     removeItem: function (key, path, domain) {
         if (!key || !this.hasItem(key)) {
@@ -614,13 +623,7 @@ var cookieFuc = {
      * @returns {Boolean} - 存在与否
      */
     hasItem: function (key) {
-        if (!key) {
-
-            return false;
-        } else {
-
-            return (new RegExp('(?:^|;\\s*)' + encodeURIComponent(key).replace(/[\-\.\+\*]/g, '\\$&') + '\\s*\\=')).test(document.cookie);
-        }
+        return this.getItem(key) !== null;
     },
 
     /**
@@ -628,51 +631,37 @@ var cookieFuc = {
      * @returns {Array} - 名的数组 或 []
      */
     listItems: function () {
-        if (document.cookie === '') {
-
-            return [];
-        } else {
-            var keys = document.cookie.replace(/((?:^|\s*;)[^\=]+)(?=;|$)|^\s*|\s*(?:\=[^;]*)?(?:\1|$)/g, '').split(/\s*(?:\=[^;]*)?;\s*/),
-                i, len;
-
-            for (i = 0, len = keys.length; i < len; i++) {
-                keys[i] = decodeURIComponent(keys[i]);
-            }
-
-            return keys;
+        if (!document.cookie) return [];
+        var keys = document.cookie.split(/;\s*/);
+        for (var i = 0; i < keys.length; i++) {
+            var name = keys[i].split('=')[0];
+            try { keys[i] = decodeURIComponent(name); } catch (e) { keys[i] = name; }
         }
+        return keys;
     },
 
     /**
-     * 清空所有cookie
-     * @returns {Boolean} - 操作成功或失败
+     * 尝试清除当前脚本可见且路径、域名匹配的cookie
+     * @returns {Boolean} - 是否尝试删除
      */
-    clear: function () {
-        if (document.cookie === '') {
-
-            return false;
-        } else {
-            var keys = document.cookie.replace(/((?:^|\s*;)[^\=]+)(?=;|$)|^\s*|\s*(?:\=[^;]*)?(?:\1|$)/g, '').split(/\s*(?:\=[^;]*)?;\s*/),
-                i, len;
-
-            for (i = 0, len = keys.length; i < len; i++) {
-                this.removeItem(decodeURIComponent(keys[i]));
-            }
-
-            return true;
+    clear: function (path, domain) {
+        var keys = this.listItems();
+        for (var i = 0; i < keys.length; i++) {
+            this.removeItem(keys[i], path, domain);
         }
+        return keys.length > 0;
     }
 };
 ```
 
->可以使用[js-cookie](https://github.com/js-cookie/js-cookie)，完全替代。
+>`document.cookie` 读不到 `HttpOnly` 的cookie，也不会返回路径和域名。删除时要知道原来的作用范围。常用的读写、删除操作可用[js-cookie](https://github.com/js-cookie/js-cookie)。
 
 ### *原生JS*获取URL相关信息
 ```js
 /**
  * 获取URL相关信息
  * @param {String} [url = window.location.href] - URL
- * @returns {Object} location - 包括：href、protocol、hostname、port、pathname、search、searchObj、hash 的对象。若不是合法URL，返回false
+ * @returns {Object|Boolean} 匹配时返回分组结果，否则返回false。只拆分常见地址，不校验URL是否合法。
  */
 function getLocation(url = window.location.href) {
   try {
@@ -687,8 +676,9 @@ function getLocation(url = window.location.href) {
 
     const regex = new RegExp(protocolStr + slashStr + hostnameStr + portStr + pathnameStr + searchStr + hashStr, 'g');
     const regexArr = regex.exec(url);
+    if (!regexArr) return false
     const keyArr = [ 'href', 'protocol', 'hostname', 'port', 'pathname', 'search', 'hash' ];
-    const location = { 'searchObj': {} };
+    const location = { 'searchObj': Object.create(null) };
 
     keyArr.forEach(function (item, index) {
       location[item] = regexArr[index] || ''
@@ -708,7 +698,7 @@ function getLocation(url = window.location.href) {
     }
 
     return location
-  } catch (e) {  // 不是合法URL
+  } catch (e) {  // 解析失败
     return false
   }
 }
@@ -737,12 +727,12 @@ function getLocation(url = window.location.href) {
 >      for (let i = 0, searchArr = search.split('&'); i < searchArr.length; i++) {
 >        if (searchArr[i] !== '') {
 >          const tempArr = searchArr[i].split('=')
->          const key = tempArr.shift()
+>          const key = decodeURIComponent(tempArr.shift().replace(/\+/g, ' '))
 >          const value = tempArr.join('=')
 >
 >          if (key === checkKey) {
 >
->            return decodeURIComponent(value)
+>            return decodeURIComponent(value.replace(/\+/g, ' '))
 >          }
 >        }
 >      }
@@ -751,7 +741,7 @@ function getLocation(url = window.location.href) {
 >    }
 >    ```
 >
->    >取参数可用 `new URLSearchParams(location.search).get(键)`。没找到返回 `null`。
+>    >取参数可用 `new URLSearchParams(location.search).get(键)`。上面的旧写法遇到格式不对的百分号编码会抛错，`URLSearchParams` 容错更好。用 `.get()` 没找到返回 `null`。
 >2. 旧写法先给地址留好 `?` 和固定参数，追加参数时统一拼 `&参数=值`。
 >
 >    >`xxx/xxx?&a=1`可以正常解析
@@ -761,12 +751,12 @@ function getLocation(url = window.location.href) {
 >    const api2 = 'xxx/xxx?v=1.0'
 >
 >    // 使用时
->    url1 = api1 + '&a=1' + '&b=2' + '&c=3'
->    url2 = api2 + '&a=1' + '&b=2' + '&c=3'
+>    const url1 = api1 + '&a=1' + '&b=2' + '&c=3'
+>    const url2 = api2 + '&a=1' + '&b=2' + '&c=3'
 >    ```
 
 ### *原生JS*在URL末尾修改search键-值
-1. 批量修改（未加`encodeURIComponent`）
+1. 批量修改（键、值需预先编码，同名参数只保留第一个）
 
     >对象转换为`a=1&b=2`：`Object.entries(对象).map((val) => val.join('=')).join('&')`。
 
@@ -788,7 +778,7 @@ function getLocation(url = window.location.href) {
       const searchIndex = urlWithoutHash.indexOf("?"); // "?"所在的字符串位置索引
 
       // 把原始search值写入对象
-      const originalSearchObj: Record<string, string> = {};
+      const originalSearchObj: Record<string, string> = Object.create(null);
       if (searchIndex !== -1) {
         const search = urlWithoutHash.slice(searchIndex + 1); // search值（不包括 ?）
 
@@ -807,7 +797,7 @@ function getLocation(url = window.location.href) {
       }
 
       // 合并原始search和新增search（同名覆盖）
-      const newSearchObj: Record<string, string | false> = Object.assign({}, originalSearchObj, searchObj);
+      const newSearchObj: Record<string, string | false> = Object.assign(Object.create(null), originalSearchObj, searchObj);
 
       // 生成新的合并过后的search字符串
       const newSearch = Object.entries(newSearchObj)
@@ -868,7 +858,7 @@ function getLocation(url = window.location.href) {
         const urlWithoutSearch = urlWithoutHash.slice(0, searchIndex)
         const search = urlWithoutHash.slice(searchIndex + 1)
 
-        const originalSearchObj = {}
+        const originalSearchObj = Object.create(null)
 
         // 写入已存在search的键-值
         const searchArr = search.split('&')
@@ -885,14 +875,14 @@ function getLocation(url = window.location.href) {
 
         let newSearch
         if (value === false) {
-          delete originalSearchObj[name]
+          delete originalSearchObj[encodeURIComponent(name)]
           newSearch = Object.entries(originalSearchObj)
             .map((val) => {
               return val.join('=')
             })
             .join('&')
         } else {
-          const newSearchObj = Object.assign({}, originalSearchObj, {
+          const newSearchObj = Object.assign(Object.create(null), originalSearchObj, {
             [encodeURIComponent(name)]: encodeURIComponent(value)
           })
           newSearch = Object.entries(newSearchObj)
@@ -925,9 +915,9 @@ function animateTo(endX, endY, time) {
         scrollToY = endY > document.documentElement.scrollHeight ? document.documentElement.scrollHeight : endY,
         i = 0,
         runEvery = 5,
-        myself = arguments.callee;
+        myself = animateTo;
 
-    time /= runEvery;
+    time = Math.max(1, Math.ceil(time / runEvery));
 
     clearInterval(myself.setIntervalId);
 
@@ -1079,6 +1069,8 @@ function animateTo(endX, endY, time) {
 ---
 ## Polyfill
 
+>以下是旧浏览器的兼容写法，只模拟常见用法。例如，`setTimeout` 只能估算下一帧的时间，回调参数用的是 Unix 毫秒时间戳，不能和原生 `requestAnimationFrame` 的时间戳混用。
+
 ### *原生JS*`requestAnimationFrame`和`cancelAnimationFrame`的Polyfill
 >来自：[rAF.js](https://gist.github.com/paulirish/1579671)。
 
@@ -1142,6 +1134,7 @@ if (!Array.isArray) {
 ```js
 if (!Array.prototype.map) {
     Array.prototype.map = function (callback, thisArg) {
+        'use strict';
         var T, A, k;
 
         if (this == null) {
@@ -1152,13 +1145,11 @@ if (!Array.prototype.map) {
 
         var len = O.length >>> 0;
 
-        if (Object.prototype.toString.call(callback) != '[object Function]') {
+        if (typeof callback !== 'function') {
             throw new TypeError(callback + ' is not a function');
         }
 
-        if (thisArg) {
-            T = thisArg;
-        }
+        T = thisArg;
 
         A = new Array(len);
 
@@ -1205,7 +1196,9 @@ if (!Function.prototype.bind) {
                     aArgs.concat(Array.prototype.slice.call(arguments)));
             };
 
-        fNOP.prototype = this.prototype;
+        if (this.prototype && (typeof this.prototype === 'object' || typeof this.prototype === 'function')) {
+            fNOP.prototype = this.prototype;
+        }
         fBound.prototype = new fNOP();
 
         return fBound;
@@ -1219,7 +1212,9 @@ if (!Function.prototype.bind) {
 ```js
 if (!String.prototype.trim) {
     String.prototype.trim = function () {
-        return this.replace(/^[\s\uFEFF\xA0]+|[\s\uFEFF\xA0]+$/g, '');
+        'use strict';
+        if (this == null) throw new TypeError('Cannot convert null or undefined to object');
+        return String(this).replace(/^[\s\uFEFF\xA0]+|[\s\uFEFF\xA0]+$/g, '');
     };
 }
 ```
@@ -1250,7 +1245,7 @@ if (!String.prototype.repeat) {
       return '';
     }
     // 确保 count 是一个 31 位的整数。这样我们就可以使用如下优化的算法。
-    // 当前（2014年8月），绝大多数浏览器都不能支持 1 << 28 长的字符串，所以：
+    // 这里沿用2014年旧版实现的长度上限，并非规范规定的最大值。
     if (str.length * count >= 1 << 28) {
       throw new RangeError('repeat count must not overflow maximum string size');
     }
@@ -1301,6 +1296,7 @@ Number.isInteger = Number.isInteger || function (value) {
 >来自：[MDN：Number.isSafeInteger](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Number/isSafeInteger#Polyfill)。
 
 ```js
+// 如果环境中没有Number.isInteger，需先引入上一段。
 Number.isSafeInteger = Number.isSafeInteger || function (value) {
   return Number.isInteger(value) && Math.abs(value) <= 9007199254740991; // 2^53 - 1，兼容没有 MAX_SAFE_INTEGER 的环境
 };

@@ -47,7 +47,7 @@
             # include servers/*.conf;
         }
         ```
-    2. 如需虚拟主机，创建 `conf\servers` 文件夹，每个站点单独保存一个 `.conf` 文件。以管理员权限编辑 `%SystemRoot%\System32\drivers\etc\hosts`，添加一行 `127.0.0.1 dev.test proxy.test`。
+    2. 如需虚拟主机，创建 `conf\servers` 文件夹，每个站点单独保存一个 `.conf` 文件，再取消上面 `include servers/*.conf;` 的注释。以管理员权限编辑 `%SystemRoot%\System32\drivers\etc\hosts`，添加一行 `127.0.0.1 dev.test proxy.test`。
 
         1. 虚拟主机
 
@@ -90,11 +90,13 @@
 
         确保 80 端口可用，并在站点目录放入 `index.html`。启动后在本机打开 `http://127.0.0.1/`，虚拟主机按各自站名访问。静态站点目录只放可公开的静态文件。PHP 需要另行配置 FastCGI。
 
-        若需局域网测试，给目标站点另加一条监听主机局域网 IP 的 `listen`，放行相应防火墙端口，客户端按[目录页](../README.md)设置 hosts。
+        访问 `proxy.test` 返回 502 时，先在本机确认后端确实监听 `127.0.0.1:8080`，再查 `logs/error.log`。`nginx -t` 通过只说明配置检查成功，不能验证后端能否响应。
+
+        若需局域网测试，给目标站点另加一条监听主机局域网 IP 的 `listen`，防火墙只放行测试设备访问该端口，客户端按[目录页](../README.md)设置 hosts。
 
         >1. 重新加载配置
         >
-        >    `nginx -s reload`
+        >    `nginx -t && nginx -s reload`
         >2. 关闭
         >
         >    `nginx -s quit` 等待当前请求完成后退出，`nginx -s stop` 快速停止。

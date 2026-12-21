@@ -10,13 +10,16 @@
 1. 仓库（Repository）存镜像（Image），用镜像启动容器（Container）。同一镜像能启动多个容器。
 2. [Docker命令](https://docs.docker.com/reference)
 
-    >支持传参模式：`--key=value`或`--key value`。
+    >支持 `--key=value` 或 `--key value`。下文单列的 `-a`、`-q` 等是上一条命令的可选参数，e.g. `docker ps -a`。清理资源前先用 `docker context ls` 核对目标，还要留意 `DOCKER_HOST`、`DOCKER_CONTEXT` 或命令行参数有没有切换到远程主机。
 
     1. 安装、启动
 
         ```shell
-        # 受支持的 Linux 发行版：开发/测试环境可用此安装脚本。macOS 可安装并启动 Docker Desktop
-        curl -fsSL https://get.docker.com/ | sh
+        # 受支持的 Linux 发行版，限开发、测试环境。macOS 可安装并启动 Docker Desktop
+        # 在空目录下载，先核对脚本内容和来源，再预览安装步骤
+        curl -fsSL https://get.docker.com/ -o get-docker.sh
+        sh ./get-docker.sh --dry-run
+        # 确认步骤适合当前环境，再去掉 --dry-run 安装（需要管理员权限）
 
         # 使用 systemd 的 Linux 上启动 Docker Engine（需要管理员权限）
         sudo systemctl start docker
@@ -49,10 +52,10 @@
         -q      # 仅显示镜像ID
 
 
-        # 删除镜像（需要此镜像没有在容器中使用）
+        # 删除本地镜像或标签。同一镜像有多个标签时，按标签删除只移除该标签
         docker rmi 「镜像ID或镜像名」
         -f      # 强制删除
-        # 删除所有：`docker rmi $(docker images -a -q)`
+        # 不影响远程仓库。停止的容器也可能仍引用这个镜像
 
         # 删除悬空镜像（没有仓库名或标签的镜像，`<none>`）
         docker image prune
@@ -90,7 +93,7 @@
         docker import 「地址/文件.tar 或 URL 或 -」 [「Docker源地址/用户名/镜像名:tag名」]
         ```
 
-        >镜像是 根文件系统更改 和 在容器运行时中使用的相应执行参数 的有序集合。镜像通常包含堆叠在彼此之上的分层文件系统的联合。镜像没有状态，它永远不会改变。
+        >要搬运镜像，用 `save` 和 `load`，能保留镜像层和启动配置。`export` 和 `import` 搬的是容器文件系统，重新导入时不会自动恢复原来的镜像层、`CMD` 或 `ENTRYPOINT`。两种方式都不能代替卷备份。
     3. 用镜像启动一个容器
 
         >用镜像启动一个容器时，会在镜像层顶部新增一个**可写**的容器层。写入挂载路径的数据则保存到对应的挂载中。
@@ -101,20 +104,20 @@
 
         1. `-p=「[宿主机IP:]宿主机端口」:「容器端口」`
 
-            省略宿主机 IP 默认绑定所有接口。仅供本机用 `-p 127.0.0.1:1234:8080`。Docker Engine 28.0.0 之前，同一二层网段的其他主机仍可能访问。映射多个端口可写 `-p 1234:8080 -p 3333:3000`。[Docker 端口发布说明](https://docs.docker.com/engine/network/port-publishing/)
+            省略宿主机 IP 默认绑定所有接口。仅供本机使用时写 `-p 127.0.0.1:1234:8080`。Docker Engine 28.0.0 之前，同一二层网段的其他主机仍可能访问。映射多个本机端口可写 `-p 127.0.0.1:1234:8080 -p 127.0.0.1:3333:3000`。[Docker 端口发布说明](https://docs.docker.com/engine/network/port-publishing/)
 
             ><details>
             ><summary>e.g.</summary>
             >
-            >1. 宿主机的 hosts 写 `127.0.0.1 xxx.com`，让本机 80 端口把 xxx.com 的请求转给 1234 端口。Docker 配 `-p=1234:4321`。
-            >2. 本机请求 xxx.com → `127.0.0.1:80` → `127.0.0.1:1234` → 容器内 4321 端口的服务。
+            >1. 容器里的 Web 服务监听 `0.0.0.0:4321`，启动容器时加 `-p 127.0.0.1:1234:4321`。宿主机的 hosts 写 `127.0.0.1 app.test`。
+            >2. 在本机访问 `app.test:1234`，请求就到了容器的 4321 端口。hosts 只负责域名解析。想省掉 HTTP 端口号，还得在宿主机 80 端口配置反向代理转到 `127.0.0.1:1234`，或直接把容器端口发布到本机 80 端口。
             ></details>
 
             1. `-P`
 
-                随机宿主机端口:Dockerfile的EXPOSE。
+                将 `EXPOSE` 等声明的端口发布到宿主机随机端口，用 `docker port 容器名` 查看映射。
 
-            >相同的宿主机端口，不能被同时启动。
+            >同一个宿主机 IP 和 TCP 端口不能同时发布给两个容器。
         2. `-d`
 
             后台方式运行。
@@ -182,9 +185,12 @@
         1. 命名数据卷（Named Volumes）
 
             `docker volume create/ls/inspect/rm/prune`
+
+            >默认把空卷挂到已有文件的容器目录时，Docker 会先把这些文件复制到卷里。以后复用这个非空卷，即使换了镜像，挂载处看到的还是卷里的内容。
         2. 绑定挂载（Bind Mounts）
 
-            - 源目录可以有内容。源路径不存在时，`--mount type=bind` 默认报错，`-v` 却会建目录。**要挂文件，先在宿主机建好文件。**
+            - 源路径在 Docker 守护进程所在的主机上。挂载默认可写，只读配置文件可用 `-v /srv/app.conf:/app/app.conf:ro`。
+            - 源路径不存在时，`--mount type=bind` 默认报错，`-v` 却会建目录。**要挂文件，先在宿主机建好文件。**
             - 挂载期间，目标位置看到的是宿主机内容。容器目录原内容被遮住了，用同一镜像另起一个不挂载的容器就能看到。
 
         - 对比
@@ -214,10 +220,9 @@
             -q      # 仅显示容器ID
 
 
-            # 删除容器（不能删除正在运行的容器）
+            # 默认删除已停止的容器，容器可写层的数据也会删除
             docker rm 「容器ID或容器名」
-            -f      # 强制删除
-            # 删除所有：`docker rm $(docker ps -a -q)`
+            -f      # 强制终止并删除运行中的容器，进程没有正常退出的机会
 
             # 删除所有停止的容器
             docker container prune
@@ -228,7 +233,7 @@
             # 启动容器
             docker start 「容器ID或容器名」
 
-            # 停止容器（`-t=「时间 默认10」`：若超时未能关闭则强制kill）
+            # 停止容器。-t 指定等待秒数，超时后强制终止。没另设超时时，Linux 容器默认 10 秒，Windows 容器默认 30 秒
             docker stop 「容器ID或容器名」
 
             # 强制直接关闭容器
@@ -242,8 +247,8 @@
         2. 进入容器shell
 
             ```shell
-            # shell进入容器内（创建新终端进程）
-            docker exec -it 「容器ID或容器名」 /bin/bash或/bin/sh
+            # 在运行中的容器里另起一个 shell，退出它通常不影响主进程。镜像里要有对应的 shell
+            docker exec -it 「容器ID或容器名」 /bin/sh
 
             # 连接到容器主进程的标准输入、输出和错误；若主进程是交互式 shell，exit 会停止容器
             docker attach 「容器ID或容器名」
@@ -299,13 +304,10 @@
 
         >[Docker: network](https://docs.docker.com/network/)。
 
-    - Prune一切
+    - 批量清理未使用的资源
 
         ```shell
-        # all stopped containers
-        # all networks not used by at least one container
-        # all dangling images
-        # all build cache
+        # 默认清理已停止的容器、未使用的自定义网络、悬空镜像和未使用的构建缓存
         docker system prune
         -f      # 不提示确认
         -a      # 删除所有未使用的镜像，而不仅仅是悬空的镜像
@@ -346,7 +348,7 @@
         2. 推送镜像到远程仓库
 
             ```shell
-            # （除非是认证的组织）镜像名必须包含用户名的namespace，如：`你的账户名/镜像名`
+            # 推送到 Docker Hub 时使用有推送权限的个人或组织命名空间，如 `账户名/镜像名:标签`
             docker push 「镜像名，如：Docker源地址/用户名/镜像名:tag名」
             ```
 
@@ -376,14 +378,14 @@
                 将指定阶段作为最终镜像。BuildKit 仅构建该阶段及其依赖阶段。
             4. `--build-arg 「名」=「值」`
 
-                传入Dockerfile构建参数。构建时，docker无法获得系统环境变量，需要传入（`ARG`）或者构建文件自己声明（`ENV`）。
+                传入 Dockerfile 用 `ARG` 声明的构建参数。`ARG` 默认不会变成容器的环境变量，但值可能留在镜像历史或构建元数据里。令牌、密码等用 BuildKit 的 secret 挂载传给需要它的 `RUN`，别写进 `ARG`、`ENV` 或镜像文件。
 
             - 构建上下文
 
                 `docker build 「路径」`以该目录为构建上下文；`.dockerignore`排除的文件不供普通 `COPY` 或 `ADD` 使用。
         2. `.dockerignore`
 
-            忽略文件（命令行操作 以及 Dockerfile的`ADD`和`COPY` 时忽略的文件/文件夹）。
+            默认读构建上下文根目录的 `.dockerignore`。上例要排除 `node_modules`，可以写进 `./backend/.dockerignore`。若还为指定的 Dockerfile 配了同名的 `.dockerignore` 文件（e.g. `Dockerfile.dockerignore`），后者优先。
         3. 指令书写
 
             ```shell
@@ -447,8 +449,8 @@
 
             SHELL
 
-            CMD         # 指定这个容器启动时运行的命令。运行容器时追加的指令，会覆盖CMD
-                        # 为了避免容器一启动运行完命令就停止，需要在最后添加占据前台的命令
+            CMD         # 默认命令，或提供给 exec 形式 ENTRYPOINT 的默认参数。镜像名后的命令和参数会替换 CMD
+                        # 主进程退出，容器就停止。一次性任务执行完即可退出，长期运行的服务让服务进程在前台运行
 
             ENTRYPOINT  # 指定这个容器启动时运行的命令。exec 形式会接收运行时参数；shell 形式会忽略 CMD 或运行时追加的参数
             ```
@@ -491,8 +493,8 @@
 Docker 把服务和依赖打成镜像，方便创建和管理容器。Kubernetes（K8s）负责编排、部署、服务发现、负载均衡和扩缩容。
 
 1. **调度谁？** 最小单位是 Pod。一个 Pod 像一台逻辑主机，里面一个或多个容器共享 IP 和端口空间。
-2. **请求去哪儿？** Pod 重建后 IP 可能变，Service 给它们一个稳定入口。对外可让域名指向负载均衡器，经 Service 把请求交给就绪的 Pod。
-3. **跑几份？** HPA 可按 CPU 利用率或 QPS 等自定义指标调整工作负载的副本数。
+2. **请求去哪儿？** Pod 重建后 IP 可能变，Service 给它们一个稳定入口。默认的 `ClusterIP` 供集群内访问。要对外提供服务，还得配置相应的入口，e.g. 负载均衡器。
+3. **跑几份？** HPA 可以按指标调整副本数。按 CPU 利用率扩缩容，要能获取资源指标，还得给相关容器设置 `resources.requests.cpu`，作为计算利用率的基准。按 QPS 扩缩容，则要另行提供相应的指标。
 
 ### Docker优势、劣势
 | 好处 | 限制 |

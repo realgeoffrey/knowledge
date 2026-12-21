@@ -13,7 +13,7 @@
 
     看 `$(brew --prefix)/etc/php/主版本.次版本/php-fpm.d/www.conf` 的 `listen`，跟 nginx 的 `fastcgi_pass` 对齐。下例用 `127.0.0.1:9000`，若改用 Unix 套接字，nginx 对应写 `unix:/路径`。
 
-    `brew services start php` 启动，`brew services list` 看状态，`brew services stop php` 停止。
+    `brew services start php` 启动，`brew services list` 看状态，`brew services stop php` 停止。修改已运行的 PHP-FPM 的 `www.conf` 后用 `brew services restart php`，只重载 nginx 不会让 PHP-FPM 更换监听地址。
 3. nginx
 
     1. 配置nginx
@@ -106,4 +106,4 @@
     1. `sudo vi /etc/hosts` 加 `127.0.0.1 域名`，访问 `http://域名:8080/`。
     2. 默认站点的 `root` 目录下建 `check.php`，写 `<?php echo 'PHP OK';`。访问 `http://localhost:8080/check.php` 应只显示 `PHP OK`。验证完删掉这个文件。
 
-- 文件权限根据具体出现的问题调整。
+- 静态页面能打开，`check.php` 返回 502？先看上面配置的 `/tmp/nginx_error.log`。连不上上游，核对 PHP-FPM 是否运行、`listen` 和 `fastcgi_pass` 是否一致。返回 404，则先检查所访问站点的 `root` 下有没有 `check.php`，nginx 的 `try_files` 会先检查这个文件。

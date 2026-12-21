@@ -3,6 +3,9 @@
 ## 目录
 1. [Java 概览](#java-概览)
 
+    1. [版本演进](#版本演进)
+    1. [平台体系](#平台体系)
+    1. [运行体系：JDK / JRE / JVM](#运行体系jdk--jre--jvm)
     1. [环境配置与运行](#环境配置与运行)
 1. [Java SE 基础](#java-se-基础)
 
@@ -39,6 +42,13 @@
     1. [消息队列](#消息队列)
     1. [定时任务](#定时任务)
 1. [约定大于配置](#约定大于配置)
+
+    1. [整个项目 · 源码、构建与测试](#整个项目--源码构建与测试)
+    1. [整个应用 · 启动、扫描与配置](#整个应用--启动扫描与配置)
+    1. [Web 与数据访问 · 子系统默认行为](#web-与数据访问--子系统默认行为)
+    1. [单个类与接口 · Bean、Mapper 与实体](#单个类与接口--beanmapper-与实体)
+    1. [单个方法 · 请求、事务与 SQL 参数](#单个方法--请求事务与-sql-参数)
+    1. [单个属性 · 命名、绑定与列映射](#单个属性--命名绑定与列映射)
 1. [后端排障速查](#后端排障速查)
 
     1. [测试与回归](#测试与回归)
@@ -383,9 +393,11 @@ Java 21 的 `instanceof` 可使用记录模式。记录名后的括号按声明�
 | 去重 | `HashSet` 不保证顺序，`LinkedHashSet` 保留插入顺序。`add` 返回是否新增 |
 | 按键查值 | 用 `HashMap` 或 `LinkedHashMap`，按键排序用 `TreeMap`。`put` 替换同键旧值，`entrySet()` 遍历键值对 |
 | 队列或栈 | `ArrayDeque` 拒绝 `null`。队列用 `offer`、`poll`、`peek`，栈用 `push`、`pop` |
-| 修改列表 | `Arrays.asList` 与原数组共享元素，大小固定。`Collections.unmodifiableList` 返回只读视图。`List.of`、`List.copyOf` 返回不可修改的列表，拒绝 `null` |
+| 修改列表 | `Arrays.asList` 返回与原数组共享存储的定长列表，调用 `set` 会改到数组，不能增删。`Collections.unmodifiableList` 返回只读视图，原列表的改动仍看得见。`List.of`、`List.copyOf` 返回不可修改的列表，拒绝 `null` |
 
-哈希键须遵守 `equals` 与 `hashCode` 的约定。`TreeSet` 和 `TreeMap` 将比较结果为 0 的元素或键视为相同。排序须满足传递性，通常应与 `equals` 一致。
+`Arrays.asList(new int[]{1, 2})` 只有一个元素，类型是 `int[]`。要两个整数可写 `Arrays.asList(1, 2)`。
+
+哈希键须遵守 `equals` 与 `hashCode` 的约定。`TreeSet` 和 `TreeMap` 将比较结果为 0 的元素或键视为相同。排序须满足传递性，通常应与 `equals` 一致。比如把 `new BigDecimal("1.0")` 和 `new BigDecimal("1.00")` 分别加入空的 `HashSet` 和按自然顺序排序的 `TreeSet`，前者留下两个，后者只有一个。
 
 - `filter` 筛选、`map` 转换、`distinct` 按相等性去重。终结操作才触发计算，流只能消费一次，`peek` 可能被优化掉。
 - 遍历时别改数据源。并行流避免写共享容器，归约运算要满足结合律。
@@ -535,7 +547,7 @@ JDBC 通过驱动访问数据库。MySQL 驱动 `com.mysql:mysql-connector-j` �
 | `DriverManager` / `DataSource` | 获取连接，`DataSource` 可由连接池实现 |
 | `Connection` | 表示数据库会话，管理提交、回滚和隔离 |
 | `PreparedStatement` | `?` 绑定值，序号从 1 开始。动态表名、列名和排序方向须从白名单选取。驱动可在客户端模拟预编译，也可在服务端预编译 |
-| `ResultSet` | `next()` 前进一行。用 `getLong` 等方法读取基本类型后，用 `wasNull()` 判断是否为 SQL `NULL` |
+| `ResultSet` | `next()` 前进一行。`getLong` 读到 SQL `NULL` 也返回 0，紧接着用 `wasNull()` 区分。再读下一列，`wasNull()` 判断的就是下一列了 |
 | `SQLException` | 检查 SQLState、厂商错误码和异常链 |
 
 查询顺序是创建 `PreparedStatement` → `setXxx(序号, 值)` → `executeQuery()` → 循环调 `next()`，直到返回 `false`。用 try-with-resources 依次关闭结果集、语句、连接。
@@ -546,7 +558,9 @@ ACID 即原子性、一致性、隔离性、持久性。新连接默认自动提
 
 1. 事务开始前用 `setTransactionIsolation` 设隔离级别。下表是 JDBC 的最低保证，数据库可以更严格。
 2. 在同一连接上调 `setAutoCommit(false)`。中途切换自动提交模式会提交当前事务。
-3. 成功就 `commit()`，失败就 `rollback()`。别靠关闭连接收尾，未完成的事务怎么处理取决于驱动。
+3. 业务步骤都成功才 `commit()`，中途失败就 `rollback()`。别靠关闭连接收尾，未完成的事务怎么处理取决于驱动。
+
+>**`commit()` 时断线，钱扣了吗？** 可能没提交，也可能只丢了响应。此时再调 `rollback()` 也撤不回已经提交的修改。恢复连接后按原业务号查主库，结合幂等记录判断，别换个单号再扣一次。
 
 | `Connection.TRANSACTION_*` 级别 | 最低保证 |
 | --- | --- |
@@ -695,7 +709,7 @@ InnoDB 默认可重复读。此级别下，同一事务的普通一致性读复�
 
       **用的是同一个对象吗？**
 
-      - `singleton`（默认）在同一容器内每个定义共用一个实例。一般启动时创建，定义上标 `@Lazy` 才等到首次需要。
+      - `singleton`（默认）在同一容器内每个定义共用一个实例。`ApplicationContext` 通常在启动时创建它。定义上标 `@Lazy` 后按需创建，若启动时就有别的单例直接依赖它，仍会一起创建。
       - `prototype` 每次向容器取都会新建，用完自己释放资源。直接注入单例只取一次，所以反复调这个单例，用的仍是同一个对象。
       - Web 可按请求、会话、Servlet 应用、WebSocket 会话复用，也可自定义 `Scope`。
 
@@ -729,6 +743,7 @@ Filter 在 Servlet 前后处理编码、日志和 CORS。Spring Security 通过 
 | JSON 请求体 | `@RequestBody` 通过 `HttpMessageConverter` 将 JSON 转为对象。使用 Jackson、Fastjson 或 Fastjson2 时，核对转换器及字段、日期和未知属性的处理规则。 |
 | 响应 | `@RestController` 将返回值写入响应体，`ResponseEntity` 设置状态和响应头，`ModelAndView` 返回视图。响应 DTO 或 VO 限定对外字段。 |
 
+- **哪些字段允许改？** 修改资料的请求 DTO 只收昵称、头像等允许修改的字段。用户身份从登录态取，角色、余额别跟表单或 JSON 一起绑定到实体上。用 `@ModelAttribute` 做属性绑定时，也可用 `WebDataBinder.setAllowedFields(...)` 限定字段。
 - **必填正数怎么写？** `@Positive` 允许 `null`，还要加 `@NotNull`。文本至少含一个非空白字符用 `@NotBlank`。`@Valid` 触发对象或级联校验，`@Validated` 可指定分组。Bean Validation 2.0 用 `javax.validation`，3.0 起用 `jakarta.validation`。
 - **校验失败**　对象校验可抛 `MethodArgumentNotValidException`，紧跟参数的 `BindingResult` 可接收错误。Framework 6.1 起，MVC 内建方法校验可抛 `HandlerMethodValidationException`。类上标 `@Validated` 则走 AOP。
 - **正常返回**　REST 可直接返回资源，也可跟异常处理器共用「业务码、消息、数据」格式。HTTP 状态另设，固定用 `@ResponseStatus`，动态用 `ResponseEntity`。提交和回滚归 Service 事务管。
@@ -744,7 +759,7 @@ DDD 在限界上下文内建模。外部通过聚合根访问聚合，由它维�
 
 #### Spring 事务与回滚
 
-几次写入要一起提交，通常在 Service 方法上标 `@Transactional`。默认走代理，类内自调用只沿用当前事务。想让内层的事务规则生效，就调另一个 Bean 的事务方法，或用 `TransactionTemplate`。
+几次写入要一起提交，通常在 Service 方法上标 `@Transactional`。默认走代理，类内自调用绕过事务拦截器。外层没事务，内层注解不会开启事务。外层已有事务，内层仍在这笔事务中执行。想让内层的事务规则生效，就调另一个 Bean 的事务方法，或用 `TransactionTemplate`。
 
 | 传播方式 | 已有事务 | 无事务 |
 | --- | --- | --- |
@@ -758,11 +773,12 @@ DDD 在限界上下文内建模。外部通过聚合根访问聚合，由它维�
 
 - **为什么会等连接？** 池里只有 10 条连接，10 个外层事务各占一条，再一起调 `REQUIRES_NEW`，谁也借不到。按并发和嵌套层数预留连接，或限制外层并发。内层还得避开外层锁住的记录。
 - **回滚条件**　`RuntimeException` 或 `Error` 传出事务方法时默认回滚。`rollbackFor` 可纳入受检异常，`noRollbackFor` 指定例外。Framework 6.2 起，`@EnableTransactionManagement` 的 `rollbackOn` 可设为 `ALL_EXCEPTIONS`，调整全局默认值。
-- **捕获异常还能回滚吗？** 正常返回通常会尝试提交。内层已把共享事务标为 rollback-only，外层提交时仍会回滚，还可能抛 `UnexpectedRollbackException`。
+- **捕获异常还能回滚吗？** 看在哪儿捕获。事务方法自己捕获异常后正常返回，代理通常会尝试提交。默认配置下，经代理调用另一个 `REQUIRED` 方法，若 `RuntimeException` 传出内层，事务拦截器就会把共享事务标为 rollback-only。外层即使捕获后正常返回，提交时仍会回滚并抛 `UnexpectedRollbackException`。
 - **隔离与超时**　通常在新事务中生效。`DEFAULT` 沿用数据库隔离级别，`readOnly` 的约束看实现。
 - **换线程、换库**　JDBC 本地事务跟线程和数据源走。多数据源要对齐路由、`transactionManager` 和 Mapper。`@Async` 换线程要单独划事务。响应式事务用 Reactor 上下文传递。
 - **死锁**　固定更新顺序，少占锁。死锁回滚后按需重试整笔事务。
-- **外部调用**　HTTP 调用尽量放在本地事务外。跨库原子提交用 XA/JTA，Saga 靠补偿达成最终一致。`@TransactionalEventListener` 默认在 `AFTER_COMMIT` 回调，可靠交付可用事务发件箱。
+- **外部调用**　HTTP 调用尽量放在本地事务外。跨库要原子提交，可在各资源支持 XA 时用 JTA 协调。Saga 靠补偿达成最终一致。
+- **提交后发消息**　`@TransactionalEventListener` 默认在 `AFTER_COMMIT` 回调，发布事件时没事务就不执行。回调时原事务已提交，不能再靠它提交新写入。要可靠投递，可在原事务里写入[事务发件箱](#消息队列)，提交后再由转发器发送。
 
 #### MyBatis 访问数据库
 
@@ -777,7 +793,7 @@ DDD 在限界上下文内建模。外部通过聚合根访问聚合，由它维�
 | 结果 | 查一行或一组，`resultType` 都填单行类型或别名。列别名可对齐属性名。`resultMap` 用 `association` 映射嵌套对象，`collection` 映射集合。`TypeHandler` 定制类型转换 |
 | 自增主键 | `useGeneratedKeys` 配合 `keyProperty` 回填到指定属性 |
 | 一级缓存 | 默认 `SESSION`，重复查询可能拿到同一对象，更新或提交会清空。`STATEMENT` 只管一条语句 |
-| 二级缓存 | 同一 namespace 跨会话共享。跨 namespace 读写要共享缓存或关掉二级缓存，否则可能读到旧值。多实例还要协调失效 |
+| 二级缓存 | 默认只用一级缓存。全局 `cacheEnabled` 默认开启，还要在 Mapper 里用 `<cache/>` 或 `@CacheNamespace` 配置，才能在同一 namespace 跨会话共享。跨 namespace 读写要共享缓存或关掉二级缓存，否则可能读到旧值。多实例还要协调失效 |
 | 慢查询 | 查参数、执行计划和索引，再看锁等待、连接池。避免循环查出 N+1 次。批量写入按事务时长控制批次 |
 | 翻页 | ID 降序就取小于上页末条 ID 的一页。按时间排要加唯一 ID 区分同一时刻的记录。索引要匹配过滤和排序，XML 里的 `<` 写成 `&lt;` |
 
@@ -793,7 +809,7 @@ DDD 在限界上下文内建模。外部通过聚合根访问聚合，由它维�
 
 1. 客户端重试用同一个 `Idempotency-Key`。服务端给「已认证调用方 + 幂等键」加唯一约束。
 2. 同一事务里存请求指纹、写业务数据、保存可重放的结果。
-3. 重试撞到唯一约束，先退出事务再查原结果。参数相同就返回原结果，同键异参可返回409。
+3. 重试撞到唯一约束，先退出事务再查原结果。参数相同就返回原结果，同键异参可返回 HTTP 409。
 4. 调外部服务也要传幂等键、记状态。结果不明，先查单或对账。
 
 #### MyBatis-Plus 与 MyBatis 的区别
@@ -862,7 +878,7 @@ OpenFeign 已进入功能完备阶段。`@Retryable` 的属性取决于注解来
 | 到期任务 | 消息队列延时投递、Redis ZSET 按到期时间排，或按「状态、到期时间、ID」联合索引定期扫库。更新时带上 ID、当前状态和到期时间，再查影响行数，免得重复投递或并发操作覆盖已完成的结果。ZSET 还要恢复已领未完成的任务 |
 | 周期任务 | 进程内用 `@Scheduled` 或 `ScheduledExecutorService`。批处理、集群调度可用 Quartz 或 XXL-JOB。多实例统一调度或协调领取，重试须幂等，重启补跑须持久化执行状态 |
 
-**RabbitMQ 到期转发**　TTL + DLX 要投两次。首次确认只说明进了延时队列。到期时目标队列不可用，默认策略可能丢消息。可给源 quorum queue 配 DLX、`dead-letter-strategy=at-least-once` 和 `overflow=reject-publish`，或定期查库补跑。
+**RabbitMQ 到期转发**　TTL + DLX 要投两次。首次发布既要看 confirm，也要确认路由到了延时队列。即使入队成功，也不能保证到期转发成功。到期时目标队列不可用，默认策略可能丢消息。可给源 quorum queue 配 DLX、`dead-letter-strategy=at-least-once` 和 `overflow=reject-publish`，或定期查库补跑。
 
 **Spring 调度**　在可扫描的配置类上用 `@EnableScheduling` 开启。`@Scheduled` 的 cron 有六个字段，首位为秒，`zone` 指定时区。`fixedDelay` 从上次结束后计时，`fixedRate` 按计划开始时间计间隔，默认时间单位为毫秒。
 
@@ -920,7 +936,7 @@ Spring MVC 按 Java 形参名绑定时，编译需开启 `-parameters`。也可�
 | `@RequestBody` | 按媒体类型选择转换器。Boot 4 MVC Starter 默认用 Jackson 3 处理 JSON。存在 Jakarta Validation 实现时，`@Valid` 可触发对象校验。 |
 | 返回字符串 | `@Controller` 方法默认返回视图名。`@ResponseBody` 或 `@RestController` 将字符串写入响应体。 |
 
-- **事务**　启用声明式事务且经默认代理调用时，`@Transactional` 默认 `REQUIRED`，有事务就加入，没有就新建。`RuntimeException` 或 `Error` 传出才默认回滚。
+- **事务**　启用声明式事务且经默认代理调用时，`@Transactional` 默认 `REQUIRED`，有事务就加入，没有就新建。按默认异常规则，`RuntimeException` 或 `Error` 传出会触发回滚，受检异常通常不会。
 - **SQL 参数**　单个普通对象没标 `@Param`，按属性名取。多个普通参数可用从 1 开始的 `paramN`，如 `param1`、`param2`，也可用 `@Param` 命名。
 
 ### 单个属性 · 命名、绑定与列映射
@@ -953,6 +969,8 @@ Spring MVC 按 Java 形参名绑定时，编译需开启 `-parameters`。也可�
 | 业务规则 | JUnit 单测覆盖精度、临界值、空输入和异常分支 |
 | HTTP 接口 | `@WebMvcTest` 配合 MockMvc 验证参数校验、状态码和错误体结构 |
 | 数据与消息 | `@SpringBootTest` 配合 Testcontainers 验证事务回滚和重复消费的幂等性。随机端口 HTTP 测试中，服务端事务独立于测试线程，结束后需清理服务端写入 |
+
+**回滚到底是谁做的？** 测试方法也标了 `@Transactional`，默认结束时就会回滚。要验 Service 自己能否回滚，可让测试方法不开事务，先准备并提交库存，再通过注入的 Bean 调下单方法。让它在扣库存成功后、写订单时抛出预期的运行时异常。调用结束后再查数据库，既要没有新订单，库存也得没变。
 
 ## 名词解析
 

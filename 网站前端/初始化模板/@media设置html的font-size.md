@@ -1,7 +1,11 @@
-WAP和PC是两套独立示例，按页面选用。
+WAP 和 PC 是两套独立示例，按页面选用。移动端配合 `<meta name="viewport" content="width=device-width, initial-scale=1">`。
+
+每档按 `断点宽度 / 32` 设置根字号。e.g. 视口宽 375px 时命中 352px 这一档，`1rem = 11px`，`32rem = 352px`。视口宽 384px 时，`1rem = 12px`，`32rem = 384px`。
+
+>媒体查询只设置字号。要限制内容区的宽度，可再写 `.page { max-width: 32rem; margin: 0 auto; }`。窄于最小断点时仍用初始字号，若把容器写死为 `width: 32rem`，可能横向溢出。
 
 ```css
-/* WAP端媒体查询（320px~640px），单行最大width:32rem */
+/* WAP 端，根字号从 10px 到 20px，每增加 32px 视口宽度升一档 */
 html {font-size: 10px;}
 @media (min-width: 352px) {
   html {font-size: 11px;}
@@ -37,7 +41,7 @@ html {font-size: 10px;}
 ```
 
 ```css
-/* PC端媒体查询（960px~2560px），单行最大width:32rem */
+/* PC 端，根字号从 30px 到 80px，每增加 32px 视口宽度升一档 */
 html {font-size: 30px;}
 @media (min-width: 992px) {
   html {font-size: 31px;}
@@ -192,4 +196,4 @@ html {font-size: 30px;}
 /* /PC端媒体查询 */
 ```
 
->每档从标出的宽度起生效。例如WAP端在351.5px时仍用10px，从352px起用11px。需要随视口宽度连续缩放时可用`vw`。
+>每档从标出的宽度起生效。e.g. WAP 端在 351.5px 时仍用 10px，从 352px 起用 11px。若要在同样的上下限之间连续缩放，可单独用 `html { font-size: clamp(10px, 3.125vw, 20px); }`，其中 `3.125vw = 100vw / 32`。

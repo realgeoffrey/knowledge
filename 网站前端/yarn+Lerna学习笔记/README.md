@@ -21,7 +21,7 @@
 
         初始化`package.json`。
 
-    >新增或更新或删除等，都会同步更新`yarn.lock`，依赖声明变化时也会更新 `package.json`。
+    >`package.json` 声明接受哪些版本，`yarn.lock` 记下实际解析到了哪些版本。`add`、`remove` 等命令会按需更新这两个文件。
 
     2. `yarn add 「包名」[@「version或tag」]`
 
@@ -35,10 +35,10 @@
             e.g. 插件要求宿主提供某个版本范围的React，就写进 `peerDependencies`。安装时检查版本是否兼容，避免插件和宿主各用一份不兼容的React。
         3. `--optional`或`-O`加入optionalDependencies
 
-        >默认安装主版本下的最新版（1.x.y）。
+        >e.g. 不指定版本，`yarn add foo` 这次解析到 `1.2.3`，默认写入 `package.json` 的通常是 `^1.2.3`，`yarn.lock` 里才是 `1.2.3`。显式指定了范围，Yarn Classic 会保留该范围。
 
-        4. `--tilde`或`-T`安装同一小版本范围（1.2.x）
-        5. `--exact`或`-E`安装精确版本（1.2.3）
+        4. `--tilde` 或 `-T` 在上例中写入 `~1.2.3`，允许升级到 `1.2.4`，不含 `1.3.0`。
+        5. `--exact` 或 `-E` 在上例中写入精确版本 `1.2.3`。
 
         - 安装指定不同路径的包
 
@@ -82,11 +82,12 @@
 
         >[yarn: install](https://classic.yarnpkg.com/en/docs/cli/install)。
 
-        （按照`yarn.lock`）安装`package.json`的所有依赖包。
+        如果 `yarn.lock` 已经满足 `package.json`，就按锁定的版本安装。缺少锁文件或依赖声明变了，才需要重新解析相应的依赖。
 
         1. `--force`强制重新下载。
-        2. `--flat`安装所有依赖，但每个依赖只允许有一个版本存在。
-        3. `--production`只安装生产环境依赖。
+        2. `--flat` 每个包名只允许一个版本。不同依赖要求的版本有冲突时，要选一个版本并写入 `package.json` 的 `resolutions`，还得自己确认是否兼容。
+        3. `--production` 跳过项目的 `devDependencies`。
+        4. CI 里先提交 `yarn.lock`，再用 `yarn install --frozen-lockfile`。需要更新锁文件时直接报错，方便发现漏提交的变更。新版 Yarn 对应 `yarn install --immutable`。
 
         - 其他
 
@@ -99,13 +100,10 @@
         1. `--mutex 「file 或 network」`确保任意给定时间只有一个实例运行（并且避免冲突）。
         2. `--verbose`详细日志
 
-        - 执行查找命令细节（有别于npm）
+        - 同一个 `yarn run build`，在哪儿找 `build`？
 
-            >来自：[yarn run(v2)](https://yarnpkg.com/cli/run#details)。
-
-            1. 根目录`package.json`的scripts；
-            2. `node_modules/.bin`的二进制文件；
-            3. 若命令包含`:`，则可以针对workspaces下某一个包的`package.json`的scripts。
+            1. Yarn Classic 先找当前包的 `scripts`，也能执行本地 `node_modules/.bin/` 里的命令。省掉 `run` 时，Yarn 内置命令优先。
+            2. [新版 yarn run](https://yarnpkg.com/cli/run#details) 先找当前 workspace 的脚本，再找它依赖的包提供的命令。还没找到，且脚本名带 `:`（e.g. `build:docs`），整个项目又只有一个 workspace 定义了它，就到那个 workspace 执行。
     9. `yarn create 「包名」 [「参数」]`
 
         >类似`npx`功能。
@@ -165,20 +163,21 @@
 
 1. `lerna.json`
 
-    ```js
+    >下面保留旧版 `bootstrap` 的写法。示例为了说明字段加了注释，写入 JSON 时去掉注释。Lerna 9 项目还要去掉 `command.bootstrap`。
+
+    ```jsonc
     {
-      // 当前版本或`independent`
+      // 当前版本或 `independent`
       "version": "1.1.3",
 
       // 指定运行命令：`npm`（默认）或`yarn`
       "npmClient": "npm",
 
+      // 计算哪些包有变化时，忽略匹配的文件。e.g. 只修正 README.md 的错字
+      "ignoreChanges": ["ignored-file", "**/*.md"],
+
       "command": {
         "publish": {
-
-          // 通配符的数组，其中的值不会被 lerna changed/publish 包含。
-          // 使用它可以防止因更改发布不必要的新版本，如：仅仅修复 README.md 的错误
-          "ignoreChanges": ["ignored-file", "*.md"],
 
           // 执行发布版本更新时的自定义提交消息
           "message": "chore(release): publish",
@@ -188,7 +187,7 @@
         },
         "bootstrap": {
 
-          // 运行 lerna bootstrap 时会忽视该字符串数组中的通配符匹配的文件
+          // 运行 lerna bootstrap 时跳过名称匹配的包
           "ignore": "component-*",
 
           // 该字符串数组中的参数将在 lerna bootstrap 命令期间直接传递给 npm install
@@ -199,7 +198,7 @@
         }
       },
 
-      // 表示包位置的全局变量数组。
+      // 子包目录的 glob 模式
       "packages": ["packages/*"]
     }
     ```
@@ -210,18 +209,18 @@
 
     1. 固定模式（默认）
 
-        `lerna init`，统一管理版本号。
+        `lerna init`，统一管理版本号。正常发版时只有需要发布的包跟进新版本，各包的版本号仍可能不一样。
     2. 独立模式
 
         `lerna init --independent`，各自独立管理版本号。
 3. 发布
 
-    `lerna publish`
+    先用 `lerna changed` 看有哪些包变了，再确认发布源、包名、版本和权限。直接运行 `lerna publish` 默认会走 `lerna version` 的流程，随后还会把待发布的包发到 registry。
 4. 其他命令
 
     1. `lerna version`
 
-        更改自上次发布以来的包版本号
+        更新待发版的包的版本号。默认还会创建 Git 提交、打标签并推送到远端，这一步不上传 npm 包。
     2. `lerna bootstrap`
 
         将本地包链接在一起并安装剩余的包依赖项（旧版本常用；现代 Lerna/workspaces 项目通常交给包管理器安装和链接依赖）。
@@ -239,7 +238,7 @@
         在每个包中执行任意命令
     7. `lerna run`
 
-        在包含该脚本中的每个包中运行npm脚本
+        在定义了该脚本的各个包里执行它。e.g. `lerna run build --scope packageB` 只选中 `packageB` 运行 `build`。
     8. `lerna add`
 
         向匹配的包添加依赖关系
@@ -247,7 +246,7 @@
         >建议改成：`yarn workspace 「包内的package.json的name」 add 「依赖库」`
     9. `lerna clean`
 
-        从所有包中删除node_modules目录
+        删除所选子包的 `node_modules` 目录，保留根目录的 `node_modules`。
     10. `lerna import`
 
         将一个包导入到带有提交历史记录的Monorepo中
@@ -264,20 +263,18 @@
 ### Monorepo方案
 Monorepo把多个应用和公共库放在一个Git仓库。e.g. 改组件库时，顺手把用它的页面一起改了，一次提交就能看全。依赖、构建配置可以共用。代价是仓库变大，每次全量构建耗时，还要留意幽灵依赖。
 
-1. ~~Lerna + yarn workspace~~
+1. Lerna + Yarn workspaces
 
     <details>
     <summary>使用</summary>
 
-    >用yarn来处理依赖问题，用lerna来处理发布问题。能用yarn做的就用yarn做。
+    >用 Yarn 安装和链接依赖，用 Lerna 管理版本和发布。下面的命令以 Yarn Classic 为例。
 
-    对于已经配置好的Lerna + yarn workspace的Monorepo项目（`package.json`的`workspaces`和`lerna.json`）：
+    1. 在根目录的 `package.json` 里配置 `{ "private": true, "workspaces": ["packages/*"] }`。各个子包写好自己的 `package.json`，再回到根目录执行 `yarn install`。
 
-    1. 通过使用workspace，yarn install会自动解决安装和`link`问题
+        e.g. `packages/a` 的 `name` 是 `packageA`，版本是 `1.2.3`。`packageB` 在 `dependencies` 里写 `"packageA": "^1.0.0"`，就能链接到本地的 `packageA`。若写的是 `^2.0.0`，本地版本不满足，Yarn Classic 会尝试从 registry 安装。新版 Yarn 还可以用 `workspace:` 协议指定本地依赖。
 
-        >用Yarn Classic的workspaces时，多个包依赖同一版本，`yarn install` 通常会把依赖提升到根目录的 `node_modules`，让它们共用一份。
-
-        `yarn install # 等价于 lerna bootstrap --npm-client yarn --use-workspaces`
+        >这里认的是 `package.json` 的 `name`，目录名可以不一样。旧项目用 `lerna bootstrap --npm-client yarn --use-workspaces`，这里直接用 `yarn install`。
     2. 清理环境
 
         ```shell
@@ -303,8 +300,8 @@ Monorepo把多个应用和公共库放在一个Git仓库。e.g. 改组件库时�
 
     - 问题
 
-        1. 需要把整个仓库的依赖全部安装
-        2. yarn（和npm@3+）会平铺node_modules（扁平化）
+        1. 根目录执行 `yarn install` 默认会安装整个项目的依赖。新版 Yarn 可以用 `yarn workspaces focus packageB` 只安装 `packageB` 及其所需的依赖。
+        2. Yarn Classic 和 npm 3+ 默认会尽量把依赖提升到上层 `node_modules`，减少重复安装。
 
             >npm@2-会嵌套安装node_modules（每个依赖都会在各自的node_modules内完整安装自己的依赖，嵌套地狱）
 
@@ -313,7 +310,7 @@ Monorepo把多个应用和公共库放在一个Git仓库。e.g. 改组件库时�
             1. **幽灵依赖**（phantom dependencies）。A装了lodash，B没声明却也能用。哪天A不用了，B就可能跑不起来。
             2. **依赖分身**。同一版本装了多份，代码可能拿到不同的实例。
 
-            >项目提交 `yarn.lock` 或 `package-lock.json`，把解析出来的版本固定下来。
+            >锁文件能固定解析结果，解决不了漏写依赖的问题。B 的代码用到了 lodash，就在 B 的 `package.json` 里声明它。
 2. **pnpm**
 
     >[依赖管理（npm、yarn、pnpm）](../Node.js学习笔记/README.md#依赖管理npmyarnpnpm)。
@@ -325,7 +322,7 @@ Monorepo把多个应用和公共库放在一个Git仓库。e.g. 改组件库时�
 ### 仓库管理方案对比：Git Submodule、MultiRepo、MonoRepo
 1. Git Submodule（Git子模块仓库）：
 
-    >主项目保存的是子模块的索引。
+    >主仓库用 `gitlink` 记录子模块路径和具体的提交，`.gitmodules` 里配置路径、仓库地址等。刚克隆主仓库，可以用 `git submodule update --init --recursive` 检出它记录的版本。子模块推了新提交，主仓库也要提交新的引用，其他人才会跟着更新。
 
     1. 优点：方便项目回馈更改
     2. 缺点：协同开发**分支多**、子模块数量多，管理成本高
@@ -337,5 +334,5 @@ Monorepo把多个应用和公共库放在一个Git仓库。e.g. 改组件库时�
 
     ><https://monorepo.tools>
 
-    1. 优点：代码统一管理、方便统一处理issue和生成ChangeLog、调试代码`npm/yarn link`一把梭
-    2. 缺点：统一构建、CI、测试和发布流程带来的技术挑战、项目体积变得更大、构建、安装依赖需要**包含所有仓库**
+    1. 优点：跨包修改可以一起提交和评审，配好 workspaces 后，本地调试也不用逐个 `npm link` 或 `yarn link`。
+    2. 缺点：仓库变大，全量构建、测试的成本更高。想只跑受影响的包，还得维护好依赖关系。e.g. 改了组件库，用到它的页面也要测。

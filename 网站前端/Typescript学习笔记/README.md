@@ -1,6 +1,6 @@
 # [TypeScript](https://github.com/microsoft/TypeScript) 学习笔记
 
-TypeScript 给 JS 加静态类型检查。编译后，接口、类型别名、断言都会消失。接口有没有漏字段、DOM 找没找到，运行时还得自己判断。[官方手册：基础](https://www.typescriptlang.org/docs/handbook/2/basic-types.html)
+TypeScript 给 JS 加静态类型检查。编译后，接口、类型别名和类型断言都会被擦除。接口响应有没有漏字段、页面里能否找到指定元素，运行时还得自己判断。[官方手册：基础](https://www.typescriptlang.org/docs/handbook/2/basic-types.html)
 
 按 **TypeScript 7.0、`strict: true`** 讲。除标了配套文件名的例子，代码块可单独看。“报错”和 `@ts-expect-error` 是故意留的反例。[项目配置与类型检查](#项目配置与类型检查) · [TypeScript 7.0 发布说明](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
 
@@ -103,7 +103,7 @@ TypeScript 给 JS 加静态类型检查。编译后，接口、类型别名、�
     1. 表示永不存在的值的类型
 
         >e.g. 总是抛出异常或一直循环的函数可以标注为 `never`。遍历联合类型的全部分支后，剩余分支中的变量也会被收窄为 `never`。
-    2. 没有共同取值的交叉类型或筛选后没有任何成员的联合类型会得到 `never`。
+    2. 互斥的原始类型取交叉，或从联合类型中筛掉所有成员，都会得到 `never`。对象属性冲突的情况见[交叉类型](#交叉类型intersection-types)。
 
         >e.g. `number & string`、`Extract<string | number, boolean>`。
 
@@ -596,7 +596,7 @@ TypeScript 给 JS 加静态类型检查。编译后，接口、类型别名、�
 
     1. 浏览器环境
 
-        浏览器项目可设 `"lib": ["ES2022", "DOM", "DOM.Iterable"]`。`ES2022` 声明 `Date`、`Promise` 等，`DOM` 声明 `document`、`HTMLElement`、`Window` 等。`lib` 只让编译器认识它们，旧浏览器缺的 API 还得另补。[配置说明](https://www.typescriptlang.org/tsconfig/lib.html)
+        浏览器项目可设 `"lib": ["ES2022", "DOM"]`。`ES2022` 声明 `Date`、`Promise` 等，`DOM` 声明 `document`、`HTMLElement`、`Window` 等。TS 6.0 起，`DOM` 已包含 `DOM.Iterable` 和 `DOM.AsyncIterable` 的声明。`lib` 只让编译器认识这些 API，旧浏览器缺的功能还得另补。[配置说明](https://www.typescriptlang.org/tsconfig/lib.html)
 
         ```ts
         const email = document.querySelector('input[name="email"]')
@@ -888,7 +888,7 @@ TypeScript 给 JS 加静态类型检查。编译后，接口、类型别名、�
 - 类型兼容性
 
     1. 比较实例类型时按实例成员的结构匹配。比较构造函数或静态成员，要使用 `typeof 类名`。
-    2. `private`、`protected` 成员还要来自同一份类声明。子类继承来的算，自己重写一个同名的就不算。[官方手册：类的兼容性](https://www.typescriptlang.org/docs/handbook/type-compatibility.html#classes)
+    2. 目标类型含 `private` 成员时，对应成员须来自同一份声明。`protected` 成员也要看继承关系。子类可以重写基类的 `protected` 方法，仍能赋给基类类型。无关的类各自声明同名的 `protected` 方法则不行。[官方手册：类的兼容性](https://www.typescriptlang.org/docs/handbook/type-compatibility.html#classes)
 
 ### 接口（Interfaces）
 
@@ -1068,12 +1068,13 @@ function isStatus(value: number): value is Status {
 <details>
 <summary>常数枚举、外部枚举、通过命名空间增加方法</summary>
 
-- `const enum` 只允许编译期可计算的成员。`tsc` 在常规整项目编译下会内联成员访问，默认移除枚举声明。`preserveConstEnums` 可保留本地枚举对象。
+- `const enum` 只允许编译期可计算的成员。`tsc` 默认内联成员访问并移除枚举声明。单独开启 `preserveConstEnums` 会保留本地枚举对象。开启 `isolatedModules` 或文末的 `verbatimModuleSyntax` 时，`tsc` 会保留本地枚举对象和成员访问。
 - `declare enum` 描述外部已有的枚举对象。声明本身没有 JavaScript 产物，程序读取成员时需要有真实对象。
-- `declare const enum` 可让消费者内联外部成员。启用 `isolatedModules` 时不能访问外部常数枚举成员。库公开这种声明还可能使编译时内联值与运行时依赖版本不一致。[常数枚举的跨项目限制](https://www.typescriptlang.org/docs/handbook/enums.html#const-enum-pitfalls)
+- `declare const enum` 可让消费者内联外部成员。启用 `isolatedModules` 或 `verbatimModuleSyntax` 时不能访问外部常数枚举成员。库公开这种声明还可能使编译时内联值与运行时依赖版本不一致。[常数枚举的跨项目限制](https://www.typescriptlang.org/docs/handbook/enums.html#const-enum-pitfalls)
 - 在普通枚举之后声明同名 `namespace`，可向枚举对象增加方法。
 
 ```ts
+export {} // 把当前文件标记为模块
 enum Weekday { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday }
 namespace Weekday {
   export function isBusinessDay(day: Weekday) {
@@ -1337,7 +1338,7 @@ type EventName = `on${Capitalize<"click" | "focus">}`; // "onClick" | "onFocus"
 
 ### `satisfies`（类型校验）
 
-TS 4.9+ 用 `表达式 satisfies 目标类型` 检查配置，漏项、拼错键、值写错都能发现，还能保留成员推断出的具体类型。[官方说明：satisfies](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html#the-satisfies-operator)
+TS 4.9+ 可用 `表达式 satisfies 目标类型` 检查配置。下面直接写对象字面量，`Record<Page, string>` 规定必须有哪些键、值是什么类型，漏写或多写键都会报错。`satisfies` 检查是否符合约定，`as const` 让路径保留字面量类型。去掉 `as const`，这里的 `routes.home` 就是 `string`。[官方说明：satisfies](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html#the-satisfies-operator)
 
 ```ts
 type Page = 'home' | 'help';
@@ -1477,7 +1478,7 @@ type HomePath = typeof routes.home; // -> '/'
 
     const el = document.querySelector('#search');
     assertInput(el);
-    console.log(el.value); // HTMLInputElement
+    console.log(el.value); // el 是 HTMLInputElement，el.value 是 string
     ```
 
 ### 联合类型（Union Types）
@@ -1546,7 +1547,7 @@ id.toUpperCase();       // 这里是 string，声明类型仍允许以后赋 num
 `A & B` 表示一个值必须同时满足 `A` 和 `B` 的要求。
 
 1. 没有值能同时满足 `number` 和 `string`，因此 `number & string` 为 `never`。
-2. 交叉多个对象类型，得到同时具有它们全部属性的类型。
+2. 对象类型取交叉，要同时满足各自的属性要求。只在一边出现的可选属性仍可省略。
 
     ><details>
     ><summary>交叉类型对对象成员的要求</summary>
@@ -1572,7 +1573,15 @@ id.toUpperCase();       // 这里是 string，声明类型仍允许以后赋 num
     ></details>
 
 3. 对联合类型取交叉，可以留下两者共有的成员。例如 `type X = string & (1 | '2' | true)` 得到 `'2'`。
-4. 同名属性要同时满足两边，`({ id: number } & { id: string })['id']` 得到 `never`。JS 对象展开才是后面覆盖前面。
+4. 同名属性要同时满足两边。JS 对象展开时后面会覆盖前面，交叉类型没有这个规则。
+
+    ```ts
+    type Item = { id: number } & { id: string }
+    type Id = Item['id'] // id 的类型为 never，Item 本身没有化简为 never
+
+    type Shape = { kind: 'circle' } & { kind: 'square' }
+    // 用于区分成员的 kind 取值互斥，整个 Shape 化简为 never
+    ```
 
 ### `表达式!`
 
@@ -1714,6 +1723,8 @@ type K4 = keyof typeof a;                      // -> 'b' | 'c' | 3 | '4'
 2. `数组类型[number]` 取出元素类型，对元组可得到各位置元素类型的联合。
 3. `{ [key: string]: V }[string]` 得到字符串索引签名的值类型 `V`。
 
+注意区分**查询类型**和**读取值**。即使开启 `noUncheckedIndexedAccess`，类型 `string[][number]` 仍是 `string`。对 `const names: string[] = []` 读取 `names[0]`，推断结果才是 `string | undefined`。
+
 ><details>
 ><summary>从属性、方法和数组中提取类型</summary>
 >
@@ -1841,15 +1852,15 @@ config.options.pageSize = 50; // 属性 options 的引用只读，内部 pageSiz
 
 ### 映射修饰符（mapping modifiers）`+`、`-`
 
-增加（不写默认`+`）或去除：`readonly`或`?`
+在 `readonly` 或 `?` 前加 `-` 表示去掉该修饰符，加 `+` 表示添加。`+` 可以省略，e.g. `+?` 和 `?` 都把属性改为可选。
 
 ```ts
-// Removes 'readonly' attributes from a type's properties
+// 去掉只读标记
 type CreateMutable<Type> = {
   -readonly [Property in keyof Type]: Type[Property];
 };
 
-// Removes 'optional' attributes from a type's properties
+// 去掉可选标记
 type Concrete<Type> = {
   [Property in keyof Type]-?: Type[Property];
 };
@@ -2023,6 +2034,7 @@ readValue.call(input);
 命名空间能嵌套，同一作用域内同名会合并。`命名空间.成员` 只能访问已导出的成员。下例的 `format` 让 `Labels` 生成运行时对象，`type Id` 和参数注解会擦除。
 
 ```ts
+export {} // 把当前文件标记为模块
 namespace Labels {
   export type Id = number;
   const prefix = "item";
@@ -2037,7 +2049,7 @@ Labels.format(3); // "item-3"
 
 #### 命名空间和模块的区别
 
-脚本顶层的 `namespace` 可成为全局名字，常见于全局库声明。模块内的名字要导出才能跨文件用。前端应用通常用 ES 模块拆文件，动态 `import()` 按需加载。[命名空间与模块](https://www.typescriptlang.org/docs/handbook/namespaces-and-modules.html)
+脚本顶层的 `namespace` 可成为全局名字，常见于全局库声明。开启 `isolatedModules` 或文末的 `verbatimModuleSyntax` 后，含运行时代码的命名空间要写在模块中，所以示例开头加了 `export {}`。这里的 `export function format` 只把方法挂到 `Labels` 上。要给其他模块导入，需再写 `export namespace Labels`。前端应用通常用 ES 模块拆文件，动态 `import()` 按需加载。[命名空间与模块](https://www.typescriptlang.org/docs/handbook/namespaces-and-modules.html)
 
 ### 模块化
 
@@ -2174,7 +2186,7 @@ setQuery(42);
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": ["ES2022", "DOM"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "verbatimModuleSyntax": true,
@@ -2195,6 +2207,7 @@ npx tsc -p tsconfig.json --showConfig
 
 * `tsc` 从当前目录往上找 `tsconfig.json`。`-p` 指定配置文件或目录，不能同时传源文件。TS 6.0 起，在有配置的目录执行 `tsc src/main.ts` 会报 TS5112。只查单文件可用 `tsc --ignoreConfig --strict --noEmit src/main.ts`。[TS 6.0 命令行变更](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/#specifying-command-line-files-when-tsconfigjson-exists-is-now-an-error)
 * `target` 定输出语法和默认库，`lib` 选 API 声明（`ES2018.Promise` 有 `Promise.prototype.finally`，`DOM` 有 `document`）。两者都不装 polyfill。打包器的兼容目标另设。[target](https://www.typescriptlang.org/tsconfig/target.html) · [lib](https://www.typescriptlang.org/tsconfig/lib.html)
+* `verbatimModuleSyntax` 要求用 `import type` 或 `import { type User }` 等写法标出纯类型导入。生成 JS 时，`import type { User } from "./user.js"` 整句移除，`import { type User } from "./user.js"` 则留下 `import {} from "./user.js"`，仍会加载模块。若有意依赖模块的副作用，直接写 `import "./user.js"` 更清楚。
 * `strict` 不含以下两项。`noUncheckedIndexedAccess` 提醒下标可能读到 `undefined`，`exactOptionalPropertyTypes` 要求可选属性显式允许 `undefined` 才能写入它。[索引访问检查](https://www.typescriptlang.org/tsconfig/noUncheckedIndexedAccess.html) · [精确可选属性](https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html)
 * `noEmit: true` 只查类型，适合交给打包器输出。用 `tsc` 输出时，类型报错也可能生成文件，想拦住就设 `noEmitOnError: true`。[noEmitOnError](https://www.typescriptlang.org/tsconfig/noEmitOnError.html)
 * `extends` 复用配置，`references` 让 `tsc --build` 按依赖顺序构建。浏览器和 Node 可分设 `lib`、`types`、模块模式和 `include`。`rootDir` 管输出结构，`files`、`include` 和依赖关系等决定源文件范围。[项目引用](https://www.typescriptlang.org/docs/handbook/project-references.html)

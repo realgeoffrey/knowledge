@@ -1,5 +1,5 @@
 # Hippy学习笔记
->针对Hippy 2版本。
+>针对 Hippy 2.x。下面记了当时项目里遇到的坑，涉及具体接口时以 `@hippy/react` 2.17.0 为例。不同 SDK、机型上的表现可能有差异。
 
 ## 目录
 1. [Hippy](#hippy)
@@ -13,46 +13,36 @@
 
     >来自：[前端调试](https://hippyjs.org/#/guide/debug)。
 
-    1. （可选）复现本笔记时使用 Hippy 2.x 的发布标签，demo 与客户端 SDK 使用同一版本
-    2. 根目录执行`npm run build`
+    1. 复现时切到对应的 2.x 发布标签，demo 和客户端 SDK 用同一版本。demo 的 `package.json` 里若有 `@hippy/*` 依赖写成 `latest`，先改成配套的 2.x 版本。
+    2. 初次构建先安装依赖。e.g. 2.17.0 根目录的 `npm run init` 包括安装依赖、关联各包和构建。后面单独构建用 `npm run build`。
     3. 客户端demo运行
 
         1. iOS（/examples/ios-demo/）
 
-            直接可以根据文档运行Xcode
+            用 Xcode 打开示例工程，选好运行目标和模拟器后运行。
         2. Android（/examples/android-demo/）
 
             1. Android Studio安装SDK
 
-                1. 当提示 ToolChain 需要更新时全部选择拒绝（Gradle等）。
-                2. 选择安装制定版本的SDK Tools：
+                1. 复现旧项目时，先保留项目指定的 Gradle、Android Gradle Plugin 等版本。
+                2. 用 SDK Manager 安装项目指定版本的工具。下面是当时的配置：
 
                     >参考：[Hippy/issues/39](https://github.com/Tencent/Hippy/issues/39)。
 
                     1. Android SDK Build-Tools：28.0.3
                     2. CMake：3.6.4111459
-            2. 配置自己sdk里面的cmake到环境变量
-            3. 配置环境变量
+            2. 把 SDK、CMake 配到环境变量里。e.g. macOS 默认安装路径：
 
                 ```shell
-                export ANDROID_HOME=/Users/「用户名」/Library/Android/sdk
-                export PATH=${PATH}:${ANDROID_HOME}/tools
-                export PATH=${PATH}:${ANDROID_HOME}/platform-tools
+                export ANDROID_HOME="$HOME/Library/Android/sdk"
+                export PATH="$ANDROID_HOME/cmake/3.6.4111459/bin:$ANDROID_HOME/platform-tools:$PATH"
                 ```
-            4. `Task 'wrapper' not found in project`、`Task 'prepareKotlinBuildScriptModel' not found in project`：
+            3. 遇到 `Task 'wrapper' not found in project`，先检查 Android Studio 打开的是不是含 `settings.gradle` 的工程根目录。`wrapper` 是根工程的任务，别在子工程里重复定义。
 
-                ```groovy
-                // `build.gradle`文件最后添加：
-                task wrapper(type: Wrapper) {
-                  gradleVersion = '8.0.0'
-                }
-
-                task prepareKotlinBuildScriptModel {
-                }
-                ```
+                若同步时报 `Task 'prepareKotlinBuildScriptModel' not found in project`，先看 Gradle 同步日志中更早的报错，检查 IDE、Gradle 和插件的版本是否匹配。加一个同名空任务解决不了版本不兼容的问题。
     4. 运行Hippy demo项目（/examples/hippy-react-demo/、/examples/hippy-vue-demo/）
 
-        `npm run hippy:dev`、`npm run hippy:debug`
+        进对应的 demo 目录执行 `npm run hippy:dev`。早期 demo 若另有 `hippy:debug` 脚本，再另开一个终端运行 `npm run hippy:debug`。2.17.0 的这两个 demo 都只需前一条命令。
 
         1. Android调试（按步骤）：
 
@@ -95,27 +85,27 @@
 
         - `console`日志会输出到iOS和Android系统日志中（Hippy 2.10.0之前）。
 
-            >注意：若客户端系统打印多次日志，则可能是前端调用多次，也可能是客户端打印bug导致打印多次。
+            >同一条日志打印多次，先在调用处打断点，区分是前端调用了多次，还是客户端重复输出。
     5. 自定义字体
 
         `fontFamily`
     6. 二分法定位问题
-3. 因为依赖客户端渲染的本质，所以最终需要在iOS和Android都真机测试才可以。
+3. Hippy 最后交给客户端渲染，iOS、Android 都要上真机测试。
 
-    iOS和Android的渲染结果可能不同，样式（截断、遮挡）、事件冒泡情况、等，容易产生区别。
-4. （像React Native一样）提供一个JS运行时环境（类似Node.js、WebView），JS运行并通过桥协议与客户端交互，最终客户端渲染视图。
+    同一份代码，两端的文字截断、组件遮挡、事件冒泡都可能不一样。
+4. 和 React Native 类似，JS 在独立的运行环境里执行，通过框架提供的接口和客户端交互。
 
-    >前端最终提供一个.js文件在JS运行时环境中执行。hippy使用的JS引擎：iOS用JSC，Android用V8。
+    >前端把代码打成 JS bundle，交给客户端的 JS 引擎执行。这里 iOS 用 JSC，Android 用 V8。
 
-    需要 window、document、Buffer 等缺失的 API，前端得自己补，依赖它们的 webpack、React 库等才能用。
+    这里没有完整的浏览器 DOM，也没有 Node.js 的全套 API。引入第三方库前，看看它运行时是否依赖 `document`、`Buffer` 等。能补的 API 可以补，有些依赖真实 DOM 的库得换掉。
 
-    1. Hippy抹除react、vue不同
+    1. React、Vue 共用一套终端组件
 
-        hippy-react、hippy-vue 把 React、Vue 的虚拟 DOM 转成 UI 指令，经 C++ 中间层生成相同的 JSON，交给 Native 渲染。
-    2. Hippy无法抹除Android、iOS不同，这是原生不同结果
+        hippy-react、hippy-vue 各自把组件的增删改转成 Hippy 的 UI 指令，交给 Native 渲染。
+    2. 终端组件由 Android、iOS 各自实现，两端的差异仍然存在。
 
 ### hippy-react
-hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 React 的特性。这里用 React 17。
+hippy-react 基于 React 的协调器实现终端渲染。这里用 React 17，Hippy 组件从 `@hippy/react` 引入。
 
 ![hippy-react图](./images/hippy-react-1.png)
 
@@ -125,42 +115,42 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
     `<Image>`、`<ListView>`、`<Modal>`、`<Navigator>`、`<RefreshWrapper>`、`<ScrollView>`、`<TextInput>`、`<Text>`、`<View>`、`<ViewPager>`
 
-    >按组件 API 用，别把 `<View>` 和 `<ScrollView>` 混用。这里的 `<ScrollView>` 文档只列了 `contentContainerStyle`，没列 `style`。`<View>` 里要放组件，不能直接放字符串。
+    >普通容器用 `<View>`，要滚动用 `<ScrollView>`。`<ScrollView>` 的 `style` 管外层视口，`contentContainerStyle` 管内层内容。文字用 `<Text>` 包起来，别直接放在 `<View>` 里。
 
-    1. 前端组件最终是传递给客户端，由客户端组件来实现呈现
+    1. 前端组件最终由客户端组件呈现。
 
-        因此用客户端工具查看客户端组件时，可以根据组件名字前缀有`Hippy`的，判断其来自于前端。
-    2. 客户端都是**单屏**视口（可以理解为外层包裹着一个宽高等于视口的flex父级容器），借助某些组件的内部滚动来实现多屏效果。
+        用客户端工具查看视图层级时，可以先找名字以 `Hippy` 开头的组件。
+    2. 把 Hippy 的根视图理解成一个有明确宽高的 flex 容器。内容超过**一屏**时，给需要滚动的区域加滚动组件。
 
-        >所有滚动都是：组件内部滚动。
+        >页面不会像普通网页那样自动出现整页滚动条。
 
         1. `<ScrollView>`
 
-            支持：横向 或 竖向滚动（`horizontal`只能选择其一，不能同时横向、竖向滚动）。没有复用节点优化。
+            默认竖向滚动，`horizontal={true}` 改成横向滚动。没有列表项复用。
 
-            1. 组件宽度/高度优先等于子组件总共的宽度/高度（就不用滚动）；若显式设置的宽度/高度小于子组件总共的宽度/高度则滚动。
-            2. `<ScrollView>`内可嵌套所有组件（包括：`<ScrollView>`、`<ListView>`、`<ViewPager>`）。
+            1. 竖向滚动时要限制视口高度，e.g. 显式给 `height`，或在高度确定的父级里给 `flex: 1`。内容比视口高才有滚动距离。横向同理。
+            2. 可以嵌套 `<ScrollView>`、`<ListView>`、`<ViewPager>` 等。内外滚动方向相同时，要在两端试一下谁响应手势。
         2. `<ListView>`
 
-            支持：竖向滚动。复用节点优化（在客户端进行，不在前端进行）：自动删除不在可视区的节点，对进入可视区的节点进行按类型视图复用。
+            这里用它做竖向长列表。支持横向列表的版本可以设 `horizontal={true}`，记得用 `getRowStyle` 指定每项宽度。终端按类型复用行视图，`getRowType` 区分视图类型，`getRowKey` 区分每一条数据。
 
-            >`<ListView>` 只复用终端视图。JS 仍为每一行维护虚拟 DOM，列表一长就占内存、拖慢和终端的交互。可以只传数据和模板给 Native 渲染，e.g. `<ul nativeName="RapidListView" dataSource="数据"><li nativeName="RapidListViewItem">{模板}</li></ul>`。事件委托给父级 ul，模板用 clickTag 区分点击区域。
+            >终端复用视图，JS 仍要为各行维护虚拟 DOM。列表很长时，可考虑只传数据和模板给 Native 渲染。e.g. 项目里自定义的 `<ul nativeName="RapidListView" dataSource="数据"><li nativeName="RapidListViewItem">{模板}</li></ul>`。事件委托给父级 ul，模板用 clickTag 区分点击区域。用之前要在客户端注册这两个组件。
         3. `<RefreshWrapper>`
 
-            包裹一个`<ListView>`后支持：下滑刷新。
+            包裹 `<ListView>`，支持下拉刷新。
 
             - 新版 `<ListView>` 自带下拉、上拉刷新（`renderPullHeader`/`onHeaderPulling`/`onHeaderReleased`、`renderPullFooter`/`onFooterPulling`/`onFooterReleased`），可省掉 `<RefreshWrapper>`。
         4. `<ViewPager>`
 
             支持：横向切换（类似Swiper）。
 
-        - 其他组件都没有组件内部滚动功能（`overflow`只有`hidden/visible`2个属性值）。
+        - 普通 `<View>` 设置 `overflow` 只能控制超出的内容是否可见，做滚动还是用上面的组件。
     3. Tips（bug？）
 
-        1. 官方属性/方法应该都能使用，只是有些属性/方法有各种问题（可能是触发时机偏晚、时序控制不好、兼容性不佳、等），导致实际情况无法满足效果而较少使用
+        1. 以下是项目里遇到的兼容问题，尤其留意回调时机和先后次序。
         2. `<Image>`
 
-            1. 需要显式设置`width`和`height`，才能显示。
+            1. 给图片留出宽高，最直接的办法是显式设置 `width` 和 `height`。
 
                 若是资源图且不知道高宽比例，可以用[`Image.getSize`](https://hippyjs.org/#/hippy-react/components?id=getsize)获取图片的宽高。
             2. 部分机型`onError`无法正常触发。
@@ -171,55 +161,47 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             1. Android:
 
-                1. `ellipsizeMode`仅支持`tail`。
-                2. 截断中 有特殊字符（如一些标点符号） 或 与图片一起展示 时，截断会提前，不会在内容结尾处正常截断。
+                1. 当时用的 Android 客户端只有 `ellipsizeMode="tail"` 生效。记得同时设置 `numberOfLines`。
+                2. 遇到标点符号或图文混排时，可能比预想的更早截断。
                 3. 低版本Android机可能不支持`opacity`效果，可能导致整个文本渲染消失
 
-                    用字体颜色`color: rgba(x,y,z, 透明度)`来替代。
-                4. 渲染变化的节点，如果没有加`style`，会被渲染为空。
-
-                    强制加上`style`设置一些样式内容。
-                5. 某些渲染情况下，不设置`color`时会变成透明文字
-
-                    需要显式设置`color`才能展示文字。
-            2. 仅有`<Text>`有不同截断效果（ellipsizeMode），其他组件需要自己实现（计算字符数，结尾自己添加`...`或图片覆盖）。
-            3. 不包裹在`<Text>`内的文字内容，无法渲染新值，只能展示首次渲染值。
+                    试试用带透明度的字体颜色代替，e.g. `color: "rgba(0, 0, 0, 0.5)"`。
+                4. 有时内容更新后，没设 `style` 的文字看起来像没渲染。试着显式设 `color`，先排除文字透明的问题。
+            2. `<Text>` 支持 `ellipsizeMode`。自己拼 `...` 时要注意，中英文、标点、表情的宽度不同，按字符数截不一定刚好放得下。
+            3. 文字直接放在其他组件里，有时只能看到首次渲染的值。用 `<Text>` 包起来。
             4. 文本不设 `lineHeight` 或 `height`，实际行高可能连祖父元素的高度、间距都带着变。
 
                 若出现文字上下被截断的情况，则也试着设置大一些的`lineHeight`去解决。
             5. SDK 处理右对齐或阿拉伯语等从右到左的文字有问题时，外面包 `<View>`，试试 `flex-start/flex-end`。
-            6. `fontStyle` 只有 `normal/italic`。要下划线、删除线，可包一层 `<View>`，加节点用 absolute 模拟。
+            6. `fontStyle` 控制正体、斜体。下划线、删除线用 `textDecorationLine: "underline"` 或 `"line-through"`。若当前 SDK 效果不好，单行文字也可以包一层 `<View>`，用绝对定位模拟一条线。
 
                 ```jsx
-                <View>
+                <View style={{ alignSelf: "flex-start" }}>
                   <Text numberOfLines={1}>文案</Text>
-                  <View style={{ position: 'absolute', left: 0, right: 0, bottom: x, height: 1, backgroundColor: 'red' }}/>
+                  <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 1, backgroundColor: "red" }} />
                 </View>
                 ```
-            7. `numberOfLines`设置会影响最大高度，文字排版几行才有几行的高度。
-            8. `lineHeight` 太小会裁字。按字体留余量，e.g. 某些默认字体至少要 `fontSize` 的 1.2 倍。
+            7. `numberOfLines` 限制最多显示几行。设成 3，只有一行字时也只占一行高，除非另设了高度。
+            8. `lineHeight` 太小可能裁字。可以先试试 `fontSize` 的 1.2 倍，再根据实际字体调整。
 
-                >与CSS类似：
-                >
-                >1. 字体内容（content-area）高度 与`font-size`和`font-family`相关，与 ~~`line-height`~~ 无关。
-                >2. 字体内容(content area) + 行间距(vertical spacing) = 行高(line-height)。其中行间距分上下部分，间距对半分。
-                >
-                >    若行高(line-height) 小于 字体内容(content area)，则行间距是负数，此时文字被裁切，上下行间部分重合。
+                >和 CSS 对照着看。`font-size` 相同，换个 `font-family`，字形占的高度也可能不同。`line-height` 留给上下两边的间距可以是负数，导致相邻两行的字重叠。是否裁掉超出的部分，还要看容器怎么处理溢出。
         4. `<ViewPager>`
 
-            >`height`和`flexBasis`类似。
+            >父级主轴是竖向时，`height`、`flexBasis` 都可能影响分页容器的高度。`flexBasis` 设的是参与伸缩前的主轴尺寸。
 
-            1. 需要父级容器还有空间 或 显式设置`height`，否则会导致内容高度为0。
-            2. 不能在切换时改变`height`（会导致切换到一半卡住），可以设置延迟时间等待切换结束之后再改变`height`（>300ms）。
-            3. 需要大于等于2个子节点。
+            1. 显式给 `height`，或在有剩余高度的父级里设 `flex: 1`，否则可能算出 0 高度。
+            2. 切换途中改 `height`，遇到过卡在半路的情况。可以等 `onPageScrollStateChanged` 收到 `"idle"` 再改。之前试过延迟 300ms，遇到切换慢的机型就不准了。
+            3. 至少有两页才有左右切换的效果。
             4. <details>
 
                 <summary>制作普通的左右滑动切换，e.g.</summary>
 
+                这里的 `pt`、路由事件和 `FriendsList` 是项目里的工具和组件。点标签时调 `setPage`，滑动翻页后在 `onPageSelected` 里同步标签。
+
                 ```tsx
                 import { useEffect, useState, useRef } from "react";
                 import { pt, STATUS_BAR_HEIGHT } from "../utils";
-                import { ScrollView, StyleSheet, Text, TouchableOpacity, View, ViewPager } from "react-native";
+                import { ScrollView, StyleSheet, Text, View, ViewPager } from "@hippy/react";
                 import { event, getParameter } from "@tencent/kg-base";
                 import FriendsList from "../components/FriendsCmp/FriendsList";
 
@@ -229,7 +211,9 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                   // 强制刷新
                   const [show, setShow] = useState(true);
                   useEffect(() => {
-                    !show && setTimeout(() => setShow(true));
+                    if (show) return;
+                    const timer = setTimeout(() => setShow(true), 0);
+                    return () => clearTimeout(timer);
                   }, [show]);
 
                   const viewPager = useRef<ViewPager>(null);
@@ -250,13 +234,13 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                   return (
                     <View style={styles.wrap}>
                       <View style={styles.svTabWrap}>
-                        <ScrollView horizontal={true} showsHorizontalScrollIndicator={!!__DEV__}>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                           <View style={{ width: pt(6) }} />
                           {TAB_ARRAY.map((value, index) => {
                             return (
-                              <TouchableOpacity
+                              <View
                                 key={index}
-                                onPress={() => {
+                                onClick={() => {
                                   if (index !== tab) {
                                     viewPager.current?.setPage(index);
                                   }
@@ -265,7 +249,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                               >
                                 <Text style={tab === index ? styles.tabTextActive : styles.tabText}>{value}</Text>
                                 {tab === index ? <View style={styles.active} /> : null}
-                              </TouchableOpacity>
+                              </View>
                             );
                           })}
                         </ScrollView>
@@ -328,25 +312,25 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                 </details>
             5. `onPageSelected`
 
-                iOS初始化时不会 ~~触发`onPageSelected`~~；Android初始化时会触发`onPageSelected`。
+                当时 iOS 初始化时没触发 `onPageSelected`，Android 触发了。上面把 `tab` 的初始值传给 `initialPage`，不依赖首次回调。
         5. 大部分（但不是所有）组件都有`onLayout`
 
-            当**元素挂载**或者**布局改变**时被调用。返回节点实时的：宽高（`width`、`height`）、距离父级顶部(0,0)距离（`x`、`y`）。
+            组件挂载或布局改变时触发。`event.layout` 里有宽高（`width`、`height`）和相对父级的坐标（`x`、`y`）。
 
-            1. 若所有组件都套上`onLayout`，则可以滚动到指定组件位置和判断组件是否"曝光"。
-            2. `onLayout` 异步触发，可能比渲染晚几百毫秒（250ms？）。前面组件复杂时，还可能后面的先触发。
-            3. 业务中解决问题，可以在节点内层或外层嵌套一层`<View>`并利用它的`onLayout`。
+            1. 要滚到某个组件，先把它的位置换算到滚动内容的坐标系。判断是否曝光，还得知道视口大小和滚动距离。
+            2. `onLayout` 异步触发，可能比渲染晚。前面的组件复杂时，后面的反而可能先触发。纯滚动不一定会改变布局，要另听 `onScroll`。
+            3. 若组件本身不支持 `onLayout`，可以在内层或外层包一个 `<View>`，量这个 `<View>`。
         6. `<ListView>`
 
-            1. 改变渲染内容后（除了`onEndReached`触发之外）有时无法再触发`onEndReached`
+            1. 切换筛选条件、替换整批数据后，遇到过 `onEndReached` 不再触发的情况。
 
-                （除了`onEndReached`触发之外）改变渲染内容时，改变`<ListView>`的`key`属性。
-            2. `getRowType` 返回值看版本。旧版 SDK（[@hippy/react](https://www.npmjs.com/package/@hippy/react)）要字符串，新版要数字。
+                确定要从头展示一份新列表时，可以换 `<ListView>` 的 `key` 让它重新挂载。这样也会丢失原来的滚动位置，正常翻页追加数据时别换。
+            2. `getRowType` 的返回值要和两端 SDK 配套。早期版本遇到过客户端要字符串，[@hippy/react](https://www.npmjs.com/package/@hippy/react) 2.17.0 要数字。
 
                 >会在客户端层面报错（非前端层面，因此safari不报错），类似：`Error setting property 'type' of ListViewItem with tag #153: JSON value '0' of type NSNumber cannot be converted to NSString`。
-            3. `renderRow`不支持横向排列、不足换行的方案（~~`flexDirection: 'row'`~~、~~`flexWrap: wrap或wrap-reverse`~~）。
-            4. Android 首次渲染内容够不到底部，可能不触发 `renderRow`，导致加载失败。iOS 可能触发多次。
-        7. 判断 `<ScrollView>`、`<ListView>` 滚动结束，要一起听 `onScrollEndDrag`（松手）和 `onMomentumScrollEnd`（惯性滚动结束）。
+            3. 要一行排多个，不要指望给 `<ListView>` 设 `flexWrap` 就能自动分行。先把数据按列数分组，`renderRow` 里用 `flexDirection: "row"` 排这一组。
+            4. `renderRow` 负责渲染已有的数据，滚到底加载下一页用 `onEndReached`。首批数据不满一屏时，Android 可能不触发触底回调，iOS 又可能触发多次。首屏主动加载，必要时补到满屏，记得用 `loading` 和 `hasMore` 防止重复请求和无限加载。
+        7. `onScrollEndDrag` 只表示松手，后面还可能有惯性滚动。若触发 `onMomentumScrollBegin`，要等 `onMomentumScrollEnd` 才算停下。只听后一个事件，又会漏掉松手就停的情况。
         8. `<ScrollView>`
 
             1. 配合使用`contentContainerStyle`（在内层的内容容器生效）和`style`（在外层容器生效）
@@ -355,26 +339,30 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
                     1. flex相关样式可能要同时设置到`style`和`contentContainerStyle`上（尤其是在降级为H5页面时）
 
-                        1. `style`是`<ScrollView>`自身外层的的样式，设置`flex: 1`占满其父级剩余空间。
+                        1. `style` 管外层视口。在高度确定的父级里设 `flex: 1`，占满剩余空间。
 
-                            Android的`borderRadius`有问题。
+                            Android 上若遇到圆角裁剪问题，可以在外层再包一个设置了 `borderRadius` 和 `overflow: "hidden"` 的 `<View>`。
                         2. `contentContainerStyle` 管 `<ScrollView>` 的内层容器。设 `flexGrow: 1`，内容少就撑满剩余空间，多了照常滚动。也可只在不足一屏时设 `flex: 1`，但得自己判断高度。
 
                         ><details>
                         ><summary>e.g.</summary>
                         >
-                        >实现：内容不够时子项拉伸，内容足够时<ScrollView>滚动
+                        >内容不够一屏时，子项拉伸。超过一屏时，`<ScrollView>` 滚动。
                         >
                         >```jsx
-                        ><View style={styles.container}>
-                        >  <View style={{ width: 50, height: 100, backgroundColor: "red" }} />
-                        >
-                        >  <ScrollView style={styles.scrollviewStyle} contentContainerStyle={styles.scrollviewContentContainerStyle}>
-                        >    <View style={styles.viewStyle}>1个或多个，满足效果</View>
-                        >  </ScrollView>
-                        >
-                        >  <View style={{ width: 50, height: 100, backgroundColor: "red" }} />
-                        ></View>
+                        >function Demo({ items }) {
+                        >  return (
+                        >    <View style={styles.container}>
+                        >      <View style={{ width: 50, height: 100, backgroundColor: "red" }} />
+                        >      <ScrollView style={styles.scrollviewStyle} contentContainerStyle={styles.scrollviewContentContainerStyle}>
+                        >        {items.map(item => (
+                        >          <View key={item.id} style={styles.viewStyle}><Text>{item.title}</Text></View>
+                        >        ))}
+                        >      </ScrollView>
+                        >      <View style={{ width: 50, height: 100, backgroundColor: "red" }} />
+                        >    </View>
+                        >  );
+                        >}
                         >
                         >const styles = StyleSheet.create({
                         >  container: {
@@ -389,11 +377,11 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                         >  },
                         >  scrollviewContentContainerStyle: {
                         >    alignItems: "center",
-                        >    background: "white",
+                        >    backgroundColor: "white",
                         >    padding: 10,
                         >
                         >    // 关键设置
-                        >    flexGrow: 1,  // 注意，不可以用：`flex: 1`。省去则仅正常滚动，不会内容不够时还占满父级
+                        >    flexGrow: 1, // 保留内容本来的高度，不足一屏才拉伸
                         >  },
                         >  viewStyle: {
                         >    height: 200,
@@ -402,7 +390,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                         >    marginVertical: 50,
                         >
                         >    // 关键设置
-                        >    flex: 1,   // 或：`flexGrow: 1`
+                        >    flexGrow: 1, // 子项先各占 200，再平分剩余高度
                         >  },
                         >});
                         >```
@@ -415,235 +403,207 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                         ><summary>e.g.</summary>
                         >
                         >```jsx
-                        ><ScrollView style={样式1} contentContainerStyle={样式2}>内容</ScrollView>
+                        ><ScrollView style={样式1} contentContainerStyle={样式2}>{内容}</ScrollView>;
                         >
-                        >转换 =>
-                        >
+                        >// 改成不滚动的容器，保留内外两层样式
                         ><View style={样式1}>
-                        >  <View style={样式2}>
-                        >    内容
-                        >  </View>
-                        ></View>
+                        >  <View style={样式2}>{内容}</View>
+                        ></View>;
                         >```
                         ></details>
-            2. 获取：滚动距离、内容总高度（视口高度+最大滚动距离 === 子级的总高度）、布局总高度（视口高度）
+            2. 获取滚动距离、内容总高度和视口高度
 
-                >`<ListView>`可能类似。
+                >竖向滚动，不考虑额外的内容边距和回弹，最大滚动距离为 `Math.max(0, 内容总高度 - 视口高度)`。内容不足一屏时，最大滚动距离是 0。
 
                 ```jsx
-                // 下面3个值能够实时获取
-                contentOffsetY = 0;          // 滚动距离
-                contentSizeY = 0;            // 内容总高度（视口高度+最大滚动距离 === 子级的总高度）
-                layoutMeasurementHeight = 0; // 布局总高度（视口高度）
+                class Demo extends React.Component {
+                  contentOffsetY = 0;
+                  contentSizeY = 0;
+                  layoutMeasurementHeight = 0;
 
-                render () {
-                  return (
-                    <ScrollView
-                      onLayout={(data) => {
-                        this.layoutMeasurementHeight = data.layout.height
-                      }}
-                      onMomentumScrollEnd={(data) => {  // 滚动停止（非用户拖拽导致）
-                        this.contentOffsetY = data.contentOffset.y;
-                        this.contentSizeY = data.contentSize.height
-                        this.layoutMeasurementHeight = data.layoutMeasurement.height
-                      }}
-                      onScrollEndDrag={(data) => {  // 滚动停止（用户拖拽导致）
-                        this.contentOffsetY = data.contentOffset.y;
-                        this.contentSizeY = data.contentSize.height
-                        this.layoutMeasurementHeight = data.layoutMeasurement.height
-                      }}
-                    >
+                  render() {
+                    return (
                       <View
-                        onLayout={(data)=>{
-                          this.contentSizeY = data.layout.height
-                        }}
+                        style={{ flex: 1 }}
+                        onLayout={({ layout }) => { this.layoutMeasurementHeight = layout.height; }}
                       >
-                        真正布局内容。。。
+                        <ScrollView
+                          style={{ flex: 1 }}
+                          scrollEventThrottle={16}
+                          onScroll={({ contentOffset }) => { this.contentOffsetY = contentOffset.y; }}
+                        >
+                          <View onLayout={({ layout }) => { this.contentSizeY = layout.height; }}>
+                            {this.props.children}
+                          </View>
+                        </ScrollView>
                       </View>
-                    </ScrollView>
-                  )
+                    );
+                  }
                 }
                 ```
-            3. 有些 SDK 的 `<ScrollView>` 默认 `flex: 1`。可在外面包 `<View>` 限制尺寸（我试过 `flex: 0`，没成功）。
+            3. 2.17.0 的 `<ScrollView>` 默认设了 `flexGrow: 1` 和 `flexShrink: 1`。可以在外面包 `<View>` 限制尺寸（我试过只改 `flex: 0`，没成功）。
             4. 实现随着内容高度变化而自适应滚动或不滚动
 
                 ```jsx
-                // 内容不够则收缩至实际高度；内容超过外层flex: 1拥有的最高高度则内容滚动
+                // 外层高度已确定，内容少时按实际高度展示，多时最多占满剩余高度
                 <View style={{ flexShrink: 1 }}>
-                  <ScrollView>
-                    ...内容
-                  </ScrollView>
-                </View>
-
+                  <ScrollView>{内容}</ScrollView>
+                </View>;
 
                 // 内容不够则收缩至实际高度，内容超过外层最大高度则内容滚动
                 <View style={{ maxHeight: 123 }}>
-                  <ScrollView>
-                    ...内容
-                  </ScrollView>
-                </View>
+                  <ScrollView>{内容}</ScrollView>
+                </View>;
                 ```
-        9. 降级到H5时，各回调函数的参数可能会变化，每个组件的实现要具体看降级时h5的源码
+        9. 降级到 H5 时，同一个回调收到的参数可能不一样。先看一下两端实际传进来的对象。
         10. 注意组件嵌套过多导致的性能、渲染问题
-        11. `key`的diff有bug
+        11. 列表里的 `key`
 
-            1. 带着`key`的组件可能挂载2次（触发2次`componentDidMount`）
+            1. 遇到 `componentDidMount` 触发两次，先看中间有没有卸载。即便组件类型没变，同一位置换了 `key`，React 也会卸载旧组件、挂载新组件。
             2. 需要区分同级列表项时，使用稳定且唯一的 `key={item.id}`。固定顺序的静态列表可用 `key={index}`，写成 `key="index"` 会使各项共用同一个键。
         12. 各组件转换为H5组件时，可能会多套一层节点，注意`padding`或`margin`翻倍问题
-        13. `render`返回多个节点会有渲染问题（React已支持）
+        13. React 支持 `render` 返回数组。旧项目里遇到过直接返回数组渲染异常，包一层 Fragment 后正常。
 
             <details>
             <summary>e.g.</summary>
 
             ```jsx
-            // 渲染错误：
-            render() {
-              return [1, 2, 3].map((item, index) => {
-                return <Text key={index}>{index + 1}</Text>;
-              });
+            // 直接返回数组
+            function List() {
+              return [1, 2, 3].map(item => <Text key={item}>{item}</Text>);
             }
 
-
-            // 渲染正确：
-            render() {
+            // 包一层 Fragment
+            function ListWithFragment() {
               return (
                 <>
-                  {[1, 2, 3].map((item, index) => {
-                    return <Text key={index}>{index + 1}</Text>;
-                  })}
+                  {[1, 2, 3].map(item => <Text key={item}>{item}</Text>)}
                 </>
               );
             }
             ```
             </details>
-        14. jsx（tsx）字符串进行`[...'字符串']`会得到`['字符串']`（React正常）
+        14. 字符串展开
 
             ```tsx
-            {
-              [...'字符串'].map((str,index)=>{
-                // 只会触发一次，str 等于 '字符串'
-              })
-            }
+            const chars = [..."字符串"]; // ["字", "符", "串"]
+            const same = Array.from("字符串"); // 同样按 Unicode 码点拆开
             ```
+
+            旧项目里遇到过展开后得到 `["字符串"]`。先看编译产物，若被转成 `[].concat("字符串")`，整个字符串就成了一项。检查 Babel 对可迭代对象的假设，或直接用 `Array.from`。这和 JSX、TSX 本身无关。
         15. `<TextInput>`
 
-            1. 数字为：`keyboardType="phone-pad"`。
-            2. 显式设置`multiline={false}`，否则多行。
-            3. 输入完毕判断：`onEndEditing`事件、`onBlur`事件、点击其他区域。
-            4. 获取输入内容时机：`onEndEditing`事件、`onBlur`事件、`onChangeText`事件
+            1. 数字键盘用 `keyboardType="numeric"`，电话键盘用 `"phone-pad"`。键盘类型管输入方式，提交前仍要校验内容。
+            2. 单行输入可以显式设 `multiline={false}`，这也是 2.17.0 的默认值。
+            3. `onEndEditing` 表示结束编辑，`onBlur` 表示失去焦点。点击其他区域不一定会让输入框失焦。
+            4. 用 `onChangeText` 取得字符串并保存。别假定 `onBlur` 一定会把输入内容传过来。
             5. Android：
 
-                1. 输入光标无法消除，除非设置`editable`为`false`。
-                2. 调用节点`.blur()`（作用：触发节点`onBlur`事件）无效。
+                1. 部分机型上遇到过光标消不掉，设 `editable={false}` 才消失。
+                2. `.blur()` 用来让输入框失焦。有些旧客户端调用后没反应。
 
-                    需要设置`editable`先为`false`再为`ture`才会触发节点`onBlur`事件（可能是需要触发页面渲染）。
+                    当时的做法是先把 `editable` 设为 `false`，等渲染完再设回 `true`。同时改两次可能只渲染最后一次。
 
-                    >`onBlur`事件触发还会隐藏软键盘。
+                    >页面有多个输入框时，焦点从一个切换到另一个也会触发 `onBlur`，此时软键盘不一定收起。
             6. iOS：
 
-                1. 软键盘被唤起时，页面不会向上顶起，因此可能会挡住要输入的区域。
+                1. 若软键盘弹起时页面没往上顶，可能挡住输入框。
 
                     利用`onKeyboardWillShow`事件获得软键盘弹起时高度，把输入框区域垫高；输入完毕之后再恢复高度。
             7. 书写方式：
 
                 ```jsx
-                <TextInput
-                  multiline={false}
-                  style={{
-                    flex: 1,
-                    fontSize: 14,
-
-                    height: 40,                          // Android必须大于40，不然显示不全
-                    lineHeight: 38,
-
-                    borderWidth: 1,
-                    borderColor: 'black',
-                    underlineColorAndroid: "transparent" // 去除Android特有的底部横线
-                  }}
-                  onChangeText={text => {
-                    // text -> data
-                  }}
-                  value={data}
-                />
+                function Input() {
+                  const [data, setData] = React.useState("");
+                  return (
+                    <TextInput
+                      multiline={false}
+                      style={{
+                        fontSize: 14,
+                        height: 44, // 在目标机型上看一下文字有没有被裁掉
+                        lineHeight: 38,
+                        borderWidth: 1,
+                        borderColor: "black",
+                      }}
+                      underlineColorAndroid="transparent"
+                      onChangeText={setData}
+                      value={data}
+                    />
+                  );
+                }
                 ```
-        16. `「变量名」 && 「组件或嵌套组件」`，当`「变量名」`为`false`时，会用一个新的空`<Text>`替换`「组件或嵌套组件」`
+        16. 条件渲染时，留意 `&&` 左边的值。
 
-            >`false && 「组件或嵌套组件」`因为一直都是`false`，所以不会有额外的空`<Text>`出现，直接忽略本句渲染。
+            >`show` 为布尔值 `false` 时，`show && <View />` 和 `false && <View />` 的结果都是 `false`，React 会跳过它。若左边是数字 `0`，表达式的结果也是 `0`，可能会被当成文字渲染。
 
-            换成 `「变量名」 ? 「组件或嵌套组件」 : null`，切换时只增删组件，不会多出空 `<Text>`。
-        17. 没有类似.html的DOM结构，不能动态向根节点插入内容，只能按照组件结构插入组件（`new Hippy`的`entryPage`）
-        18. 每个组件（包括`<Text>`）都是块状的，不能像H5那样内联展示。但可以用如下方式制作类似`inline-block`的文字，支持不同颜色、换行、事件。
+            旧项目切换时遇到过多出空 `<Text>` 的情况。可以明确写成 `count > 0 ? <View /> : null`。
+        17. 这里没有浏览器的 DOM。要动态显示一个浮层，可以把它放在 `new Hippy` 配置的 `entryPage` 组件里，由状态控制显隐。
+        18. 同一段文字要分颜色、响应不同点击时，项目里试过 `<Text>` 嵌套。把每一段都包在 `<Text>` 里，别把裸字符串和子组件混在一起。这个写法依赖客户端支持，2.17.0 的 `TextProps` 类型也没声明支持嵌套。
 
             ```jsx
-            import { Text } from "react-native";
+            import { Text } from "@hippy/react";
 
-            <Text>      {/* 必须是 Text 包裹 Text */}
-              <Text>    {/* 可以加样式、点击事件等所有属性 */}
-                inline-block文字1
-              </Text>
+            <Text>
+              <Text>文字1</Text>
               <Text
                 style={{ color: "red" }}
                 onClick={() => {
                   console.log('点到我了')
                 }}
               >
-                inline-block文字2
+                文字2
               </Text>
-              <Text>    {/* 可以加样式、点击事件等所有属性 */}
-                inline-block文字3
-              </Text>
+              <Text>文字3</Text>
             </Text>
             ```
         19. 列表项目曝光
 
-            1. 若是`<ListView>`，则用`onAppear`或`onWillAppear`判断某子节点是否曝光。
-            2. `<ScrollView>`、`<ListView>` 用 `onLayout` 按位置记录各子节点宽高，再结合父级尺寸和 `onScroll` 的滚动距离判断。
+            1. `<ListView>` 的 `onWillAppear` 表示刚露出，`onAppear` 表示整行出现。按业务要求选，2.17.0 会根据是否传了这些回调设置 Android 的 `exposureEventEnabled`。同一行滚出再滚入可能多次触发，若只记一次，用数据 id 去重。
+            2. 用 `onLayout` 记下子项位置和视口高度，用 `onScroll` 记录滚动距离。e.g. 竖向滚动，子项相对内容顶部的位置是 `y`，高 `h`，视口高 `H`，向上滚了 `s`。只要 `y + h > s && y < s + H`，就有一部分落在视口内。
         20. 制作swiper
 
             1. 最基本的滑块
 
-                1. （必须宽度满屏）`<ScrollView>`配置`pagingEnabled={true}`
+                1. `<ScrollView horizontal pagingEnabled>` 按视口宽度分页。每页宽度和滚动视口一致即可，不一定要占满屏幕。
                 2. （可设置宽度）`<ViewPager>`
-            2. 有异化效果的滑块
+            2. 滚动时缩放、改变透明度的滑块
 
-                1. （必须宽度满屏）`<ScrollView>`
+                1. 用横向 `<ScrollView>`
 
-                    监控滚动事件，滚动结束后补偿滚动从而使子项居中，还可以利用滚动距离设置每一项的异化。
+                    滚动时计算各项中心到视口中心的距离，按距离改缩放或透明度。停下后用 `scrollTo` 把最近的一项移到中间。
 
                     ><details>
                     ><summary>e.g.</summary>
                     >
                     >```tsx
-                    >import { View, ScrollView, ScrollEvent } from "react-native";
+                    >import { View, ScrollView } from "@hippy/react";
                     >import { useRef } from "react";
                     >
-                    >export default () => {
+                    >export default function Slider({ children }: { children: React.ReactNode }) {
                     >  const ScrollViewRef = useRef<ScrollView | null>(null);
                     >  return (
-                    >    <View style={{ height: 高度 }}>
+                    >    <View style={{ height: 120 }}>
                     >      <ScrollView
                     >        horizontal={true}
                     >        scrollEventThrottle={16}
-                    >        showScrollIndicator={!!__DEV__}
-                    >        contentContainerStyle={样式}
+                    >        showsHorizontalScrollIndicator={false}
+                    >        contentContainerStyle={{ paddingHorizontal: 16 }}
                     >        ref={ScrollViewRef}
                     >
-                    >        onScroll={(obj: ScrollEvent) => {
-                    >          // 异化子项：为每个子项计算与视图正中的距离
+                    >        onScroll={({ contentOffset }) => {
+                    >          // 视口中心在内容里的横坐标为 contentOffset.x + 视口宽度 / 2
                     >        }}
                     >        onScrollBeginDrag={() => {
                     >          // 停止自动轮播
                     >        }}
-                    >        onScrollEndDrag={(obj: ScrollEvent) => {
-                    >          // 补偿滚动到合适位置（ScrollViewRef.current.scrollTo）
-                    >
-                    >          // 开始自动轮播
+                    >        onScrollEndDrag={() => {
+                    >          // 若松手就停，补偿滚动并恢复轮播
                     >        }}
-                    >        onMomentumScrollEnd={(obj: ScrollEvent) => {
-                    >          // （可选）补偿滚动到合适位置（ScrollViewRef.current.scrollTo）
+                    >        onMomentumScrollEnd={() => {
+                    >          // 若有惯性滚动，等这里再处理，避免补偿两次
                     >        }}
                     >      >
-                    >        {子项}
+                    >        {children}
                     >      </ScrollView>
                     >    </View>
                     >  );
@@ -656,28 +616,27 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
     1. <a name="hippy-react-模块-动画组件"></a>动画组件
 
-        提供给前端React/Vue渲染使用的按时间变化的style中某样式属性值。
+        让 `style` 里的某个属性随时间变化，JS 把动画配置交给终端执行。
 
-        >若制作一直存在的动画，则需要考虑在页面非激活状态时候消除动画、重新激活时候重启动画，避免内存占用。
+        >循环动画在页面切到后台时可以先暂停，回来再恢复。组件卸载时记得销毁动画，清掉下一轮的定时器。
 
         1. `Animation`、`AnimationSet`
 
-            1. `Animation`针对一个属性的一个配置后的变化；`AnimationSet`针对一个属性的多个配置后的变化。
-            2. 若需要多个属性同时变化，则多个属性的每一个都设置一个`Animation`或`AnimationSet`，同时触发。
+            1. 一个属性做一段动画用 `Animation`。同一个属性分几段变化，用 `AnimationSet` 把它们串起来。
+            2. 多个属性同时变化，就给每个属性各配一个 `Animation` 或 `AnimationSet`，一起启动。
 
                 多节点循环动画要**等这一轮全结束，再一起开始下一轮**。靠 `setTimeout` 估时容易跑偏。
-            3. 组件重新渲染不会导致其设置的值无效。
-            4. 跑过或销毁的 `Animation` 不能重新初始化。`AnimationSet` 配置里也有 `new Animation`，用过就得重建。
+            3. 组件重新渲染时，保留同一个动画实例，避免每次 `render` 都创建新动画。
+            4. 销毁后要重播，就新建实例。`AnimationSet.destroy()` 还会销毁里面的子动画。
 
             - 有效执行顺序：
 
                 1. `new Animation(配置)`
-
-                    2. `.onXX(回调函数)`（监听函数必须在`.start()`之前，否则监听函数无效）
-                    3. `.updateAnimation(配置)`（`.start()`之后就无效了）
-                    4. `.start()`
-                    5. `.pause()`、`.resume()`
-                    6. `.destroy()`（销毁之后，再也没办法启动当前动画，需要重新建一个动画`new Animation(配置)`）
+                2. 需要监听开始、结束等事件，先注册 `onAnimationStart`、`onAnimationEnd` 等回调。`.start()` 时才会注册到事件系统里。
+                3. 需要调整配置时用 `.updateAnimation(配置)`，不能更换动画 `mode`。
+                4. 把实例设到 `style` 对应的属性上，等视图更新后再 `.start()`。
+                5. 按需 `.pause()`、`.resume()`。
+                6. 不再使用时 `.destroy()`。
 
             ><details>
             ><summary>e.g.</summary>
@@ -685,8 +644,10 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >1. 单次播放
             >
             >    ```tsx
-            >    import { View, Text, AnimationOption, Animation } from "react-native";
+            >    import { View, Text, Animation } from "@hippy/react";
             >    import { useEffect, useState } from "react";
+            >
+            >    type AnimationOption = ConstructorParameters<typeof Animation>[0];
             >
             >    const DEFAULT = 1;
             >    const NEXT_VALUE = 0;
@@ -695,7 +656,6 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >    const animationConfig1: AnimationOption = {
             >      startValue: NEXT_VALUE,
             >      toValue: DEFAULT,
-            >      valueType: undefined,
             >      duration: 3000,
             >      delay: 0,
             >      repeatCount: 0,
@@ -707,7 +667,6 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >    const animationConfig2: AnimationOption = {
             >      startValue: DEFAULT,
             >      toValue: NEXT_VALUE,
-            >      valueType: undefined,
             >      duration: 3000,
             >      delay: 0,
             >      repeatCount: 0,
@@ -742,25 +701,21 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >    };
             >
             >    export default function Demo2() {
-            >      const [opacity, setOpacity] = useState<Animation | typeof DEFAULT>(DEFAULT);
-            >      const [rotateY, setRotateY] = useState<Animation | typeof DEFAULT_DEG>(DEFAULT_DEG);
+            >      const [opacity, setOpacity] = useState<Animation | number>(DEFAULT);
+            >      const [rotateY, setRotateY] = useState<Animation | string>(DEFAULT_DEG);
             >
             >      useEffect(() => {
-            >        if (opacity !== DEFAULT) {
-            >          opacity.onAnimationEnd(() => {
-            >            opacity.destroy();
-            >          });
-            >          opacity.start();
-            >        }
+            >        if (typeof opacity === "number") return;
+            >        opacity.onAnimationEnd(() => setOpacity(Number(opacity.toValue)));
+            >        opacity.start();
+            >        return () => opacity.destroy();
             >      }, [opacity]);
             >
             >      useEffect(() => {
-            >        if (rotateY !== DEFAULT_DEG) {
-            >          rotateY.onAnimationEnd(() => {
-            >            rotateY.destroy();
-            >          });
-            >          rotateY.start();
-            >        }
+            >        if (typeof rotateY === "string") return;
+            >        rotateY.onAnimationEnd(() => setRotateY(`${rotateY.toValue}deg`));
+            >        rotateY.start();
+            >        return () => rotateY.destroy();
             >      }, [rotateY]);
             >
             >      return (
@@ -782,7 +737,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >              setRotateY(new Animation(animationConfigDeg_1));
             >            }}
             >          >
-            >            opacity: 0=》1 | rotateY: 0 =》90
+            >            opacity: 0 → 1 | rotateY: 90° → 0°
             >          </Text>
             >          <Text
             >            onClick={() => {
@@ -790,7 +745,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >              setRotateY(new Animation(animationConfigDeg_2));
             >            }}
             >          >
-            >            opacity: 1 =》 0 | rotateY: 90 =》0
+            >            opacity: 1 → 0 | rotateY: 0° → 90°
             >          </Text>
             >        </>
             >      );
@@ -798,15 +753,18 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >    ```
             >2. 循环播放
             >
-            >    1. `repeatCount`: `-1` 或 `'loop'`
-            >    2. `onAnimationEnd`触发`destroy`后再创建新的动画`new Animation/AnimationSet`
+            >    1. 持续重复可以直接设 `repeatCount: -1`。2.17.0 运行时也识别 `"loop"`，但类型声明只接受数字。
+            >    2. 若每轮结束后还要做其他事情，也可以单次播放，收到 `onAnimationEnd` 后再安排下一轮。下面两例在结束后等 1 秒，重置样式并创建新实例。
             >
             >
             >        1. `Animation`
             >
             >            ```tsx
-            >            import { ViewStyle, View, AnimationOption, Animation } from "react-native";
-            >            import React, { useEffect, useState } from "react";
+            >            import { View, Animation } from "@hippy/react";
+            >            import type { Style } from "@hippy/react";
+            >            import React, { useEffect, useRef, useState } from "react";
+            >
+            >            type AnimationOption = ConstructorParameters<typeof Animation>[0];
             >
             >            // 透明度动画
             >            const opacity_DEFAULT = 0.4;
@@ -814,7 +772,6 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >            const opacityConfig: AnimationOption = {
             >              startValue: opacity_DEFAULT,
             >              toValue: opacity_NEXT_VALUE,
-            >              valueType: undefined,
             >              duration: 250,
             >              delay: 0,
             >              repeatCount: 0,
@@ -824,45 +781,49 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >
             >            interface Props {
             >              children: React.ReactNode;
-            >              style?: ViewStyle | ViewStyle[];
-            >              callback?: Function;
-            >              // 注意 startValue和toValue 相同会导致不进行动画（但是会设置style）
-            >              opacity?: Partial<AnimationOption>;
+            >              style?: Style;
+            >              callback?: () => void;
+            >              // 起止值相同时只设置样式，不播放动画
+            >              opacity?: { startValue?: number; toValue?: number; duration?: number };
             >            }
             >            export default function AnimationCmp(props: Props) {
             >              const { children, style, callback, opacity: opacityValues } = props;
             >
             >              // 透明度动画
-            >              const defaultOpacity = opacityValues?.startValue ?? opacity_DEFAULT;
-            >              const [opacity, setOpacity] = useState<Animation | typeof defaultOpacity>(defaultOpacity);
-            >              useEffect(() => {        // 可能会有多个元素动画同步问题，尤其是互相转化、退回初始值的闪烁问题
-            >                const config = Object.assign({}, opacityConfig, opacityValues);
-            >                if (config.startValue !== config.toValue) {
-            >                  if (typeof opacity !== "number") {
-            >                    opacity.onAnimationEnd(() => {
-            >                      opacity.destroy();
-            >                      setTimeout(() => {
-            >                        callback?.();
-            >                        setOpacity(defaultOpacity);
-            >                      }, 1000); // 动画结束后1秒重新开始
-            >                    });
-            >                    opacity.start();
-            >                  } else {
-            >                    setOpacity(new Animation(config));
-            >                  }
+            >              const startValue = opacityValues?.startValue ?? opacity_DEFAULT;
+            >              const toValue = opacityValues?.toValue ?? opacity_NEXT_VALUE;
+            >              const duration = opacityValues?.duration ?? opacityConfig.duration;
+            >              const [opacity, setOpacity] = useState<Animation | number>(startValue);
+            >              const [round, setRound] = useState(0);
+            >              const onEnd = useRef(callback);
+            >              useEffect(() => { onEnd.current = callback; }, [callback]);
+            >
+            >              useEffect(() => {
+            >                if (startValue === toValue) {
+            >                  setOpacity(startValue);
+            >                  return;
             >                }
+            >                setOpacity(new Animation({ ...opacityConfig, startValue, toValue, duration }));
+            >              }, [startValue, toValue, duration, round]);
+            >
+            >              useEffect(() => {
+            >                if (typeof opacity === "number") return;
+            >                let timer: ReturnType<typeof setTimeout> | undefined;
+            >                opacity.onAnimationEnd(() => {
+            >                  timer = setTimeout(() => {
+            >                    onEnd.current?.();
+            >                    setRound(n => n + 1);
+            >                  }, 1000);
+            >                });
+            >                opacity.start();
+            >                return () => {
+            >                  if (timer !== undefined) clearTimeout(timer);
+            >                  opacity.destroy();
+            >                };
             >              }, [opacity]);
             >
             >              return (
-            >                <View
-            >                  style={[
-            >                    style,
-            >                    {
-            >                      // 组件渲染不会取消动画设置的值
-            >                      opacity: opacity,
-            >                    },
-            >                  ]}
-            >                >
+            >                <View style={[style ?? {}, { opacity }]}>
             >                  {children}
             >                </View>
             >              );
@@ -871,8 +832,9 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >        2. `AnimationSet`
             >
             >            ```tsx
-            >            import { ViewStyle, View, Animation, AnimationSet } from "react-native";
-            >            import React, { useEffect, useState } from "react";
+            >            import { View, Animation, AnimationSet } from "@hippy/react";
+            >            import type { Style } from "@hippy/react";
+            >            import React, { useEffect, useRef, useState } from "react";
             >
             >            // 放大动画
             >            const scale_DEFAULT = 0;
@@ -880,8 +842,8 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >
             >            interface Props {
             >              children: React.ReactNode;
-            >              style?: ViewStyle | ViewStyle[];
-            >              callback?: Function;
+            >              style?: Style;
+            >              callback?: () => void;
             >            }
             >
             >            export default function TheAnimation3(props: Props) {
@@ -889,25 +851,31 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >
             >              // 放大动画
             >              const [scale, setScale] = useState<AnimationSet | number>(scale_DEFAULT);
+            >              const onEnd = useRef(callback);
+            >              useEffect(() => { onEnd.current = callback; }, [callback]);
             >              useEffect(() => {
             >                if (typeof scale !== "number") {
+            >                  let timer: ReturnType<typeof setTimeout> | undefined;
             >                  scale.onAnimationEnd(() => {
-            >                    scale.destroy();
-            >                    setTimeout(() => {
-            >                      callback?.();
+            >                    timer = setTimeout(() => {
+            >                      onEnd.current?.();
             >                      setScale(scale_DEFAULT);
             >                    }, 1000);
             >                  });
             >                  scale.start();
+            >                  return () => {
+            >                    if (timer !== undefined) clearTimeout(timer);
+            >                    scale.destroy();
+            >                  };
             >                } else {
             >                  setScale(
             >                    new AnimationSet({
+            >                      virtual: false,
             >                      children: [
             >                        {
             >                          animation: new Animation({
             >                            startValue: scale_DEFAULT,
             >                            toValue: scale_NEXT_VALUE + 0.2,
-            >                            valueType: undefined,
             >                            duration: 250,
             >                            delay: 2500,
             >                            repeatCount: 0,
@@ -920,7 +888,6 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >                          animation: new Animation({
             >                            startValue: scale_NEXT_VALUE + 0.2,
             >                            toValue: scale_NEXT_VALUE - 0.1,
-            >                            valueType: undefined,
             >                            duration: 250,
             >                            delay: 0,
             >                            repeatCount: 0,
@@ -933,7 +900,6 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >                          animation: new Animation({
             >                            startValue: scale_NEXT_VALUE - 0.1,
             >                            toValue: scale_NEXT_VALUE + 0.05,
-            >                            valueType: undefined,
             >                            duration: 200,
             >                            delay: 0,
             >                            repeatCount: 0,
@@ -946,7 +912,6 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >                          animation: new Animation({
             >                            startValue: scale_NEXT_VALUE + 0.05,
             >                            toValue: scale_NEXT_VALUE,
-            >                            valueType: undefined,
             >                            duration: 150,
             >                            delay: 0,
             >                            repeatCount: 0,
@@ -963,23 +928,17 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >              }, [scale]);
             >
             >              return (
-            >                <View
-            >                  style={[
-            >                    style,
-            >                    {
-            >                      transform: [{ scale: scale }],
-            >                    },
-            >                  ]}
-            >                >
+            >                <View style={[style ?? {}, { transform: [{ scale }] }]}>
             >                  {children}
             >                </View>
             >              );
             >            }
             >            ```
-            >3. 传递进props开启新的单次播放
+            >3. 传入新的 props，单次播放。这里用 `translateYValues` 的对象引用区分两次播放。父级每次渲染都传新对象就会重新播放，只在需要重播时再换对象。
             >
             >    ```tsx
-            >    import { Animation, AnimationOption, View, ViewStyle } from "react-native";
+            >    import { Animation, View } from "@hippy/react";
+            >    import type { Style } from "@hippy/react";
             >    import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
             >
             >    // 生成稳定的函数（返回的同一函数）
@@ -996,75 +955,52 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >    }
             >
             >    // 位移动画
-            >    const translateYConfig: AnimationOption = {
-            >      startValue: Number.MAX_VALUE,
-            >      toValue: Number.MAX_VALUE,
-            >      valueType: undefined,
+            >    const translateYConfig = {
             >      duration: 500,
             >      delay: 0,
             >      repeatCount: 0,
             >      mode: "timing",
             >      timingFunction: "ease-in-out",
-            >    };
+            >    } as const;
             >
             >    interface Props {
             >      children: React.ReactNode;
-            >      style?: ViewStyle | ViewStyle[];
-            >      // 动画结束（onAnimationEnd）时触发（如果因为下面原因导致动画没有执行，就不会触发callback，改而触发errCallback）
-            >      callback?: Function;
-            >      // 不进行动画时触发：
-            >      //   ① translateYValues.startValue等于translateYValues.toValue时，仅设置style，不进行动画
-            >      errCallback?: Function;
-            >      // 支持连续传 startValue/toValue 分别都相同的不同对象触发动画（e.g. 传2次 {startValue:1,toValue:2} 不同对象）
-            >      translateYValues: Pick<AnimationOption, "startValue" | "toValue">;
+            >      style?: Style;
+            >      callback?: () => void;
+            >      // 起止值相同时只设样式，调用 errCallback
+            >      errCallback?: () => void;
+            >      translateYValues: { startValue: number; toValue: number };
             >    }
             >
             >    export default function TheAnimation(props: Props) {
             >      const { children, style, callback, errCallback, translateYValues } = props;
-            >      // 位移动画
-            >      const [translateY, setTranslateY] = useState<Animation | number>(Number.MAX_VALUE);
+            >      const [translateY, setTranslateY] = useState<Animation | number>(translateYValues.startValue);
+            >      const onEnd = usePersistCallback(() => callback?.());
+            >      const onSkip = usePersistCallback(() => errCallback?.());
             >
-            >      // 动画逻辑
-            >      const animationAction = usePersistCallback(() => {
-            >        const config = Object.assign({}, translateYConfig, {
-            >          startValue: translateYValues.startValue,
-            >          toValue: translateYValues.toValue,
+            >      useEffect(() => {
+            >        const { startValue, toValue } = translateYValues;
+            >        if (startValue === toValue) {
+            >          setTranslateY(startValue);
+            >          onSkip();
+            >          return;
+            >        }
+            >        setTranslateY(new Animation({ ...translateYConfig, startValue, toValue }));
+            >      }, [translateYValues, onSkip]);
+            >
+            >      // 等实例绑定到视图后再开始。中途传入新配置或卸载时，销毁上一段动画。
+            >      useEffect(() => {
+            >        if (typeof translateY === "number") return;
+            >        translateY.onAnimationEnd(() => {
+            >          setTranslateY(Number(translateY.toValue));
+            >          onEnd();
             >        });
-            >        if (config.startValue !== config.toValue) {
-            >          if (typeof translateY !== "number") {
-            >            translateY.onAnimationEnd(() => {
-            >              translateY.destroy();
-            >              callback?.();
-            >            });
-            >            translateY.start();
-            >          } else {
-            >            setTranslateY(new Animation(config));
-            >          }
-            >        } else {
-            >          errCallback?.()
-            >        }
-            >      });
-            >      useEffect(() => {
-            >        animationAction();
-            >      }, [translateY]);
-            >
-            >      // 传递进来的动画对象变化，则开始一次动画启动（这里可以按需增加逻辑：若传入和上次传入相同内容的对象，则不执行逻辑，改而调用errCallback?.()）
-            >      useEffect(() => {
-            >        if (typeof translateY !== "number") {
-            >          translateY?.destroy();
-            >        }
-            >        setTranslateY(translateYValues.startValue);
-            >      }, [translateYValues]);
+            >        translateY.start();
+            >        return () => translateY.destroy();
+            >      }, [translateY, onEnd]);
             >
             >      return (
-            >        <View
-            >          style={[
-            >            style,
-            >            {
-            >              transform: [{ translateY: translateY }],
-            >            },
-            >          ]}
-            >        >
+            >        <View style={[style ?? {}, { transform: [{ translateY }] }]}>
             >          {children}
             >        </View>
             >      );
@@ -1074,16 +1010,16 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             - Tips（bug？）
 
-                动画未完成不能中途`updateAnimation`（或者参数`startValue`必须是动画当前值）。
+                中途 `updateAnimation` 如果把 `startValue` 重设成原来的起点，画面可能跳回去。上例直接替换动画，如果要平滑衔接，得先确定当前的位置。
         2. [`setNativeProps`](https://hippyjs.org/#/style/setNativeProps?id=setnativeprops)
 
-            直接操作最终的客户端UI组件样式（跳过前端执行后再传递给客户端渲染），性能更佳。组件重新渲染（需要导致`style`属性重新渲染）会导致其设置的值无效。
+            直接更新终端视图，省掉一次 React 渲染。React 里的状态不会跟着变。后续 React 再更新同一个样式属性时，可能覆盖这里设置的值。
 
             ><details>
             ><summary>e.g.</summary>
             >
             >```tsx
-            >import { View, UIManagerModule } from "react-native";
+            >import { View, UIManagerModule } from "@hippy/react";
             >import { useRef } from "react";
             >
             >export default () => {
@@ -1091,12 +1027,12 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >
             >  return (
             >      <View
-            >        style={原样式}            // 组件渲染会（需要导致`style`属性重新渲染）取消动画设置的值，回退回react设置的样式
+            >        style={{ width: 100, height: 100, backgroundColor: "red" }}
             >        ref={ViewRef}
             >        onClick={() => {
             >          ViewRef.current &&
             >            UIManagerModule.getElementFromFiberRef?.(ViewRef.current)?.setNativeProps?.({
-            >              style: {新样式（会合并到原样式中）},
+            >              style: { backgroundColor: "blue" },
             >            });
             >        }}
             >      />
@@ -1106,40 +1042,37 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             ></details>
     2. `AsyncStorage`
 
-        异步、持久化的键-值存储系统
+        异步、持久化的键值存储。e.g. `await AsyncStorage.setItem("tab", "1")`，再用 `await AsyncStorage.getItem("tab")` 读取。
 
-        1. hippy
+        1. Hippy
 
-            返回Promise实例。
-        2. h5
+            读写接口返回 Promise。应用内多个页面共用存储，键名最好加上业务前缀。
+        2. H5
 
-            返回与`window.localStorage`一致。
+            `@hippy/react-web` 2.17.0 底层用 `window.localStorage`，对外仍返回 Promise。键不存在时，`getItem` 得到空字符串，原生 `localStorage.getItem` 则返回 `null`。
     3. `BackAndroid`
 
-        监听Android返回操作（系统实体键、手势、虚拟按键 或 action触发客户端退出逻辑），在退出前做操作或拦截
+        监听 Android 返回操作，在交给系统处理前决定要不要拦截。
 
-        1. 开启：`BackAndroid.addListener(方法名)`
+        1. 开启监听，保存返回值 `const subscription = BackAndroid.addListener(handleBack)`。
 
-            >最后注册的会覆盖之前注册的。
+            >同一个处理函数只注册一次。注册了多个不同的函数，后注册的先执行。
 
-            `方法名`返回`true`：拦截终端的回退操作；`方法名`返回`false`：不拦截终端的回退操作。
-        2. 关闭：`BackAndroid.removeListener(方法名)`或`BackAndroid.addListener(方法名).remove()`
+            `handleBack` 同步返回 `true` 表示已处理，后面的监听函数不再执行。返回 `false` 继续找下一个监听函数，都没拦截才执行默认返回操作。
+        2. 页面退出时用 `subscription.remove()`，或 `BackAndroid.removeListener(handleBack)`。
 
-            >或`BackAndroid.removeListener(()=>{return false})`覆盖为不拦截状态。
+            >移除时要传注册时的同一个函数。临时写一个 `() => false`，移除不了之前的监听。
 
-        - iOS需要业务实现：
-
-            1. 阻止：边缘左滑 -> 拖动页面左滑
-            2. 监听左滑事件
+        - iOS 上 `BackAndroid` 不生效。要监听或拦截从屏幕边缘滑动返回的手势，得跟客户端约好怎么处理。
     4. `Clipboard`
 
         读取或写入剪贴板
     5. `ConsoleModule`
 
         提供了将前端日志输出到iOS终端日志和Android logcat的能力。（Hippy 2.10.0之后，`console`不再能输出至终端日志）
-    6. `Dimensions.get('window或screen')`
+    6. `Dimensions.get("window")`、`Dimensions.get("screen")`
 
-        获取设备的Hippy Root View或者屏幕尺寸的宽高
+        前者取 Hippy Root View 尺寸，后者取屏幕尺寸。Android 旧版还要留意，`screen` 的 `statusBarHeight` 用物理像素，`window` 的用 dp，不能直接混算。
 
         - 按照设计稿等比例宽高：
 
@@ -1153,7 +1086,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                 2. `height: (设计稿此物体高 / 设计稿此物体宽) * 前面的width`
             3. 间距固定、多个物品平均占满：
 
-                1. `width: (Dimensions.get("window").width - 固定宽度) / 几个物品`
+                1. `width: (容器宽度 - 左边距 - 右边距 - (个数 - 1) * 项间距) / 个数`
                 2. `height: (设计稿此物体高 / 设计稿此物体宽) * 前面的width`
 
         >父级已满屏时，`position: "absolute"` 的子级设 `top: 0; bottom: 0;` 就能撑满高度，`left: 0; right: 0;` 撑满宽度，省得读 `Dimensions.get("window")`。
@@ -1176,41 +1109,40 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
         网络相关的模块，目前主要是操作cookie。
     10. `PixelRatio`
 
-        获取设备的像素密度(pixel density)
+        `PixelRatio.get()` 返回设备像素与逻辑像素之比。
     11. `Platform`
 
         判断平台
-    12. `Stylesheet`（`.hairlineWidth`、`.create()`）
+    12. `StyleSheet`（`.hairlineWidth`、`.create()`）
 
-        CSS样式表
+        `StyleSheet.create()` 组织样式，`StyleSheet.hairlineWidth` 可用来画细线。
     13. `UIManagerModule`
 
         提供了操作UI相关的能力。
 
     - 引入base64
 
-        >默认情况下，webpack配置了针对小于某KB的图标进行转base64，所以一般情况不需要显式使用这个。
+        >项目若已经配了按体积把小图转成 base64 的规则，直接 `import` 即可。是否转换和体积上限取决于 webpack 配置。
 
-        `!!url-loader?modules!路径`，如：`import defaultSource from '!!url-loader?modules!./defaultSource.jpg';`
+        旧项目装了 `url-loader`，还可以显式指定 loader。e.g. `import defaultSource from "!!url-loader!./defaultSource.jpg"`。`!!` 会跳过配置文件里匹配到的其他 loader。
 3. 自定义组件、自定义模块
 
     1. 自定义组件
 
-        在需要渲染的地方通过`nativeName`属性指定到终端组件名称。
+        先在客户端注册组件，再用 `nativeName` 指定对应的名字。
 
         >e.g. `<div nativeName="LinearGradientView">`、`<ul nativeName="RapidListView" dataSource="数据"><li nativeName="RapidListViewItem">{模板}</li></ul>`
     2. 自定义模块
 
-        1. 导入`callNative`或`callNativeWithPromise`
-        2. 封装调用接口
-        3. 导出模块
-        4. 使用
-4. 与Native通信方式（`桥协议`、JSI）：`import { callNative, callNativeWithPromise } from "@hippy/react"`
+        1. 和客户端约好模块名、方法名、参数及返回值，在客户端实现并注册模块。
+        2. 在 JS 层封装调用接口。e.g. `callNative("PlayerModule", "pause")`，要拿结果用 `await callNativeWithPromise("PlayerModule", "getState")`，记得处理调用失败的情况。
+        3. 导出封装好的方法给业务用。
+4. 与 Native 通信。`import { callNative, callNativeWithPromise } from "@hippy/react"` 引入的是 Bridge 接口。部分内置模块还可以由 C++ 直接向 JS 引擎暴露接口。
 
-    >通用的，H5与Native通信方式：[`桥协议`或`自定义URL Scheme` + WebView提供给Native调用的全局回调函数（或匿名函数）](../Hybrid前端开发/README.md#native提供给hybrid宿主环境webview)。
+    >H5 和 Native 通信的做法见 [WebView 提供的通信接口](../Hybrid前端开发/README.md#native提供给hybrid宿主环境webview)。
 5. 手势系统（点击事件、触屏事件）
 
-    所有组件（或自定义组件）均支持监听手势系统（点击事件、触屏事件）。
+    手势事件可以加在 `<View>` 等组件上。自己封装组件时，别忘了把要用的事件传到实际响应手势的节点上。
 
     1. 点击事件
 
@@ -1222,10 +1154,9 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
         - 回调参数：
 
             ```js
-            {
-              name: 「事件名」,
-              id: 「控件的id」,
-              target: 「控件的id」
+            function handleClick(event) {
+              // id 是目标控件的 id，currentTarget 是当前处理事件的节点
+              console.log(event.name, event.id, event.currentTarget);
             }
             ```
     2. 触屏事件
@@ -1240,12 +1171,9 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
         - 回调参数：
 
             ```js
-            {
-              name: 「事件名」,
-              id: 「控件的id」,
-              target: 「控件的id」,
-              page_x: 「触屏点相对于根元素的横坐标」,
-              page_y: 「触屏点相对于根元素的轴坐标」
+            function handleTouch(event) {
+              // 触点相对根视图的横坐标、纵坐标
+              console.log(event.name, event.id, event.page_x, event.page_y);
             }
             ```
 
@@ -1253,18 +1181,19 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
         1. 事件冒泡
 
-            点击事件、触屏事件均支持事件冒泡，由最上层组件往根元素冒泡触发事件回调。
+            点击、触屏事件都可以从目标组件向父级冒泡，逐级触发回调。
 
-            1. 若事件回调返回`false`，则冒泡。
-            2. 若事件回调`不返回值`、或返回任何除了 ~~`false`~~ 的值，则不再冒泡。
+            1. 冒泡阶段回调返回 `false`，继续向上冒泡。返回 `true`，停止冒泡。
+            2. 没有返回布尔值时，看 Hippy 初始化的 `bubbles` 设置（2.10.1 起支持）。默认是 `false`，即当前回调处理完就停。
+            3. 显式调用 `event.stopPropagation()` 会阻止继续传播，即使回调返回 `false`。
 
             >注意使用UI库时，某些组件是否进行事件冒泡拦截。e.g. 大部分`<Button>`的实现，点击事件不会继续向上冒泡。
         2. 事件捕获
 
-            在目标元素事件名添加`Capture`后缀，e.g. `onClickCapture`、`onTouchDownCapture`。
+            在事件名后加 `Capture`，e.g. `onClickCapture`、`onTouchDownCapture`。这里要给目标节点也加上对应的捕获回调，只给祖先加可能收不到。捕获时由外向内，调用 `stopPropagation()` 会阻止后续阶段。
         3. 事件拦截
 
-            父级组件拦截或中断子级组件的事件触发。所有触发在子级组件的事件都仅触发在父级组件。
+            父级容器可以拦截子级的手势。留意这是终端在分发手势时做的，和 JS 回调里阻止冒泡是两回事。
 
             1. `onInterceptTouchEvent`：
 
@@ -1273,34 +1202,36 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                     1. 拦截所有手势事件（点击事件+触屏事件）。
                     2. 子组件已经在处理触摸，父级才设 `onInterceptTouchEvent={true}`，子组件会收到一次 `onTouchCancel`（若已注册）。
                 2. `false`（默认）：不拦截
-            2. `onInterceptPullUpEvent`（貌似还未实现？）
+            2. `onInterceptPullUpEvent={true}` 用于拦截上滑。手指开始上滑后，后续触屏事件交给父级，子级仍可响应普通点击。旧版客户端上要实测是否生效。
         4. 事件穿透
 
-            >客户端双端原生特性如此。
+            >事件穿透指上层视图盖住了下层，点击却落在下层。下面是当时项目里的表现。
 
-            1. 若对一个节点不设置事件监听，则对该节点的事件触发会穿透到下层（类似默认添加了CSS的`pointer-events: none;`）。
-            2. 若设置了事件监听，则会承接住事件，事件不会透传至下层节点。
+            1. 上层节点没监听事件时，有时能点到下面的组件。
+            2. 上层节点监听了事件，通常会接住点击。
 
-            >对于结构复杂的情况，可能违背这个逻辑，导致有覆盖的节点就不穿透。
+            >布局复杂时，即使没加监听，也可能挡住下层。别直接套用网页里 `pointer-events: none` 的经验。
 
-            - 针对hippy穿透到下方Native：
+            - Hippy 根视图下还有 Native 视图时，当时测到：
 
                 1. Android，若设置了监听事件，则不穿透，否则穿透
                 2. iOS，设不设置监听事件，都不穿透
 
-            - `<View>`的`pointerEvents`属性于此相关（文档可能没有，自己试一下效果）
+            - 需要控制命中区域时，可试试 `<View>` 的 `pointerEvents`，在项目用的 SDK 上分别验证父级和子级能否收到点击。
 6. 终端事件
 
     ```jsx
-    import { HippyEventEmitter } from '@hippy/react';
-    const hippyEventEmitter = new HippyEventEmitter();
+    import { useEffect } from "react";
+    import { HippyEventEmitter } from "@hippy/react";
 
-    # 发送rotate事件并监听回调
-    this.call = hippyEventEmitter.addListener('rotate', evt => console.log(evt.result));
-
-
-    # 事件卸载
-    this.call.remove();
+    function useRotate() {
+      useEffect(() => {
+        const emitter = new HippyEventEmitter();
+        // 监听终端发出的 rotate 事件
+        const subscription = emitter.addListener("rotate", evt => console.log(evt));
+        return () => subscription.remove();
+      }, []);
+    }
     ```
 
     1. `rotate`
@@ -1308,51 +1239,46 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
     3. `destroyInstance`
     4. `onSizeChanged`
 
-        tips：注意部分手机（部分Android机已复现）一进页面必然调用`onSizeChanged`事件。
+        部分 Android 机型一进页面就会触发 `onSizeChanged`，收到这个事件不一定是用户转了屏幕。
 7. 样式
 
     >1. Hippy的还原设计稿方案，与客户端的方案基本一致：[适配布局（与设计师协作思路）](../还原设计稿/README.md#适配布局与设计师协作思路)。
-    >2. [React Native样式](https://reactnative.dev/docs/style)的子级。
+    >2. 写法和 [React Native 样式](https://reactnative.dev/docs/style) 接近，支持的属性和取值有差异。
     >3. 注意属性值要求是`Number`还是`String`，要严格遵守，不能互换。
     >4. 部分属性仅支持部分组件。如：`backgroundImage`仅支持`<View>`、不支持 ~~`<Text>`~~。
 
     1. 长度单位
 
-        尺寸写无单位的数字（`Number`），表示 dp 或 pt。这里不支持百分比、`px/em/rem/vw/vh`。部分机型支持小数，不取整。
+        尺寸通常写无单位的数字，表示 Android 的 dp 或 iOS 的 pt。这里的宽高不用百分比、`px/em/rem/vw/vh`。
 
-        - 1px或小数点长度：
+        - 画一条细线：
 
-            （部分）客户端支持小数点数值（并非所有样式都支持，比如：有些机型不支持`width`，但支持`border`。以不同样式在具体机型的具体效果为准）。
+            `1 / PixelRatio.get()` 对应一个物理像素的逻辑长度。`0.5` 在 2 倍屏上是一像素，换个像素比就未必了。不同端对小数的取整也可能不同。
 
             ```jsx
-            import { View, PixelRatio, StyleSheet } from "react-native";
+            import { View, PixelRatio, StyleSheet } from "@hippy/react";
 
-            <View style={{ width或height: 0.5 }}/>
-            <View style={{ width或height: 1 / PixelRatio.get() }}/>
-            <View style={{ width或height: StyleSheet.hairlineWidth || 0.333333 }}/>
-            {/* StyleSheet.hairlineWidth 注意要存在，返回0.33... */}
+            <View style={{ height: 1 / PixelRatio.get(), backgroundColor: "#ccc" }} />;
+            // 或者用框架提供的细线宽度，值随设备变化
+            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: "#ccc" }} />;
             ```
-        - 响应式：
+        - 响应式。按 375 宽的设计稿等比换算，窗口超过 480 后不再放大。窗口尺寸改变时，记得重新计算并触发渲染。
 
             ```ts
-            import { Dimensions } from "react-native";
+            import { Dimensions } from "@hippy/react";
 
-            const WINDOW_WIDTH = Dimensions.get("window").width;
-
-            export function pt(p: number, needInteger: boolean = false) {
-              const REM = Math.min(WINDOW_WIDTH / 375, 480 / 375);
-              if (needInteger) {
-                return Math.round(p * REM);
-              }
-              return p * REM;
+            export function pt(p: number, needInteger = false) {
+              const scale = Math.min(Dimensions.get("window").width, 480) / 375;
+              const value = p * scale;
+              return needInteger ? Math.round(value) : value;
             }
             ```
 
-    >属性名的方向：`left === start`、`right === end`。但貌似未实现 ~~`start`~~ 或 ~~`end`~~。
+    >`left/right` 是物理方向，`start/end` 随排版方向变化。只有从左往右排时，水平方向的 `start` 才在左边。用逻辑方向前先确认客户端支持。
 
     2. 盒模型
 
-        >类型CSS的`box-sizing: border-box;`（布局所占宽度 = width = content + padding左右 + border左右。高度同理）。
+        >类似 CSS 的 `box-sizing: border-box`。`width` 包含内容、左右 `padding` 和左右 `border`，不包含 `margin`。高度同理。
 
         1. `width`
         2. `height`
@@ -1360,10 +1286,8 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             - Tips（bug？）
 
-                1. `minWidth/minHeight`可能是`box-sizing: content-box 或 border-box`效果。
-                2. `maxWidth/maxHeight`可能完全不生效。
-                3. `minWidth`的父节点内部若有子级，则父级布局所占最小宽度 = minWidth = content（不包括：~~padding左右 + border左右~~）。
-                4. `minHeight`会作用于`flexWrap`换行的每一行（`height`、`maxHeight`不会）。
+                1. `minWidth/minHeight`、`maxWidth/maxHeight` 限制的是组件自身尺寸。看起来没生效时，先用 `onLayout` 量一下父子节点，区分容器变大和内容溢出。
+                2. 旧项目里遇到过加上子节点后，父级最小宽度像是又加了一遍 `padding`、`border`。`flexWrap` 换行时，还遇到过每行都像设了 `minHeight`。这几种组合要在两端单独验一下。
         4. `border`
 
             1. 宽度（`Number`）
@@ -1421,7 +1345,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             7. `marginLeft`
     3. 布局（flex）
 
-        仅支持flex（，所以省略 ~~`display: flex`~~，所有组件全都只能是`flex`）。
+        这里默认用 flex 布局，省略 `display: "flex"`。
 
         >与CSS的[flex](../HTML+CSS学习笔记/弹性盒子（Flexbox）.md#flex语法)略有不同。
 
@@ -1429,47 +1353,39 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             1. `flexDirection`：决定主轴的方向。
 
-                1. `'row'`：水平方向，起点在左端（CSS的`flex-direction`默认：`'row'`）。
+                1. `"row"` 沿水平方向排列，通常从左往右。CSS 的 `flex-direction` 默认是 `row`。
                 2. `'column'`（默认）：垂直方向，起点在上沿。
-            2. `flexWrap`：一条主轴排不下的情况，如何换行。
-
-                项的排布顺序。
-
-                >这里没有 `alignContent`，只能配合 `justifyContent`、`alignItems`。`flexWrap` 换行时，`minHeight` 作用到每行，`height`、`maxHeight` 不会。
+            2. `flexWrap` 决定主轴方向排不下时是否换行，`"nowrap"` 不换行，`"wrap"` 换行。
             3. `justifyContent`：子项在主轴上的对齐方式（与轴的方向有关）。
 
-                >与CSS的`justify-Content`表现一致。
+                >默认 `"flex-start"`，从主轴起点开始排。
             4. `alignItems`：子项在侧轴上的对齐方式（与轴的方向有关）。
 
-                默认：`'stretch'`（CSS的`align-content`默认：`'normal'`）。
+                默认 `"stretch"`。CSS 的 `align-items` 初始值是 `normal`，在 flex 布局中通常也表现为拉伸。
+            5. `alignContent` 管多行在侧轴上的分布，要换行且侧轴有多余空间才容易看出效果。
 
-                >与CSS的`align-Items`表现一致。
-            >无效属性：
-            >
-            >5. ~~`alignContent`~~：多根主轴（一条主轴排不下，有换行）的对齐方式（不换行则该属性不起作用）。
-            >
-            >    默认：`'flex-start'`（CSS的`align-content`默认：`'stretch'`）。
+                >Hippy 2.17.0 的布局引擎默认是 `"flex-start"`。旧客户端遇到过不生效的情况。`alignItems` 管的是各行内部的子项，代替不了 `alignContent`。
         2. Flex子项
 
-            >都在主轴方向上。
+            >伸缩看主轴，`alignSelf` 看侧轴。
 
-            1. `flex`：占用容器中剩余空间的大小。
+            1. `flex` 用一个数字控制子项如何伸缩。
 
-                1. `0`（默认）：元素没有弹性，不管父级容器空间，仅使用自身原本宽度/高度占据空间。
+                1. `0`（默认）不伸也不缩，按指定的宽高或内容大小占位。
 
-                    >也可能因为内容太多溢出父级，建议用`-1`替代。
-                2. `「正整数」`：元素有弹性，`每个元素占用的剩余空间 = 自己的 flex 数值 / 所有同一级子容器的 flex 数字之和`。
+                    >内容太多时可能溢出父级。需要时用 `flexShrink: 1` 允许它缩小。
+                2. 正整数。父级主轴尺寸确定、子项没另设基准值和最小、最大尺寸时，扣掉固定项和间距，按各自的 `flex` 比例分剩余空间。e.g. 剩下 300，两个子项分别设 `flex: 1`、`flex: 2`，各分到 100、200。
 
-                    >此时`flex: 「正整数」`等价于`flexGrow: 「正整数」, flexShrink: 1, flexBasis: 0`。
+                    >这种情况下，`flex: n` 可以按 `flexGrow: n, flexShrink: 1, flexBasis: 0` 理解。
 
-                3. `-1`：若空间不足则缩小到`minWidth/minHeight`。若空间没有不足，则使用自身原本宽度/高度占据空间。
+                3. `-1` 空间够时按原本尺寸占位，不够时参与收缩。收缩到能放下就停，仍受 `minWidth/minHeight` 限制。
 
                     适合可变元素后面紧跟着内容的情况。
 
-                    >CSS的`flex-grow: 0`和`flex-shrink: 1`的默认表现。
-                >子项铺满父级的主轴剩余空间：`flex: 1`；子项扩充满父级的侧轴：`alignSelf: 'stretch'`。
+                    >这里相当于 `flexGrow: 0, flexShrink: 1`。Web CSS 的 `flex` 不能写成负数。
+                >只有一个子项需要占满主轴剩余空间时，给它设 `flex: 1`。侧轴尺寸没固定时，可用 `alignSelf: "stretch"` 拉伸。
 
-            >都设 `flex: 1`，各项**一样大**。都设 `flexGrow: 1`，先各占内容大小，再平分剩余空间，最后**不一定一样大**。
+            >在上面的条件下，都设 `flex: 1`，各项从 0 开始分，通常**一样大**。都设 `flexGrow: 1`，先按各自的基准尺寸占位，再平分剩余空间，最后**不一定一样大**。
 
             2. `flexGrow`：伸缩项目扩展的能力。
 
@@ -1482,18 +1398,14 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
                 >与CSS的`flex-shrink`表现一致。
 
-                - 父级 `flexShrink: 1`，子级 `flex: 1`。内容少就收缩到实际尺寸，多也不超过外层 `flex: 1` 分到的空间。
+                - 上面是可变内容，下面固定。父级高度已确定时，让上面这部分可以收缩，内容超出后在里面滚动。
 
                     ```jsx
-                    <View>
-                      <View style={{ flexShrink:1}}>
-                        {/* 这里也可以换成ScrollView等高度会变化的内容 */}
-                        <Text style={{ flex: 1 }}>
-                          自适应的内容
-                        </Text>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexShrink: 1 }}>
+                        <ScrollView>{内容}</ScrollView>
                       </View>
-
-                      <View>固定内容</View>
+                      <Text>固定内容</Text>
                     </View>
                     ```
             4. `flexBasis`：伸缩基准值。
@@ -1512,7 +1424,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             e.g. `'#f0f'`、`'#ff00ff'`、`'rgb(255, 0, 255)'`
         2. rgba
 
-            e.g. `'#f0ff'`、`'#ff00ff40'`、`'rgba(255, 0, 255, 0.5)'`
+            e.g. `"#f0f8"` 的 alpha 约 0.53，`"#ff00ff80"` 和 `"rgba(255, 0, 255, 0.5)"` 的 alpha 约 0.5。八位十六进制颜色的最后两位表示 alpha，`00` 完全透明，`ff` 完全不透明。
         3. hsl
 
             e.g. `'hsl(0, 33%, 69%)'`
@@ -1522,7 +1434,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
         5. `'transparent'`
 
             >没有`'none'`，只能用`'transparent'`覆盖回无背景色。
-        6. 颜色名字
+        6. 颜色名字，e.g. `"red"`。
     5. 字体
 
         1. `fontSize`
@@ -1545,34 +1457,32 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             1. `'relative'`（默认）
             2. `'absolute'`
 
-                1. 从父级 `border` 内沿量到子级 `margin` 外沿，父级 `margin`、`padding` 不改变这个相对起点。
+                1. 以父级为参照定位。e.g. `left: 0, top: 0`，从父级 `border` 内沿量到子级 `margin` 外沿。
 
-                    >与CSS表现一致。
+                    >网页里的绝对定位还要找包含块，不一定是直接父级。
 
-            - 不支持 ~~`fixed`~~。若要制作`fixed`效果，则：
+            - 这里不支持 `position: "fixed"`。要固定在视口里，把浮层放到滚动内容外面。
 
-                1. 有兄弟节点的情况
+                1. 浮层和滚动区域是兄弟节点
 
                     ```jsx
-                    <View>      // 此处父级必须是全屏才可以：占满上下左右全屏。因为"absolute"仅能针对父级
-                      <ScrollView></ScrollView> // 兄弟节点
-
-                      <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>类似fixed的效果</View>
-                      <View style={{ position: "absolute", top: 0, left: 0, width: Dimensions.get("window").width, height: Dimensions.get("window").height }}>类似fixed的效果（不够优雅）</View>
-
-                      <ScrollView></ScrollView> // 兄弟节点
+                    <View style={{ flex: 1 }}>
+                      <ScrollView style={{ flex: 1 }}>{内容}</ScrollView>
+                      <View style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
+                        <Text>固定在顶部</Text>
+                      </View>
                     </View>
                     ```
-                2. 没有兄弟节点的情况
+                2. 浮层铺满父级，内容水平、垂直居中
 
                     ```jsx
-                    <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>  // 此处父级必须是全屏才可以：占满上下左右全屏。因为"absolute"仅能针对父级、才能让子级默认居中
-
-                      <View>水平、垂直居中</View>
-
-                      <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>类似fixed的效果</View>
-                      <View style={{ position: "absolute", top: 0, left: 0, width: Dimensions.get("window").width, height: Dimensions.get("window").height }}>类似fixed的效果（不够优雅）</View>
-
+                    <View style={{ flex: 1 }}>
+                      <View style={{
+                        position: "absolute", top: 0, bottom: 0, left: 0, right: 0,
+                        justifyContent: "center", alignItems: "center"
+                      }}>
+                        <Text>水平、垂直居中</Text>
+                      </View>
                     </View>
                     ```
             - 全屏居中、贴顶、贴底时，父级要在相应方向撑满屏幕，不一定是最外层。因为 `absolute` 相对父级定位，Android 还会裁掉超出父级的部分。
@@ -1582,7 +1492,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
         5. `left`
     9. `zIndex`
 
-        `position: relative/absolute`的节点，均按代码书写顺序进行堆叠，`zIndex`等效改变任何一个节点。
+        同一父级下的节点，`zIndex` 相同时通常后写的盖在前面写的上面。想调整遮挡顺序，先找到这两块区域对应的兄弟节点。
 
         1. `0`（默认）
 
@@ -1590,18 +1500,18 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
         2. `「整数」`
     10. `overflow`
 
-        >`overflow` 只有两个值，没有 CSS 的 `scroll`。组件内要滚动，用 `<ScrollView>`、`<ListView>`、`<RefreshWrapper>`、`<ViewPager>`。
+        >普通 `<View>` 用 `overflow` 控制是否裁剪。`<ScrollView>` 内部也会设 `overflow: "scroll"`，只给普通 `<View>` 加这个样式，得不到完整的滚动功能。
 
         子元素超过父容器的宽度/高度后的显示情况。
 
-        1. `'visible'`（默认）
-        2. `'hidden'`
+        1. `"visible"` 显示超出的部分，iOS 上 `<View>` 默认如此。
+        2. `"hidden"` 裁剪超出的部分，Android 上 `<View>` 默认如此。
 
             1. Android机型
 
                 1. 父级通常会裁掉超出的子级。少数客户端组件要显式设 `overflow: 'hidden'` 才裁。
 
-                    因此若需要做超过父级的节点，则必须往上不断提升该节点。
+                    若要让子节点超出某一层显示，可以把它移到不受这层裁剪的共同祖先里。
                 2. 但对于`border`等，父级还是需要`overflow: hidden`才能不被子级盖住。
 
                 - 首项 `marginLeft: -x` 或末项 `marginRight: -y` 被裁，给父级补 `paddingLeft: x` 或 `paddingRight: y`。
@@ -1611,44 +1521,44 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
         1. `backgroundImage`
 
-            >1. URL不能缩写。
+            >1. 网络图片用完整地址。本地图片要经打包工具处理成客户端能识别的地址。
             >2. 仅针对`<View>`等。
 
-            e.g. `backgroundImage: import变量/require变量/"http资源"`
+            e.g. `backgroundImage: imageUri`。
         2. `backgroundPositionX`
         3. `backgroundPositionY`
         4. `backgroundColor`
 
         - 实现背景图某些效果
 
-            1. 本地资源制作背景图方式：
+            1. 本地图片作背景。假定打包后图片地址为 `imageUri`，有以下几种写法：
 
                 ```jsx
-                <View>
-                  <Image source={{ uri: import变量/require变量/"http资源" }} style={{position: 'absolute', top: 0, left: 0, width: 宽, height: 高}} />
-                  内部节点
+                <View style={{ width: 200, height: 100 }}>
+                  <Image source={{ uri: imageUri }} style={{ position: "absolute", top: 0, left: 0, width: 200, height: 100 }} />
+                  <Text>内部文字</Text>
                 </View>
                 ```
 
                 或
 
                 ```jsx
-                <Image source={{ uri: import变量/require变量/"http资源" }} style={{width: 宽, height: 高}}>
-                  内部节点
+                <Image source={{ uri: imageUri }} style={{ width: 200, height: 100 }}>
+                  <Text>内部文字</Text>
                 </Image>
                 ```
 
                 或
 
-                父级节点的style添加：`backgroundImage`
+                直接在父级 `<View>` 的 `style` 里设 `backgroundImage: imageUri`。
             2. 实现图片repeat效果
 
                 `<Image>`的`resizeMode`（`cover`、`contain`、`stretch`、`repeat`、`center`）类似CSS的`object-fit`+`background-repeat`属性，但没有CSS那么多效果组合。
 
                 ```jsx
                 <Image
-                  style={{ width: 图片真实宽度或倍数, height: 图片真实高度或倍数 }}
-                  source={{ uri: 一倍图片 }}
+                  style={{ width: 200, height: 100 }}
+                  source={{ uri: imageUri }}
                   resizeMode="repeat"
                 />
                 ```
@@ -1661,41 +1571,41 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             - Tips（bug？）
 
                 1. 可能不支持`<Text>`。
-                2. Android不支持`<LinearGradientView>`设置`borderRadius`，可以统一在外层设置`borderRadius`+`overflow: 'hidden'`。
+                2. 项目里的 Android `<LinearGradientView>` 设 `borderRadius` 没生效，后来统一在外层设 `borderRadius` 和 `overflow: "hidden"`。
         2. `borderTopLeftRadius`、`borderTopRightRadius`、`borderBottomRightRadius`、`borderBottomLeftRadius`
 
             - Tips（bug？）
 
-                1. Android用这种单独设置的属性会导致`overflow: 'hidden'`有问题。
+                1. Android 单独设置某个角时，遇到过 `overflow: "hidden"` 裁剪不对。
                 2. Android 的 `<LinearGradientView>`（nativeName="LinearGradientView"）单独设某个角也可能无效。移到外层配合 `overflow: 'hidden'` 试试，仍要留意上一条的问题。
-                3. iOS若最终设置的4个角值不同，则导致`backgroundColor`渲染问题。应避免使用这些单独设置的属性：
+                3. iOS 上 4 个角的值不同时，遇到过 `backgroundColor` 渲染有问题。若能复现，可以考虑：
 
                     1. 切图处理
                     2. 用一个子节点设置`borderRadius`模拟
 
                         ```tsx
-                        <View style={{ paddingBottom: 10, backgroundColor: "颜色1" }}>...</View>
-                        <View style={{ marginTop: -10 }}>
-                          <View
-                            style={{
+                        <View>
+                          <View style={{ paddingBottom: 10, backgroundColor: "#eee" }}><Text>上半部分</Text></View>
+                          <View style={{ marginTop: -10 }}>
+                            <View style={{
                               borderRadius: 5,
                               height: 10,
-                              backgroundColor: "颜色2",
+                              backgroundColor: "#fff",
                               position: "absolute",
                               top: 0,
                               left: 0,
                               right: 0,
-                            }}
-                          />
-                          <View style={{ backgroundColor: "颜色2", marginTop: 5 }}>...</View>
+                            }} />
+                            <View style={{ backgroundColor: "#fff", marginTop: 5 }}><Text>下半部分</Text></View>
+                          </View>
                         </View>
                         ```
 
                 ><details>
-                ><summary>e.g. 好像又能正常设置</summary>
+                ><summary>e.g. 也遇到过能正常单独设圆角的情况</summary>
                 >
                 >```js
-                >tag: {
+                >const tag = {
                 >  position:'absolute',
                 >  top: -pt(1.5),
                 >  left: -pt(1.5),
@@ -1716,14 +1626,14 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
             >直接`boxShadow: '属性'`无效。
 
             ```js
-            boxShadowOpacity: 0.6,
-            boxShadowRadius: 5,
-            boxShadowOffsetX: 10,
-            boxShadowOffsetY: 10,
-            // spread attr is only supported on iOS
-            // spread 属性仅适用于iOS
-            boxShadowSpread: 1,
-            boxShadowColor: '#4c9afa',
+            const shadowStyle = {
+              boxShadowOpacity: 0.6,
+              boxShadowRadius: 5,
+              boxShadowOffsetX: 10,
+              boxShadowOffsetY: 10,
+              boxShadowSpread: 1, // 这里仅 iOS 支持
+              boxShadowColor: "#4c9afa",
+            };
             ```
 
             效果不好。若达不到要求，则改为切图实现。
@@ -1731,21 +1641,17 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             >直接`textShadow: '属性'`无效。
 
-            ```js
-            textShadowColor
-            textShadowOffsetX   // 大于0才有效
-            textShadowOffsetY   // 大于0才有效
-            textShadowRadius
-            ```
+            `textShadowColor` 设颜色，`textShadowOffset` 设横、纵偏移，`textShadowRadius` 控制模糊半径。当时某些客户端偏移为 0 时看不到阴影，试过给一个很小的正数。
 
             ><details>
             ><summary>e.g.</summary>
             >
             >```js
-            >textShadowColor: "#fff",
-            >textShadowOffsetX: 0.1,
-            >textShadowOffsetY: 0.1,
-            >textShadowRadius: 5
+            >const textShadow = {
+            >  textShadowColor: "#fff",
+            >  textShadowOffset: { width: 0.1, height: 0.1 },
+            >  textShadowRadius: 5,
+            >};
             >```
             ></details>
 
@@ -1761,7 +1667,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             ```jsx
             // 定义样式
-            import { StyleSheet } from '@hippy/react'
+            import { ScrollView, StyleSheet, Text } from "@hippy/react";
             const styles = StyleSheet.create({
               itemStyle: {
                 width: 100,
@@ -1785,34 +1691,37 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
 
             // 使用
-            <Text style={styles.itemStyle}/>
-            <Text style={styles.verticalScrollView}/>
+            <ScrollView style={styles.verticalScrollView}>
+              <Text style={styles.itemStyle}>1</Text>
+              <Text style={styles.itemStyle}>2</Text>
+              <Text style={styles.itemStyle}>3</Text>
+            </ScrollView>
             ```
             </details>
 8. <a name="hippy-react-无障碍"></a>无障碍
 
     组件属性`accessible`、`accessibilityLabel`。
 
-    1. ~~（因为兼容性，）尽量在原本就有事件的组件上增加无障碍属性，不要提升无障碍属性到祖先级组件。~~
-    2. 想让读屏焦点落在父级，给子级 `<Text>` 和其他能选中的内容都设 `accessible={false}`，无障碍说明统一写在父级。
+    1. 一张卡片只有一个操作，可以把相关文字合并到父级的无障碍说明里。若里面还有单独的按钮，要保留各自的读屏焦点和操作。
+    2. 想让读屏焦点只落在父级，给父级设 `accessible={true}` 和 `accessibilityLabel`，再给只用于展示的子级设 `accessible={false}`。
     3. Tips（bug？）
 
         1. Android：
 
-            1. 组件均需要`accessible`、`accessibilityLabel` + 事件（如：`onClick={()=>false}`）才能支持无障碍选中。
+            1. 旧客户端上遇到过只设 `accessible`、`accessibilityLabel` 还选不中，给可交互组件绑定实际的点击事件后才选中。
 
-                >注意加了事件之后，不要影响到原来的事件逻辑（如：阻止了原有冒泡逻辑）。
-            2. 父级`accessible={true}`，还会再选中子级的`accessible`。
-            3. 弹窗之类的，无法屏蔽下层组件的无障碍选中。
+                >别为了让静态文字能被读出来就绑空的 `onClick`，可能让读屏用户误以为能点击，还会影响原来的事件冒泡。
+            2. 父级设 `accessible={true}` 后，子级有时仍能被单独选中。
+            3. 弹窗出现后，读屏焦点有时还能移到下层组件。要和客户端一起检查弹窗打开时的焦点限制和关闭后的焦点恢复。
         2. iOS：
 
-            1. `<Text>`不需要加`accessible`、`accessibilityLabel`（可以设置`accessible={false}`关闭）；其他组件需要加`accessible`、`accessibilityLabel`。
+            1. `<Text>` 通常能直接读出内容，可以设 `accessible={false}` 关闭。其他组件按需加 `accessible`、`accessibilityLabel`。
             2. 父级设 `accessible={true}` 后，子级不再单独选中，但仍能读出各自的 `accessibilityLabel`。
 9. 异常捕获
 
-    >类似Node.js或浏览器。
+    >这里记录全局兜底上报。能在调用处恢复的错误，仍在调用处处理。
 
-    1. 捕获未捕获的异常
+    1. 监听未捕获的异常
 
         ```js
         global.Hippy.on('uncaughtException', (...args) => {
@@ -1820,7 +1729,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
           console.error('uncaughtException', ...args);
         });
         ```
-    2. 捕获未捕获的失败Promise实例
+    2. 监听未处理的 Promise 拒绝
 
         ```js
         global.Hippy.on('unhandledRejection', (reason) => {
@@ -1831,9 +1740,9 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 ### hippy流程和优化（前端）
 1. 总流程与优化：
 
-    下载 JS bundle、初始化 [JS引擎](../前端内容/基础知识.md#js引擎) → V8/JSC 执行 bundle → 创建 Root View（首帧）→ Native Renderer 把虚拟 DOM 转成终端组件上屏（首屏）→ JS 通过 JSI、Bridge 和客户端通信。
+    下载 JS bundle、初始化 [JS 引擎](../前端内容/基础知识.md#js引擎) → V8/JSC 执行 bundle → JS 生成 UI 指令 → Native 创建、布局和绘制视图。Root View 建好时可能还是空的。统计首屏时，先约好算首帧、骨架屏，还是首屏业务内容展示出来的时间。
 
-    >一次优化到 1 秒内的首屏，bundle 从 500kb 压到 150kb。下载 100～300ms（预下载后 0），引擎初始化 150ms（复用时 0），执行 200～400ms，首屏接口 100～300ms。能并行的时间别重复算。
+    >一次优化把首屏做到 1 秒内，bundle 从 500 KB 减到 150 KB。当时下载耗时 100～300ms，引擎初始化 150ms，执行 200～400ms，首屏接口 100～300ms。预下载、复用引擎能把部分耗时移到打开页面之前，并行的时间也别重复算。
 2. <details>
 
     <summary>3层架构</summary>
@@ -1843,7 +1752,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
     1. 上层：UI（JS）层，Hippy-React或Hippy-Vue负责驱动UI指令生成
     2. 中层：[C++的HippyCore](https://hippyjs.org/#/structure/core)负责抹平平台差异性、提供高性能模块
 
-        1. 定时器、日志等部分模块用 JSI。把函数、类注入 JS 环境，JS 就能直接调 C++、共享数据，省掉 Bridge 序列化和异步传输的耗时。
+        1. 定时器、日志等部分模块把 C++ 接口暴露给 JS 引擎，减少经 Bridge 编解码和传输数据的开销。
 
             ![hippy图](./images/hippy-bridge.png)
         2. 其他模块仍走 Bridge。
@@ -1855,25 +1764,25 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
         1. 预请求首屏数据，让客户端加载 JS bundle 时就发请求。
 
-            1. Native 打开页面，URL 带请求方法名和参数时，取数和下载、执行 JS bundle 并行。
+            1. Native 打开页面，根据约定好的页面标识和参数预请求数据。把取数和下载、执行 JS bundle 并行起来。
 
-                >也可在 URL 只带标志，把参数写进 Hippy 包的 JSON 文件。这样暂时传不了动态数据。
-            2. 客户端缓存请求结果。
-            3. 前端先通过 Bridge 取缓存。还在请求就等，失败才自己再请求。
+                >请求方法在客户端预先配置，别让 URL 任意指定。固定参数可以写在 Hippy 包的 JSON 里，动态参数另传。
+            2. 客户端缓存请求结果，按用户和请求参数区分，设置有效期。
+            3. 前端通过 Bridge 取缓存。请求还没结束就等结果，超时或失败再考虑补发。
 
-                >~~`Promise.any(bridge获取客户端缓存的后台数据, 发起后台请求)`（会有后台请求2次的问题）~~
+                >`Promise.any([取缓存(), 发请求()])` 两边都会启动，其中一个先成功也不会取消另一个，可能向后台重复请求。
     2. JS bundle包加载耗时优化
 
         >包越大，低端机执行 JS bundle 越慢，先看包体积。
 
         1. webpack优化
 
-            0. ~~分包（vendor或dll）~~
+            0. 分包（vendor 或 dll）
 
-                >若基础包和业务包压缩在一起则没有意义。需要维护内置分包的更新逻辑。
+                >基础包、业务包每次都一起下载和执行，只拆文件省不了多少时间。基础包能预置或复用时才更有意义，还要处理两份包的版本匹配。
             1. [动态加载](https://hippyjs.org/#/guide/dynamic-import)
 
-                webpack加入[@hippy/hippy-dynamic-import-plugin](https://github.com/hippy-contrib/hippy-dynamic-import-plugin)，业务代码中使用`import()`，如：
+                安装 [@hippy/hippy-dynamic-import-plugin](https://github.com/hippy-contrib/hippy-dynamic-import-plugin)。在 webpack 配置中 `const HippyDynamicImportPlugin = require("@hippy/hippy-dynamic-import-plugin")`，把 `new HippyDynamicImportPlugin()` 加到 `plugins` 数组里。Hippy 2.2 起支持加载本地分包。若只加载远程分包，SDK 至少 2.5.5、插件至少 2.0.0，`output.publicPath` 配成分包所在的目录，业务里再用 `import()`：
 
                 ```js
                 import(/* webpackMode: "lazy", webpackChunkName: "asyncComponentFromHttp" */'./AsyncComponentHttp')
@@ -1882,9 +1791,10 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                       AsyncComponentFromHttp: component.default || component,
                     });
                   })
+                  .catch(error => console.error("加载组件失败", error));
                 ```
 
-                >H5页面通过JSONP实现动态加载，若Hippy的JS引擎不能直接用JSONP方案，则hack成请求到代码字符串然后`eval(代码字符串)`或`(new Function(代码字符串)())`。
+                >H5 的 webpack 产物可以往页面插入 `<script>` 加载分包。Hippy 没有浏览器 DOM，交给配套插件和客户端加载。远程包要限制来源、校验完整性，别把请求到的字符串直接交给 `eval` 或 `new Function`。旧客户端不支持分包时，可用 `import(/* webpackMode: "eager" */ "./组件")` 把模块打进当前包。
 
                 1. <details>
 
@@ -1926,6 +1836,7 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
                       .then(({ default: Video }) => {
                         this.setState({ Video: Video });
                       })
+                      .catch(error => console.error("加载视频组件失败", error));
                     ```
                     </details>
             2. [tree shaking](../webpack学习笔记/README.md#tree-shaking)、压缩
@@ -1936,16 +1847,16 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
                 <summary>CDN图片也可以考虑预请求静态资源</summary>
 
-                1. 像 H5 的 `<link rel="preload/prefetch">`，JS 一开始就调 `ImageLoaderModule.prefetch(地址)`。可在构建时收集地址，把调用插到产物开头。
+                JS 一开始就调 `ImageLoaderModule.prefetch(地址)` 预取首屏图片。可在构建时收集地址，把调用插到产物开头。别一次把非首屏图片都请求了，抢了首屏的带宽。
                 2. 构建时生成资源列表，客户端加载 JS 时并行请求图片。
                 - 客户端已有图片缓存。加载图片不慢，就省掉预请求。
                 </details>
-        3. 考虑后台数据传输依赖的打包解包的裁剪优化
+        3. 检查数据编解码的依赖，只打包页面实际用到的协议和方法。
     3. JS Bundle运行时
 
         >先找瓶颈。本地用 Perfdog 等客户端工具，线上看性能监控。
 
-        1. 优化不可见内存
+        1. 减少不可见视图占用的内存
 
             移除不可见区域的视图能省内存，切回来得重新渲染。低端机还要看上屏时间。
         2. 避免组件层级过多导致渲染层级过深（内存占用）
@@ -1957,9 +1868,9 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             >终端复用了行，JS 仍在维护整张列表的虚拟 DOM。
 
-            列表太长时，试试前面 `RapidListView` 的写法。只给 Native 传数据和模板，省掉 JS 逐行渲染，也少传数据。
-        5. 图片资源过大过多导致内存、GPU消耗太多，考虑用小图、裁剪图或压缩图。
-        6. 动画性能问题，需要特别测试验证（帧率、内存、GPU、）
+            列表太长时，如果客户端支持前面的自定义 `RapidListView`，可以只给 Native 传数据和模板，省掉 JS 逐行渲染。
+        5. 图片按实际显示尺寸和像素比裁剪、缩放。只压小文件，解码后像素数没变，内存占用未必能降下来。
+        6. 动画要单独测帧率、内存和 GPU 占用。
 
             >特别关注：低端机。
 
@@ -1980,47 +1891,47 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
 
             1. 预加载。用掉一个 Hippy 实例就预建一个空闲 JS 引擎，下次打开页面直接用。
 
-                >页面一直不关，引擎池就会越积越多。省了初始化时间，多占内存。
-            2. 复用。一个 V8 引擎开多个 context（上下文），既能隔离业务，又少建引擎。
-        3. JS引擎切换成[Hermes](https://github.com/facebook/hermes)（[ˈhɜrmiz]）
-        4. 引入自绘引擎[skia](https://github.com/google/skia)
+                >预建引擎能缩短等待时间，也多占内存。给空闲引擎池设上限，内存紧张时及时回收。
+            2. 复用。一个 V8 isolate 里开多个 context（上下文），各有自己的全局对象。仍要清理业务注册的回调、定时器和共享的 Native 状态。
+        3. 评估切换到 [Hermes](https://github.com/facebook/hermes)（[ˈhɜrmiz]）的适配成本。
+        4. 评估引入自绘引擎 [Skia](https://github.com/google/skia)。后两项都涉及客户端改造。
 
 >可参考：[全民 K 歌跨端体系建设](https://xie.infoq.cn/article/e284b3a19e7937dc209a3d345)。
 
 ### Hippy与React Native对比
->Hippy是腾讯公司在当年React开源协议风波下fork React Native后不断开发维护的框架。
+>这里对比的是当时项目用的 Hippy 2.x 和同期 React Native。下面的包体积、滑动表现和内存数据只对应那组测试。
 
 1. 同时支持 React 和 Vue 两种前端主流框架
 
-    Hippy 封装 UI 指令和终端协议，把虚拟 DOM 交给客户端渲染，写法接近 Web。
-2. 支持同构到H5页面
+    hippy-react、hippy-vue 都能生成 Hippy 的 UI 指令，复用终端组件。
+2. 支持复用代码到 H5 页面
 
-    虚拟DOM通过`@hippy/react-web`渲染到H5页面。
-5. 运行性能：
+    React 项目可以通过 `@hippy/react-web` 把组件渲染到 H5 页面，仍要检查各端的 API 和事件参数。
+3. 运行性能
 
-    渲染性能比React Native更好。
-6. 包体积
+    下面这组 ListView 测试里，Hippy 滑动时的帧耗时更低。换成自己的业务，得在相同设备、数据和构建模式下重测。
+4. 包体积
 
-    安装包更小。按官网那组对比图，JS bundle 约是 React Native 的一半。
+    图里空 APK 引入框架后，Hippy 是 3.8M，React Native 是 7.5M。简单 ListView 的 JS bundle 分别是 275K、525K。安装包和 JS bundle 要分开看。
 - 其他
 
-    1. JSI 减少 JS 和终端之间的数据传递开销。
+    1. JS 与终端的通信
 
-        C++ 模块直接注入 JS 引擎，省掉通信时的编解码。
-    2. 把部分Native层的逻辑，前置到中间的C++层
+        直接向 JS 引擎暴露 C++ 接口可以减少编解码开销。React Native 也支持 JSI，比较时要看实际用的是哪一版架构、哪些模块。
+    2. 把部分原先由 Android、iOS 各自实现的逻辑移到 C++ 层。
 
-        1. Hippy实现高性能自绘，c++重写canvas
+        e.g. 两端共用布局计算逻辑。
     3. 手势系统
 
-        和 React Native 的 PanResponder 不同，Hippy 的手势事件可以应用于任何一个组件上，更加接近浏览器的实现。
+        Hippy 在组件上绑定 `onClick`、`onTouchMove` 等回调。React Native 也能在组件上处理触摸事件，`PanResponder` 还帮忙把一连串触摸整理成手势状态。
     4. 样式
 
-        这里的 Hippy 不支持百分比，固定用 `box-sizing: border-box` 和 `display: flex`。
+        这里的 Hippy 宽高用逻辑像素，盒模型类似 `box-sizing: border-box`，默认 flex 布局。
     5. 动画
 
-        Hippy 一次把动画方案交给终端。这里对比的是 React Native 用 JS 定时器驱动动画的做法，后者要频繁和终端通信。
+        Hippy 把动画配置一次交给终端执行。React Native 若用 JS 驱动，每帧都要传更新。`Animated` 对支持的属性可以设 `useNativeDriver: true`，同样能提前把动画配置交给终端。
 
-- [hippy官网](https://hippyjs.org/#/)对比RN的优势：
+- [Hippy 官网](https://hippyjs.org/#/)当时的测试图：
 
     1. 一个空的APK，在引入后终端包大小对比：
 
@@ -2028,9 +1939,9 @@ hippy-react 用 React 官方的 react-reconciler 实现终端渲染，沿用 Rea
     2. 在前端搭建了一个最简单的 ListView 后，前端打出的 JS 的包大小对比：
 
         ![包体积-listview](./images/hippy-vs-2.png)
-    3. ListView 在滑动时的性能对比，Hippy 可以一直保持十分流畅的状态：
+    3. ListView 滑动时的帧耗时对比：
 
         ![渲染性能](./images/hippy-vs-3.png)
-    4. 在内存占用上，初始化 List 时 Hippy 就略占优势，在滑动了几屏后内存开销的差距越来越大：
+    4. 内存占用。图中 Hippy 从 25.3M 增加了 24.2M，React Native 从 33.7M 增加了 39.8M：
 
         ![内存占用](./images/hippy-vs-4.png)

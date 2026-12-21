@@ -41,21 +41,21 @@
     一次HTTP通信里，发请求的是客户端，回响应的是服务端。同一台机器换一次请求，角色也可能换。
 
     >C/S、B/S结构。
-4. 无状态（[cookie](#服务端验证用户状态)弥补）
+4. 无状态
 
-    通信过程不保存上下文信息，每次HTTP请求都是独立、无关的。
+    每条 HTTP 请求的含义可以独立理解。复用同一条连接，也不能据此认定两次请求来自同一个用户。应用要记住登录状态，可以使用 [cookie 和 session](#服务端验证用户状态) 等机制。
 5. 连接复用（[持久连接](#http持久连接websocket服务器推送)）
 
     HTTP/1.0默认在一次响应后关闭连接，HTTP/1.1默认可在同一连接上连续处理多个请求。HTTP/2和HTTP/3还能在同一连接中并发处理多个流。
 
 ### TCP/IP协议四层模型
->TCP/IP协议族：利用IP进行通信时所必须用到的协议群的统称，是为使用互联网而开发制定的协议族。
+>TCP/IP 协议族是一组协同工作的网络协议。打开网页时，HTTP、TCP 或 QUIC、IP 各管一层。
 
 1. 分层
 
     >- OSI模型 和 TCP/IP协议四层模型
     >
-    >    OSI是一种理论下的模型，未被直接应用；TCP/IP已被广泛使用，成为网络互联事实上的标准。
+    >    OSI 常用七层模型描述网络通信。下面用 TCP/IP 四层模型看一次请求怎么从浏览器到服务器。
     >
     >    ![OSI七层 与 TCP/IP四层 图](./images/0.png)
 
@@ -63,12 +63,12 @@
 
     1. 应用层：HTTP、WebSocket、DNS、FTP（File Transfer Protocol，文件传输协议）
 
-        决定了向用户提供应用服务时通信的活动。
+        规定应用之间交换什么消息、怎样理解消息。e.g. HTTP 用请求方法表达意图，用状态码表示处理结果。
 
         >TLS位于应用层和传输层中间；SSL 是历史名称，现代 HTTPS 使用 TLS。
     2. 传输层：TCP、UDP
 
-        对上层应用层，提供处于网络连接中的两台计算机之间的数据传输。
+        为应用进程传输数据。e.g. 同一台服务器上，端口号能帮系统区分不同的服务。
     3. 网络层：IP
 
         数据包从我这台电脑到服务器，中间可能经过好几台路由器。网络层负责选路，把包往下一跳送。
@@ -85,23 +85,23 @@
 
     1. 应用层：DNS（Domain Name System，域名系统）
 
-        提供**域名**到**IP地址**之间的解析服务：通过域名查找IP地址、逆向通过IP地址反查域名。
+        常用 `A`、`AAAA` 记录查域名对应的 IPv4、IPv6 地址。反查域名要看有没有配置 `PTR` 记录，结果也未必是原来的域名。
 
         >多个域名可以解析到同一个IP。HTTP/1.1请求里的 `Host` 告诉服务器，我要访问其中哪个站点。
     2. 传输层：TCP（Transmission Control Protocol，传输控制协议）
 
         提供可靠的字节流服务（Byte Stream Service）：
 
-        1. 字节流服务：为了方便传输，将大块数据分割成以报文段（segment）为单位的数据包进行管理。
-        2. 可靠的：能够确认数据最终是否送达对方。序号、确认和重传用来保证有序交付；三次握手用于建立连接并同步初始序号。
+        1. **字节流**。发送端分两次写入，接收端可能一次就读到，也可能分多次才读完。消息边界得由应用层约定。
+        2. **可靠、有序**。TCP 用序号、确认和重传等机制按序交付。收到 ACK 表示对端 TCP 已确认相应字节，订单有没有写进数据库，还得看应用的处理结果。
     3. 网络层：IP（Internet Protocol，网际协议）
 
-        把各种数据包经过中转传送给对方。使用ARP协议（Address Resolution Protocol）凭借MAC地址（Media Access Control Address）进行通信：
+        IP 负责寻址和转发。以电脑通过以太网访问外网为例，目的 IP 是服务器的 IP，第一跳以太网帧的目的 MAC 通常是网关的 MAC。
 
-        1. IP地址指明了节点被分配到的地址，常变换。
-        2. MAC地址是指网卡所属的固定地址，基本不会变化。
+        1. **发给谁？** 查路由表决定下一跳。目标在同一链路上时，可以直接发给目标。
+        2. **怎么知道下一跳的 MAC？** IPv4 常用 ARP（地址解析协议），IPv6 用邻居发现协议（NDP）。MAC 地址也可能由系统配置或随机生成。
 
-        - IPv4与IPv6的路由和寻址数量：
+        - IPv4 与 IPv6 的地址空间（包含保留地址）：
 
             1. IPv4
 
@@ -128,7 +128,7 @@
 >
 >1. `sequence number`（`seq`）
 >
->    资源的数据序列。
+>    通常是本段第一个数据字节的序号。若 `SYN=1`，这里是初始序号，第一个数据字节从初始序号加 1 开始。
 >2. `acknowledgement number`（`ack`）
 >
 >    发送此ACK的一方期望收到的下一个字节序号。每个数据字节各占一个序号，SYN和FIN也各占一个。
@@ -140,7 +140,7 @@
 >    用来建立连接。`SYN=1,ACK=0`：请求连接；`SYN=1,ACK=1`：响应连接。
 >5. `FIN`
 >
->    自己数据已经传输完成，断开自己的连接。
+>    发送方表示自己不再发送数据，仍可接收对方发来的数据。
 ></details>
 
 1. 建立连接的三次握手
@@ -148,7 +148,7 @@
     1. 客户端发送`SYN=1,seq=客户端序号`的连接请求。
     2. 服务端接收请求，发送`SYN=1,seq=服务端序号,ACK=1,ack=客户端序号+1`的响应消息。
     3. 客户端接收消息，发送`ACK=1,ack=服务端序号+1`的确认消息。
-2. 断开连接的四次挥手
+2. 断开连接的四次挥手（假设 FIN 段不带数据，双方分开发送 ACK 和 FIN）
 
     1. 主机A发送`FIN=1,seq=主机A序号`的断开信息。
     2. 主机B接收消息，发送`ACK=1,ack=主机A序号+1`的响应消息。
@@ -163,21 +163,20 @@
 ></details>
 
 ### 输入URL后的HTTP流程-浏览器流程
+>下面按需要访问网络的情况看。命中[HTTP缓存](#http缓存)时，浏览器可能直接使用本地响应。已有可复用连接时，也可能跳过解析和建连。
+
 1. 获取域名的IP地址
 
-    DNS解析：浏览器自身DNS缓存 -> 操作系统DNS缓存 -> 本地hosts文件 -> 路由器DNS缓存 -> 宽带运营商。
+    浏览器可以利用已有的解析结果，或通过系统、浏览器配置的 DNS 解析器查询。是否查 `hosts`、用哪台 DNS 服务器、先查哪一层，取决于浏览器和系统配置。
 2. 建立或复用连接
 
     HTTP/1.x、HTTP/2新建TCP连接时进行三次握手；HTTP/3使用QUIC握手。
 
-    >关闭TCP链接要「四次挥手」。
-
     - HTTPS还需要TLS握手；QUIC在建立连接时集成TLS 1.3握手。
 3. 浏览器发送HTTP请求，服务器响应
 
-    服务器端接受请求，根据路径参数、经过后端处理之后，把结果的数据返回浏览器。
+    服务端根据请求方法、路径等找到对应的处理逻辑，返回状态码、响应头和可选的响应体。浏览器收到 HTML 后就可以开始解析。
 
-- [HTTP缓存](#http缓存)
 - [页面解析渲染步骤](../前端内容/README.md#页面解析渲染步骤) -> [每一帧渲染流程](../HTML+CSS学习笔记/README.md#渲染性能rendering-performance)
 
 ### HTTP报文组成
@@ -211,7 +210,7 @@
 >    User-Agent: Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 5.1; .NET CLR 2.0.50727)
 >    Host: a.com
 >    Content-Length: 11
->    Pragma: no-cache
+>    Content-Type: application/json
 >
 >    {"info":""}
 >    ```
@@ -224,7 +223,7 @@
 >    Content-Type: application/json;charset=UTF-8
 >    Content-Length: 33
 >    Cache-Control: max-age=0
->    Proxy-Connection: Close
+>    Connection: close
 >
 >    {"errno":0,"errmsg":"","data":{}}
 >    ```
@@ -237,7 +236,7 @@
 
 1. GET：通常用来获取资源
 
-    向指定的资源发出「显示」请求。使用GET方法应该只用在读取数据，而不应当被用于产生「副作用」的操作中。
+    e.g. `GET /orders/42` 查看订单。浏览器可能预取链接，不要让 GET 触发取消订单、扣款等操作。
 
 ><details>
 ><summary>GET与POST区别</summary>
@@ -252,7 +251,7 @@
 >
 >        1. URL可以被收藏，在导航栏会被保留成历史记录
 >        2. 可以被HTTP缓存
->        3. 绝大部分HTML标签、CSS属性、等的地址只能是GET请求
+>        3. 加载 `<img src>`、CSS 背景图等资源通常用 GET
 >        4. 表单数据编码在查询字符串中
 >    2. POST
 >
@@ -262,39 +261,38 @@
 >        4. 通常直接发送请求体。`100 Continue`用于带`Expect: 100-continue`的协商，与POST方法没有固定对应关系
 >3. 安全性
 >
->    1. GET，参数在URL上暴露
->    2. POST，参数一般不在URL上暴露，而在请求消息主体中
+>    1. URL 里的参数可能出现在历史记录和访问日志中。GET 和 POST 的 URL 都能带查询参数。
+>    2. POST 能把表单数据放在请求体里，传输时仍要用 HTTPS。
 >4. 编码类型（`enctype`）
 >
 >    1. GET，`application/x-www-form-urlencoded`。非ASCII字符可以经过编码后提交。
 >    2. POST，表单支持`application/x-www-form-urlencoded`、`multipart/form-data`和`text/plain`，上传文件一般使用`multipart/form-data`。
->5. 语义
 ></details>
 
 2. POST：提交数据
 
-    向指定资源提交数据，请求服务器进行处理（如：提交表单或上传文件）。数据被包含在请求本文中。这个请求可能会创建新的资源或修改现有资源，或二者皆有。
-3. PUT：修改数据
+    把数据交给目标资源处理。e.g. `POST /orders` 提交订单，由服务端分配订单号。
+3. PUT：创建或替换指定资源
 
-    向指定资源位置上传最新内容（文件）。
-4. DELETE：删除资源（几乎用不到）
+    e.g. `PUT /drafts/42` 提交草稿 42 的完整内容。客户端已经知道要写入的地址。
+4. DELETE：删除指定资源
 
-    请求删除指定资源位置的内容。
+    e.g. `DELETE /drafts/42`。第一次返回 `204`，再删返回 `404`，两次之后草稿都已不存在，仍符合幂等语义。
 5. HEAD：获取资源的元信息
 
-    与GET方法一样，都是向服务器发出指定资源的请求。只不过服务器将不传回资源的本文部分。在不必传输全部内容的情况下，获取关于该资源的信息（HTTP响应头）。
-6. OPTIONS：列出可对资源实行的请求方法，用来跨域请求
+    类似 GET，但响应没有消息体。适合在下载前查看 `Content-Length`、`ETag` 等，服务端可省略只有生成正文时才能确定的字段。
+6. OPTIONS：查询通信选项
 
-    使服务器传回该资源所支持的所有HTTP请求方法。用「*」来替代资源名称，测试服务器功能是否正常运作。
+    `OPTIONS /orders` 针对一个资源，响应可用 `Allow` 列出支持的方法。`OPTIONS *` 针对整台服务器。[CORS 预检](#corscross-origin-resource-sharing跨域资源共享)也是 OPTIONS 的一种用法。
 7. TRACE：追踪请求-响应的传输路径
 
     回显服务器收到的请求，主要用于测试或诊断。
 8. CONNECT：建立连接隧道，用于代理服务器
 
-    HTTP/1.1协议中预留给能够将连接改为管道方式的代理服务器。通常用于SSL加密服务器的链接（经由非加密的HTTP代理服务器）。
+    e.g. 通过 HTTP 代理访问 HTTPS 网站时，客户端可先用 CONNECT 请代理建立到目标主机和端口的隧道，再通过隧道与目标站点进行 TLS 握手。
 9. PATCH：修改局部数据
 
-    用于将局部修改应用到资源。
+    e.g. 把草稿的标题设为「第一版」，重复设置结果一样。若操作是「在末尾追加一行」，重复执行就会多出一行。PATCH 本身不保证幂等。
 10. ~~LINK~~
 
     （已废弃）
@@ -317,6 +315,9 @@
     | POST | 不保证 | 否 | 可携带 |
     | PUT | 幂等 | 否 | 携带 |
     | DELETE | 幂等 | 否 | 一般不携带 |
+    | HEAD | 幂等 | 是 | 一般不携带 |
+    | OPTIONS | 幂等 | 是 | 可携带 |
+    | PATCH | 不保证 | 否 | 携带修改说明 |
 
 ### HTTP状态码（HTTP status codes）
 >来自：[维基百科：HTTP状态码](https://zh.wikipedia.org/wiki/HTTP状态码)、[MDN：HTTP 响应代码](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Status)。
@@ -419,15 +420,15 @@
 
         | 通用头部字段名 | 说明 |
         | :--- | :--- |
-        | [Cache-Control](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Reference/Headers/Cache-Control) | 控制缓存的行为<br>`no-store`：最严格，不允许任何缓存<br>`no-cache`：使用缓存前必须服务端验证（协商缓存）<br>`private`：禁止CDN、代理缓存<br>`public`：静态资源常用<br>`s-maxage`：仅用于共享缓存<br>`must-revalidate`若缓存过期则必须重新验证<br>`immutable`：有效期内不必重新验证 |
-        | Pragma | 仅有`Pragma: no-cache`一个值，与`Cache-Control: no-cache`效果一致，强制要求缓存服务器在返回缓存的版本之前将请求提交到源头服务器进行验证 |
+        | [Cache-Control](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Reference/Headers/Cache-Control) | 常见响应指令<br>`no-store` 不存这次响应<br>`no-cache` 可存，复用前必须成功验证<br>`private` 仅允许私有缓存存储<br>`public` 允许共享缓存存储<br>`max-age` 指定新鲜期（秒），`s-maxage` 只管共享缓存<br>`must-revalidate` 过期后须成功验证才能复用<br>`immutable` 表示新鲜期内内容不会变 |
+        | Pragma | `Pragma: no-cache` 是兼容 HTTP/1.0 缓存的旧请求写法，响应中不能靠它替代 `Cache-Control: no-cache` |
         | Connection | 逐跳头部（控制不再转发给代理的头部）、持久连接的管理 |
         | Date | 创建报文的日期时间 |
         | Trailer | 报文末端的头部一览 |
         | Transfer-Encoding | 指定报文主体的传输编码方式 |
         | Upgrade | 升级为其他协议 |
         | Via | 代理服务器的相关信息。若这个请求经过了多个代理层，则Via头部就会有多个网关信息 |
-        | Warning | 附加的警告信息 |
+        | ~~Warning~~ | 旧版的缓存警告字段，RFC 9111 已废弃 |
     2. 实体头部字段（entity）
 
         >同时适用于请求和响应，包含有关实体主体的更多信息。
@@ -437,11 +438,11 @@
         | Allow | 资源可支持的HTTP请求方法 |
         | Content-Encoding | 实体主体适用的编码方式（如：gzip） |
         | Content-Language | 实体主体的语言（自然语言） |
-        | Content-Length | 实体主体的大小（字节） |
-        | Content-Location | 替代对应资源的URI |
-        | Content-MD5 | 实体主体的报文摘要 |
+        | Content-Length | 内容长度，按字节计。HEAD 响应没有正文，仍可标出相应 GET 的内容长度 |
+        | Content-Location | 标识报文中这份表示的 URI，可与请求地址不同。它不指示重定向 |
+        | ~~Content-MD5~~ | 旧版的内容摘要字段，已从 HTTP 规范中移除 |
         | Content-Range | 实体主体的位置范围，表示传输的Body数据在整体资源块中的字节范围 |
-        | Content-Type | 实体主体的媒体类型（Multipurpose Internet Mail Extensions，MIME types）和编码格式。无论是前端还是后端发起，`Content-Type`必须要与传输的数据类型一一对应，否则解析失败 |
+        | Content-Type | 内容的媒体类型，可带参数。e.g. `text/html; charset=utf-8`。用浏览器的 `FormData` 上传文件时，让浏览器自动填入带 `boundary` 的 `multipart/form-data` |
         | Expires | 实体主体过期的日期时间 |
         | Last-Modified | 资源的最后修改日期时间 |
 
@@ -467,19 +468,19 @@
         | Proxy-Authorization | 代理服务器要求客户端的认证信息（令牌） |
         | Expect | 用于请求发送之前向服务器询问许可 |
         | From | 用户的电子邮箱地址 |
-        | Host | 请求资源的主机名（必须添加）。一般无法修改，由请求URL确定 |
-        | If-Match | 比较实体标记（ETag），相同则服务器接受请求 |
-        | If-None-Match | 比较实体标记（ETag），不同则服务器接受请求 |
+        | Host | HTTP/1.1 请求必须带主机名和可选的端口号。HTTP/2、HTTP/3 通常用 `:authority` |
+        | If-Match | 对 ETag 做强比较。e.g. 更新时带 `If-Match: "v1"`，若已被改到 `"v2"`，通常返回 `412` |
+        | If-None-Match | 对 ETag 做弱比较。匹配时，GET、HEAD 通常返回 `304`，其他方法返回 `412` |
         | If-Modified-Since | 比较资源的更新时间（Last-Modified），之后时间有更新则服务器接受请求 |
         | If-Unmodified-Since | 比较资源的更新时间（Last-Modified），之后时间没有更新则服务器接受请求 |
         | If-Range | 比较ETag或Last-Modified，相同则作为范围请求处理；反之，则返回全体资源 |
         | Range | 实体的字节范围请求。断点续传，它表示客户端请求资源的一部分时指定的请求字节范围 |
         | Max-Forwards | 最大传输逐跳数 |
-        | Referer | 发起请求的页面的上一个页面的URL |
+        | Referer | 请求的来源信息。受 `Referrer-Policy` 等限制，可能包含路径和查询参数，也可能只带源（协议、主机和端口），还可能省略 |
         | User-Agent | HTTP客户端程序的信息 |
-        | Cookie | 客户端存在的cookie（一次发送所有相关cookie） |
+        | Cookie | 客户端随本次请求发送的 cookie，受域名、路径、凭证模式等限制 |
 
-        >形如`If-xxx`这种样式的请求头部字段，都可称为条件请求。服务器接收到附带条件的请求后，只有判断指定条件为真时，才会执行请求。
+        >`If-Range` 有点特殊。条件不满足时，服务器忽略 `Range`，通常返回完整资源，客户端不能把这份响应直接追加到旧文件末尾。
     4. 响应头部字段（response）
 
         >包含有关响应的补充信息，如其位置或服务器本身（名称和版本等）的消息头。
@@ -487,121 +488,75 @@
         | 响应头部字段名 | 说明 |
         | :--- | :--- |
         | Accept-Ranges | 是否接受字节范围请求 |
-        | Age | 推算资源创建经过时间（秒） |
+        | Age | 缓存估算的响应年龄。自源站生成或上次验证该响应以来经过的秒数 |
         | ETag | 资源的匹配信息 |
-        | Location | 令客户端重定向至指定URI。302跳转时，Location为目标URL |
+        | Location | 结合状态码看。`201` 可标识新建资源的位置，`302` 指出临时跳转的地址 |
         | WWW-Authenticate | 服务器对客户端的认证信息。401 Unauthorized错误码返回时必须携带 |
         | Proxy-Authenticate | 代理服务器对客户端的认证信息 |
-        | Retry-After | 服务器升级时，客户端的请求会直接给予503(Service Unavailable)错误，通过在响应头里面加入Retry-After字段告知客户端何时服务可以恢复正常访问 |
+        | Retry-After | 建议等多久再请求，可写秒数或 HTTP 日期。常见于 `429`、`503` 等响应 |
         | Server | HTTP服务器的安装信息 |
-        | Vary | 代理服务器缓存的管理信息 |
-        | Set-Cookie | 服务端设置客户端cookie（一次可发送多个cookie） |
+        | Vary | 复用响应时还要匹配哪些请求头。e.g. `Vary: Accept-Language` 区分同一 URL 的不同语言版本 |
+        | Set-Cookie | 服务端要求客户端保存 cookie。一次设置多个时分别写多行 `Set-Cookie` |
         | Content-Security-Policy | 控制用户代理在一个页面上可以加载使用的资源 |
-4. 缓存、代理是否转发
+4. 代理会把头部原样转发吗？
 
     1. 逐跳（hop-by-hop）
 
-        只对单次转发有效，会因通过缓存或代理而不再转发。需提供`Connection`头部字段。
+        只作用于当前连接。HTTP/1.1 代理转发前，要移除收到的 `Connection` 以及它列出的字段。e.g. `Connection: keep-alive` 只管当前这一跳，代理到上游的连接另行管理。
 
-        `Connection`、`Keep-Alive`、`Proxy-Authenticate`、`Proxy-Authorization`、`Trailer`、`TE`、`Transfer-Encoding`、`Upgrade`
+        HTTP/2、HTTP/3 不能照搬 `Connection`、`Keep-Alive`、`Transfer-Encoding`、`Upgrade` 等字段。请求中的 `TE` 只允许取值 `trailers`。
     2. 端到端（end-to-end）
 
-        会转发给请求、响应对应的最终接收目标，且必须保存在由缓存生成的响应中。
-
-        除了上面8个。
+        供最终接收方使用。e.g. `Content-Type` 说明内容格式，`ETag` 标识版本。若中间节点转换了内容，还要按字段规则更新相应信息。
 
 ### HTTP缓存
 >参考：[浏览器缓存知识小结及应用](http://www.cnblogs.com/lyzg/p/5125934.html)。
 
 常见HTTP缓存主要存储GET响应。POST响应只有同时给出明确的新鲜期、且`Content-Location`等于请求目标URI时才可缓存，以供后续GET或HEAD使用。见[RFC 9110 §9.3.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.3)。
 
-1. 强缓存（本地缓存，Freshness）
+1. 强缓存（Freshness）
 
-    浏览器加载资源时，先根据这个资源之前响应头的`Expires`、`Cache-Control`判断它是否命中强缓存（判断是否到了过期时间）。
+    **缓存里有这份响应，能直接用吗？** 先看能不能存、是不是同一份，再看是否还新鲜、有没有要求重新验证。
 
-    1. 命中状态码：
+    1. **能不能存？** 响应带 `Cache-Control: no-store`，就不保存这次响应。`no-cache` 允许保存，但每次复用前都得验证。
+    2. **是不是同一份？** 即使都是 GET、URL 一样，也要看 `Vary`。e.g. 服务端按 `Accept-Language` 返回中英文两版，响应带 `Vary: Accept-Language`，就不能直接拿中文版响应英文请求。
+    3. **还新鲜吗？** 响应当前年龄小于新鲜期，且请求、响应都允许直接复用时，浏览器可直接读缓存。DevTools 里可能显示 `200 OK (from memory cache)`，这次没向服务器发请求。
 
-        `200 OK (from 某某 cache)`
+        1. `Expires` 给出过期的绝对时间。通常用它与响应头 `Date` 的差值计算新鲜期。
+        2. `Cache-Control: max-age=60` 表示新鲜期为 60 秒，优先于 `Expires`。共享缓存（如 CDN）还要优先看 `s-maxage`。
 
-        >Chrome的DevTools的Network会显示该资源的Request Headers：`Provisional headers are shown.`
-    2. 利用之前HTTP response header返回的`Expires`和`Cache-Control`
-
-        >响应含`Cache-Control: max-age`时忽略`Expires`；共享缓存优先使用`s-maxage`。
-
-        1. `Expires`：
-
-            绝对时间。HTTP/1.0提出。
-
-            1. 浏览器第一次跟服务器请求一个资源，服务器在返回这个资源的同时，会返回一系列响应头；
-
-                Expires响应头表示资源过期的绝对时间。
-            2. 浏览器在接收到这个资源后，会把这个资源连同所有响应头一起缓存下来；
-            3. 浏览器再请求这个资源时，先从缓存中寻找。找到这个资源后，拿出它的Expires跟当前的请求时间进行对比：
-
-                1. 若请求时间在Expires之前，命中缓存，返回`200 OK (from 某某 cache)`，从本地缓存中读取资源，不会发请求到服务器。
-                2. 若没有命中缓存，发请求到服务器，根据响应头更新这个资源的Expires。
-            >缺陷：受限于系统时间，若更改则会缓存失效；浏览器与服务端两端的实际时间不一致，可能会造成缓存混乱。
-        2. `Cache-Control`：
-
-            可用`max-age`指定新鲜期，单位为秒。HTTP/1.1提出。
-
-            1. 浏览器第一次跟服务器请求一个资源，服务器在返回这个资源的同时，会返回一系列响应头；
-
-                例如`Cache-Control: max-age=60`表示响应的新鲜期为60秒；共享缓存转发的`Age`也要计入响应年龄。
-            2. 浏览器在接收到这个资源后，会把这个资源连同所有响应头一起缓存下来；
-            3. 浏览器再请求这个资源时，先从缓存中寻找。找到这个资源后，比较响应当前年龄与`max-age`设定的新鲜期：
-
-                >若请求头设置`cache-control: max-age=0`，则忽略强缓存（本地缓存），直接进行协商缓存。
-
-                1. 若请求时间在过期时间之前，命中缓存，返回`200 OK (from 某某 cache)`，从本地缓存中读取资源，不会发请求到服务器。
-                2. 若没有命中缓存，发请求到服务器，根据响应头更新这个资源的Cache-Control。
+            >e.g. 浏览器收到 `max-age=60`、`Age: 50`。忽略传输耗时等因素，大约再过 **10 秒**就过期了。不是从收到响应起再算 60 秒。
 
     >建议：资源[配置超长时间的强缓存；采用文件内容哈希（如：MD5/SHA 系列摘要）作为缓存更新依据](https://github.com/fouber/blog/issues/6)，`.html`设置不缓存或协商缓存或超短时间强缓存。
 
     - 启发式缓存（Heuristic Freshness）
 
-        >只有在服务端没有返回明确的缓存策略时才会激活浏览器的启发式缓存策略。
-
-        若一个资源响应头未设置 ~~`Expires`~~、~~`Cache-Control`~~，但响应头有设置`Last-Modified`信息，则缓存可估算新鲜期；一种常见的启发式取值为`(响应头的Date - 响应头的Last-Modified) * 0.1`。
+        没有明确的新鲜期、响应又允许启发式缓存时，缓存可以自己估算。e.g. 有 `Last-Modified` 时，取 `(Date - Last-Modified) × 10%` 是一种常见做法，比例不固定。
 2. 协商缓存（Validation）
 
-    若没有命中强缓存，浏览器发送一个请求到服务器，服务端根据这个资源的`If-Modified-Since`（`Last-Modified`）、`If-None-Match`（`ETag`）判断它是否命中协商缓存（判断缓存资源和服务端资源是否一致）。
+    **过期了，能不能只问一下有没有变？** 有旧响应和可用的验证字段时，可以发条件请求。若本来就没有副本，或没有可用的验证字段，通常得重新下载。
 
-    1. 命中状态码：
+    1. `Last-Modified` 与 `If-Modified-Since`
 
-        `304 Not Modified`
-    2. 利用之前HTTP response header返回的`Last-Modified`、`ETag`作为HTTP request head发起的`If-Modified-Since`、`If-None-Match`
+        服务端用 `Last-Modified` 标出最后修改时间，精确到秒。浏览器下次验证时，把这个时间放在 `If-Modified-Since` 里。若此后没有修改，服务端可以返回 `304 Not Modified`。
+    2. `ETag` 与 `If-None-Match`
 
-        >请求包含`If-None-Match`时，服务器必须忽略`If-Modified-Since`，不能在ETag匹配后继续用修改时间否定缓存命中。见[RFC 9110 §13.1.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.3)。
+        `ETag` 是服务端给这份内容打的标记。强 `ETag`（如 `"v1"`）要求内容的字节一变，标记就得变。弱 `ETag`（如 `W/"v1"`）允许把语义相同的内容当成同一版。
 
-        1. `Last-Modified`与`If-Modified-Since`：
+        >e.g. 同一份 JSON 只改了缩进，强 `ETag` 要变，弱 `ETag` 可以不变。
 
-            绝对时间。服务器时间。秒级。
+        第一次下载页面，响应里有 `ETag: "v1"` 和 `Cache-Control: no-cache`。再次访问时，浏览器发出：
 
-            1. 浏览器第一次跟服务器请求一个资源，服务器在返回这个资源的同时，会返回一系列响应头；
+        ```http
+        GET /index.html HTTP/1.1
+        Host: example.com
+        If-None-Match: "v1"
+        ```
 
-                Last-Modified响应头表示这个资源在服务器上的最后修改时间。
-            2. 浏览器在接收到这个资源后，会把这个资源连同所有响应头一起缓存下来；
-            3. 浏览器再请求这个资源时，带上If-Modified-Since请求头（Last-Modified的值）；
-            4. 服务器收到资源请求时，拿If-Modified-Since和资源在服务器上最后修改时间进行对比：
+        1. 还是 `"v1"`，返回 `304 Not Modified`，不带正文。浏览器更新缓存中的相关响应头，沿用原来的正文。e.g. 原响应是 `200`，浏览器自动验证缓存时，Network 能看到 `304`，`fetch` 拿到的 `response.status` 仍可能是 `200`。
+        2. 已变成 `"v2"`，正常返回 `200 OK`、新正文和新 `ETag`。浏览器按这次的响应头决定是否缓存。
 
-                1. 若没有变化，命中缓存，返回`304 Not Modified`，但不返回资源内容。浏览器从本地缓存中读取资源。
-                2. 若没有命中缓存，则返回资源内容，根据响应头更新这个资源的Last-Modified。
-
-            >分布式部署，多台机器的Last-Modified必须保持一致。
-        2. `ETag`与`If-None-Match`：
-
-            1. 浏览器第一次跟服务器请求一个资源，服务器在返回这个资源的同时，会返回一系列响应头；
-
-                `ETag`可以理解为服务端给这份内容打的标记。强`ETag`（如`"v1"`）要求内容的字节一变，标记就得变。弱`ETag`（如`W/"v1"`）允许服务端把语义相同的内容当成同一版。
-
-                >e.g. 同一份JSON，只改了缩进，强`ETag`要变，弱`ETag`可以不变。
-            2. 浏览器在接收到这个资源后，会把这个资源连同所有响应头一起缓存下来；
-            3. 浏览器再请求这个资源时，带上If-None-Match请求头（ETag的值）；
-            4. 服务器收到资源请求时，拿If-None-Match和资源在服务器上生成新的ETag进行对比：
-
-                1. 若匹配，GET/HEAD请求的缓存校验命中，返回`304 Not Modified`，但不返回资源内容。浏览器从本地缓存中读取资源；此时忽略`If-Modified-Since`。
-                2. 若没有命中缓存，则返回资源内容，根据响应头更新这个资源的ETag。
+        >请求包含 `If-None-Match` 时，服务器必须忽略 `If-Modified-Since`。见[RFC 9110 §13.1.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.3)。
 
     - 用`Last-Modified`还是`ETag`？
 
@@ -610,29 +565,20 @@
 
             >多台机器部署同一个文件，若A、B机器各自生成的`ETag`不同，请求从A切到B就可能拿到`200`，白下了一遍。先看下同一份内容（相同编码）在各台机器上生成的标记是否一致。
 
-        2个响应头可以同时返回。浏览器下次校验时若2个条件都带上了，优先用`If-None-Match`，忽略`If-Modified-Since`。
+        两个响应头可以同时返回。
 
-- 强缓存与协商缓存的联系：
+- 刷新、后退时，怎么判断用了哪种缓存？
 
-    1. 相同：
+    在浏览器的 Network 面板里看同一个 URL。测试正常缓存时，先取消勾选 `Disable cache`。
 
-        1. 若命中，则都是从客户端缓存中加载资源，而不是从服务器加载资源数据。
-        2. 能否复用已存响应，还取决于请求方法、缓存指令及`Vary`等匹配条件。
-    2. 区别：
+    | 用户操作 | 常见表现 | 怎么确认 |
+    | :--- | :--- | :--- |
+    | 再次打开链接 | 直接复用仍新鲜的响应，或发请求验证 | 看是否显示 `from memory cache`、`from disk cache`，或出现带条件的请求 |
+    | 普通刷新 | 浏览器通常会重新验证主文档，子资源的处理可能不同 | 看有没有 `If-None-Match`、`If-Modified-Since`，响应是 `304` 还是 `200` |
+    | 强制刷新 | 通常绕过浏览器本地 HTTP 缓存重新请求 | 还可能经过 CDN，不能凭 `200` 认定已回源 |
+    | 前进、后退 | 可能从往返缓存（bfcache）恢复整个页面和 JS 状态 | 监听 `pageshow`，`event.persisted === true` 表示从缓存恢复页面 |
 
-        1. 强缓存不发请求到服务器，协商缓存会发请求到服务器。
-        2. 用户行为影响缓存使用情况
-
-            | 用户操作 | 强缓存 | 协商缓存 |
-            | :--- | :---: | :---: |
-            | 地址栏回车 | 有效 | 有效 |
-            | 页面链接跳转 | 有效 | 有效 |
-            | 新开窗口 | 有效 | 有效 |
-            | 前进、后退 | 有效 | 有效 |
-            | 刷新 | **无效❌** | 有效 |
-            | 强制刷新 | **无效❌** | **无效❌** |
-
-- webpack的分包机制，考虑代码更新频率和缓存的问题
+    >普通导航、刷新都可能受到浏览器实现、开发者工具设置和 Service Worker 的影响。用 webpack 分包时，可按代码更新频率拆分，减少每次更新需要重新下载的内容。发布时怎么让 HTML 引用到新资源，见[页面发布更新](../其他前端专项/页面发布更新/README.md)。
 
 ### 基于HTTP的功能追加的技术或协议
 1. AJAX
@@ -671,9 +617,7 @@
             加密和解密使用同一个密钥。通信双方需要安全地共享密钥，或通过密钥协商派生密钥，不必直接传输密钥本身。
         2. 非对称加密（Public-key cryptography，公开密钥加密）：
 
-            >处理速度较慢、安全性很高。
-
-            发送密文的一方使用对方的公开密钥进行加密，对方收到被加密信息后再使用自己的私有密钥进行解密。
+            公钥和私钥配对使用。具体用途看算法和协议，有的用于签名验证，有的用于密钥协商。
 
             ><details>
             ><summary>设计逻辑</summary>
@@ -687,36 +631,34 @@
             2. 常见的证书认证中，双方用 `(EC)DHE` 交换临时公钥，各自算出共享秘密。服务器用证书对应的私钥签名，客户端验证证书和签名，确认服务器身份。
             3. 双方结合共享秘密与握手上下文派生对称流量密钥，不会直接发送会话密钥。
             4. 后续通信使用对称密钥保护。TLS 1.3也支持PSK（预共享密钥）握手；历史静态RSA密钥传输已从TLS 1.3移除，不能把“公钥加密会话密钥”当作通用HTTPS流程。
-    2. 认证：公开密钥的证书。
+    2. **身份认证**。在常见的 HTTPS 网站中，客户端检查证书链、有效期、访问的主机名等，并验证服务端在握手中的签名。
+    3. **完整性保护**。TLS 1.3 用认证加密（AEAD）保护应用数据，接收方校验失败就拒绝该记录。
 
-        由发布机构CA保证。
-    3. 完整：附加MAC（Message Authentication Code）报文摘要判断是否遭到篡改。
-
-- 为什么不一直使用HTTPS
+- 部署 HTTPS 要考虑哪些成本？
 
     1. TLS 会增加握手、加解密和证书校验成本；现代硬件和协议优化后开销已大幅降低，但高并发场景仍需容量规划。
     2. 证书可免费获取（如 Let's Encrypt），但仍有申请、续期、部署、私钥保护等运维成本。
-- HTTPS也不一定安全，需要使用[HSTS](#http严格传输安全http-strict-transport-securityhsts)才能最大限度避免被劫持。
+- 用户从 HTTP 地址进入网站，怎么保护重定向前的第一次请求？见 [HSTS](#http严格传输安全http-strict-transport-securityhsts)。
 - 混用HTTPS与HTTP导致浏览器提示[`Mixed Content`](#mixed-content)。
 
 ### HTTP严格传输安全（HTTP strict transport security，HSTS）
 一套互联网安全策略机制，强制浏览器使用HTTPS与网站进行通信（避免：先发出HTTP请求再30x重定向为HTTPS），以减少会话劫持风险。
 
-1. 必要性：HTTPS也不够安全
+1. 为什么只做跳转还不够？
 
-    浏览器向网站发起一次HTTP请求，在得到一个要求重定向的响应后，发起一次30X重定向的HTTPS请求并得到最终的响应内容。在HTTP请求时，容易受到中间人攻击。
+    浏览器若先发 HTTP 请求，再按服务端的 `301` 跳转到 HTTPS，第一趟仍是明文。已记住 HSTS 策略的浏览器会在发出请求前改用 HTTPS。首次访问时若还没学到策略，又没有预加载记录，单靠响应头保护不了第一趟 HTTP 请求。
 2. 开启HSTS方法：当客户端通过HTTPS发出请求时，在服务器返回的HTTP响应头中包含`Strict-Transport-Security`。
 
     <details>
     <summary><code>Strict-Transport-Security: max-age=秒数[; includeSubDomains][; preload]</code></summary>
 
-    1. `max-age`（必选参数）：代表HSTS过期时间。
+    1. `max-age`（必选参数）指定浏览器记住策略的秒数。浏览器再次通过 HTTPS 收到该头时，会重新计算有效期。
     2. `includeSubDomains`（可选参数）：若包含它，则意味着当前域名及其子域名均开启HSTS保护。
-    3. `preload`（可选参数）：只有域名已加入到HSTS preload list时才需要使用到它。
+    3. `preload` 表示希望加入预加载列表。还要满足预加载要求并提交申请，光加这个字段不会自动入选。申请前确认所有子域都能持续提供 HTTPS。
     </details>
 3. 效果（在有效期内、或域名在HSTS preload list内）
 
-    1. 浏览器只能通过HTTPS发起相关域名（或包括子域名）的请求（若HTTP请求则会进行客户端内部307重定向为HTTPS请求）。
+    1. 浏览器会把适用的 HTTP 地址升级到 HTTPS。开发者工具里看到的 `307 Internal Redirect` 可能是浏览器内部处理，服务器没收到那次 HTTP 请求。
     2. 若浏览器发现当前连接不安全（网站证书有错误等），则显示错误，用户无法选择继续访问。
 4. [HSTS preload list（浏览器预置HSTS域名列表）](https://github.com/chromium/hstspreload.org)，包含的域名硬编码进浏览器从而对这些域名默认开启HSTS保护。
 
@@ -812,37 +754,37 @@
 ><details>
 ><summary>简单/非简单请求区分</summary>
 >
->- 同时满足以下两个条件为简单请求，否则为非简单请求：
+>- 看脚本指定的方法、请求头和请求体。以下条件都满足时，通常不用预检。
 >
->    1. 请求方法：
+>    1. 方法是 `HEAD`、`GET` 或 `POST`。
+>    2. 脚本设置的请求头都在 CORS 安全列表内，值也符合限制。浏览器自动添加的 `Origin` 等另算。
 >
->         `HEAD`或`GET`或`POST`。
->    2. 请求头仅包含（浏览器自动添加的其他请求头也可以是简单请求，如：`Origin`）：
+>        1. `Accept`、`Accept-Language`、`Content-Language`。
+>        2. `Content-Type` 的媒体类型限于 `application/x-www-form-urlencoded`、`multipart/form-data`、`text/plain`。
+>        3. `Range` 只指定一个有起点的字节范围，如 `bytes=0-499`。多段范围、`bytes=-500` 都不算。
 >
->         1. `Accept`
->         2. `Accept-Language`
->         3. `Content-Language`
->         4. `Content-Type`仅限于`application/x-www-form-urlencoded`或`multipart/form-data`或`text/plain`
+>        >只看字段名还不够。e.g. 单个安全列表请求头的值超过 128 字节，也会触发预检。
+>    3. XHR 没在 `xhr.upload` 上注册上传事件监听器，Fetch 没用 `ReadableStream` 做请求体。
 ></details>
 
 1. 简单请求（simple request）
 
     1. HTTP请求：
 
-        请求头需要：`Origin`（来自的域）。
+        浏览器在跨源请求里带上 `Origin`，说明请求来自哪个源。
     2. 响应：
 
         1. 允许跨域，则响应头包含：
 
-            1. `Access-Control-Allow-Origin`：值为请求头`Origin`的值或`*`，表明接受跨域请求
+            1. `Access-Control-Allow-Origin` 指定允许读取响应的源，或在不要求包含凭证时用 `*`。
 
-                >若请求的凭证模式为`include`，则`Access-Control-Allow-Origin`必须明确匹配请求的`Origin`，不能为`*`，且`Access-Control-Allow-Credentials`必须为`true`，否则脚本不能读取跨源响应。
+                >允许多个源？服务端先查允许列表，匹配才返回这一个源。响应随 `Origin` 变化时带上 `Vary: Origin`，避免缓存混用。
             2. `Access-Control-Allow-Credentials`：（可选）是否允许脚本读取携带凭证的跨源响应
 
                 >前端使用`xhr.withCredentials = true`或`fetch(url, { credentials: 'include', mode: 'cors' })`请求跨源API。cookie仍须符合目标域、路径、Secure、SameSite等规则：跨源不一定跨站，同站跨源请求也可携带`SameSite=Strict/Lax`的cookie；跨站fetch/XHR需要`SameSite=None; Secure`，且仍受浏览器第三方cookie策略限制。见[SameSite说明](https://web.dev/articles/samesite-cookies-explained)。
                 >
-                >若要让脚本读取带凭证的跨源响应，后台必须返回`Access-Control-Allow-Credentials: true`，且`Access-Control-Allow-Origin`明确匹配请求的`Origin`。简单请求可能在收到响应头前就已携带cookie发出；不返回这些响应头不能作为CSRF防护。见[Fetch规范](https://fetch.spec.whatwg.org/#cors-protocol-and-credentials)。
-            3. `Access-Control-Expose-Headers`：（可选）CORS响应默认可读取7个基本字段（`Cache-Control`、`Content-Language`、`Content-Length`、`Content-Type`、`Expires`、`Last-Modified`、`Pragma`），其他允许暴露的字段需在此指定
+                >若要让脚本读取带凭证的跨源响应，后台必须返回`Access-Control-Allow-Credentials: true`，且`Access-Control-Allow-Origin`明确匹配请求的`Origin`。简单请求可能在收到响应头前就已携带 cookie 发出。不能靠省略这些响应头防 CSRF。见[Fetch规范](https://fetch.spec.whatwg.org/#cors-protocol-and-credentials)。
+            3. `Access-Control-Expose-Headers`：（可选）CORS响应默认可读取7个基本字段（`Cache-Control`、`Content-Language`、`Content-Length`、`Content-Type`、`Expires`、`Last-Modified`、`Pragma`），其他允许暴露的字段需在此指定。`Set-Cookie` 即使列出来，前端 JS 也读不到
         2. 不允许跨域：
 
             Network里能看到 `200` 和响应数据，JS却读不到？先看 `Access-Control-Allow-Origin` 是否允许当前源。CORS检查失败，XHR会触发 `onerror`。
@@ -856,36 +798,38 @@
 
         1. 没有命中预检缓存时，浏览器发 `OPTIONS`。
 
-            请求头需要：`Origin`（来自的域）、`Access-Control-Request-Method`（需要进行跨域的请求方法）、`Access-Control-Request-Headers`（需要额外发送的头信息字段）。
+            请求头中，`Origin` 说明来源，`Access-Control-Request-Method` 说明实际请求的方法。有需要获准的请求头时，再用 `Access-Control-Request-Headers` 列出字段名。
         2. 响应：
 
             1. 允许跨域，则响应头包含：
 
-                1. `Access-Control-Allow-Origin`：值为请求头`Origin`的值或`*`，表明接受跨域请求
+                1. `Access-Control-Allow-Origin` 说明允许哪个源，取值规则同简单请求。
 
                     >若后续请求的凭证模式为`include`，则`Access-Control-Allow-Origin`必须明确匹配请求的`Origin`，不能为`*`，且`Access-Control-Allow-Credentials`必须为`true`。
-                2. `Access-Control-Allow-Methods`：服务器支持的所有跨域请求的请求方法
-                3. `Access-Control-Allow-Headers`：（若HTTP请求头有`Access-Control-Request-Headers`则必须）服务器支持的所有跨域请求的请求头字段，以`,`分割
+                2. `Access-Control-Allow-Methods` 列出允许跨源使用的方法。e.g. 实际请求是 `PUT`，就在这里允许 `PUT`
+                3. `Access-Control-Allow-Headers` 列出允许的请求头，多个字段用 `,` 分隔。若要发送 `Authorization`，须明确列出它，`*` 不能代替
                 4. `Access-Control-Allow-Credentials`：（可选）是否允许后续请求携带凭证并共享响应
 
                     >预检本身不带cookie。`include` 模式下，预检和实际响应都要返回第1、4项。预检通过才发实际请求，实际响应通过检查JS才能读。cookie仍受SameSite和第三方cookie策略限制。
-                5. `Access-Control-Max-Age`：（可选）本次预检请求的有效期，单位秒（-1：禁用预检缓存）
+                5. `Access-Control-Max-Age`（可选）指定预检结果可缓存多少秒，浏览器有各自的上限。设为 `0` 表示不复用本次预检结果
             2. 不允许跨域：
 
                 预检没通过，浏览器就不发实际请求，XHR触发 `onerror`。
-    2. 预检通过后，浏览器发送实际请求。满足预检缓存条件时，后续匹配的请求可省去预检；实际响应仍须通过CORS检查。
+    2. 预检通过后，浏览器发送实际请求。满足预检缓存条件时，后续匹配的请求可省去预检。实际响应仍须通过 CORS 检查。
+
+    >e.g. 两个跨源 POST 都没得到允许。发 `text/plain` 且符合简单请求条件，服务端可能已处理 POST，JS 却读不到响应。改发 `application/json`，若预检被拒，服务端只收到 OPTIONS。排查重复提交时，先看服务端记录，别把「读不到响应」当成「没有提交」。
 
 ---
 ### 服务端验证用户状态
-HTTP是无状态协议，通过session-cookie或token判断客户端的用户状态。
+HTTP 是无状态协议。用「客服导出订单」区分三个问题。
 
->1. 认证：输入密码，验证身份。
->2. 授权：资源所有者 赋予 用户，指定范围的资源操作权限。如：web服务器的session机制、web浏览器的cookie机制、颁发授权令牌（token）等都是一个授权的机制。
->3. 鉴权：鉴定（session/cookie/token）合法性、有效性。
+>1. **认证**　你是谁？e.g. 登录时验证密码或 Passkey。
+>2. **保持登录状态**　下次请求怎么认出你？e.g. 浏览器带上会话 cookie，服务端查到对应的用户。
+>3. **授权与权限校验**　你能导出这笔订单吗？即使会话有效，服务端也得检查当前用户是否有权导出、订单是否在可操作范围内。
 
 1. session-cookie
 
-    >**同源认证**（因为利用cookie）解决方案。
+    >常见于浏览器应用。cookie 按域名、路径等规则发送，同站的两个子域也可能跨源，见 [CORS](#corscross-origin-resource-sharing跨域资源共享)。
 
     1. session（会话）
 
@@ -910,30 +854,30 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
             匿名会话可以先有；一旦变成已登录用户，标识必须换新的。
 2. token（令牌）
 
-    >最简单的token组成：uid（用户唯一的身份标识）、time（当前时间的时间戳）、sign（签名，加盐后哈希）。
+    访问令牌（access token）是调用 API 时用的凭证。可以是一串由服务端查表识别的随机值，也可以是携带声明的自包含令牌。具体格式和校验规则由签发方与资源服务器约定。
 
-    调用API时带的**访问凭证**。也能和session一起用。e.g. 服务端验证第三方token，再给我签发本站的 `session_id`。
+    >e.g. 第三方登录完成后，应用核验身份，再给浏览器签发本站的 `session_id`。会话和令牌可以一起用。
 
     1. [OAuth（Open Authorization）](https://datatracker.ietf.org/doc/html/rfc6749)
 
         >行业标准**授权**协议。
 
-        主要用来授权**第三方应用**获取有限的网页权限。**登录平台**经过**用户**授权，为**第三方应用**颁发一个有时效性的token，**第三方应用**能够通过该token获取**登录平台**的部分资源。
+        e.g. 允许某个日历应用读取我的日程，但不允许修改。应用向授权服务器取得访问令牌，再用它调用资源服务器的 API。要让应用确认「我是谁」，可用下面[登录策略](#登录策略)中的 OIDC。
     2. [JWT（JSON Web Token）](https://datatracker.ietf.org/doc/html/rfc7519)
 
-        >**跨域认证**解决方案。
+        >JWT 是一种承载声明的令牌格式。能否跨源读取响应看 CORS，能否操作某条数据看服务端的权限校验。
 
-        JWT把用户声明等数据放在一段字符串里。服务端可以直接校验，少查一次会话。代价是发出去后，想改里面的权限、让它提前失效就麻烦了。
+        服务端验证签名及签发方、受众、有效期等声明后，可以使用令牌中可信的身份信息。若权限随时可能变化，还要考虑怎样让变更及时生效。
 
 - <details>
 
-    <summary>session、token对比：session和token的概念边界很模糊。<strong>用解析token的计算时间换取session的存储空间，从而减轻服务器的压力，减少频繁查询数据库session。</strong></summary>
+    <summary>服务端保存 session 和使用自包含 token，怎么选？</summary>
 
     1. session：
 
         session_id存储在客户端的cookie，session数据存储在服务端，存储开销随用户量增加而增大。
 
-        1. cookie的特性：http请求自动携带、同源同路径、未设置`HttpOnly`时JS可获取、容易受到CSRF攻击。登录会话cookie要设`HttpOnly`。
+        1. 浏览器按目标域名、路径、`Secure`、`SameSite` 和凭证模式等判断是否带 cookie。登录会话 cookie 要设 `HttpOnly`，限制脚本读取，服务端仍要防范 CSRF。
         2. session_id很短，请求响应体积小。
         3. （有状态）依赖服务端存储管理session（如：Redis），服务端方便删除、修改session。
     2. token：
@@ -1044,7 +988,7 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
         3. 同应用：Web 使用本 cookie；同产品 App 独立登录，会话存于系统安全存储。将 Web 的 session_id 注入 App 等同于会话转移。
         4. 不同应用：邻子域亦不得读取本 cookie；需免二次输入时使用单点登录。
         5. 同域名：会话仅属当前主机。子域复用不得仅靠扩大 `Domain`，应改用单点登录。
-        6. 不同域名：不适用；cookie 无法跨域传递。
+        6. 不同域名：两个不同的注册域不能直接共享这枚主机会话 cookie。
 2. 单点登录（Single Sign On，SSO）
 
     多个互信自有应用中，用户仅在登录系统认证一次；各应用仍各自签发会话，互不读取对方 cookie。
@@ -1061,16 +1005,16 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
     1. 首次登录（业务站 `https://a.com`，登录系统 `https://login.company.com`，跨域）
 
         1. 用户访问 `a.com`，无本域会话。
-        2. `a.com`后端为这次登录生成`state`、`nonce`和PKCE的`code_verifier`，写入本域短期HttpOnly cookie。再把`code_verifier`做SHA-256，将摘要的原始字节用无填充Base64URL编码，得到`code_challenge`。
+        2. `a.com` 后端为这次登录生成 `state`、`nonce` 和 PKCE 的 `code_verifier`，存在短期登录事务里。用本域的 `Secure`、`HttpOnly`、`SameSite=Lax` 会话 cookie 关联当前浏览器。再把`code_verifier`做SHA-256，将摘要的原始字节用无填充Base64URL编码，得到`code_challenge`。
         3. 浏览器顶层重定向至：
 
             `https://login.company.com/authorize?response_type=code&client_id=a&redirect_uri=https://a.com/callback&scope=openid&state=...&nonce=...&code_challenge=...&code_challenge_method=S256`
         4. 登录系统检查自身主机会话 cookie；缺失则展示登录页，以上文认证因子完成认证并写入 `login.company.com` 会话 cookie。认证仅发生在登录系统域。
         5. 登录系统确认用户可访问 `client_id=a`。自有应用可配置为跳过同意页。
-        6. 重定向回 `https://a.com/callback?code=一次性授权码&state=...`。回跳仅含授权码与 `state`，不含 session_id 或 access_token。
-        7. `a.com`后端核对`state`，再带着授权码、`code_verifier`和同一`redirect_uri`，向登录系统的token端点换取令牌。有后端密钥的机密客户端还要提交`client_secret`。这一步由服务端直连；换取成功后，授权码立即作废。
-        8. 登录系统返回`id_token`，也可能附带`access_token`、`refresh_token`。`a.com`按下面的检查表验证身份令牌；任何检查失败，都不能建立登录会话。
-        9. `a.com`按发行方与`sub`绑定本地用户，换发本域会话cookie；后续页面与接口使用这份本域会话。
+        6. 重定向回 `https://a.com/callback?code=一次性授权码&state=...`。成功回跳带一次性授权码和原样返回的 `state`，有的授权服务器还会带 `iss`。这里不传会话 ID 或访问令牌。
+        7. `a.com` 后端先核对回跳与当前浏览器的登录事务，检查 `state`、发行方和回调地址，再带授权码、`code_verifier` 和同一 `redirect_uri` 到预先配置的令牌端点换票。机密客户端还要按登记的方式认证自己。授权码只能用一次。
+        8. 本例用 OIDC 授权码流程。换票成功会返回 `id_token` 和 `access_token`，还可能有 `refresh_token`。`a.com` 按下面的检查表验证身份令牌。任何检查失败，都不能建立登录会话。
+        9. `a.com` 按发行方和 `sub` 关联本地用户，换发本域会话 cookie。后续页面与接口使用这份本域会话。
 
         校验`id_token`时，至少保留以下检查。完整规则见[OIDC身份令牌校验](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)。
 
@@ -1080,17 +1024,17 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
         | `iss`（发行方） | 必须是预期的登录系统 |
         | `exp`（过期时间） | 令牌仍在有效期内 |
         | `nonce`（本次认证的随机值） | 必须与本次登录事务保存的值一致 |
-        | `aud`（受众） | 字符串时等于自己的`client_id`；数组时包含自己的`client_id` |
-        | `azp`（获授权客户端） | 本例中`aud`为数组时，要求等于自己的`client_id` |
+        | `aud`（受众） | 字符串时等于自己的 `client_id`。数组时必须包含自己的 `client_id`，也不能有额外的不受信任的受众 |
+        | `azp`（获授权客户端） | 本例对多受众令牌要求有 `azp`。出现 `azp` 时，检查它等于自己的 `client_id` |
 
-        `state`用于关联回跳与本次登录请求；`nonce`用于关联身份令牌与本次认证；PKCE让换取授权码的人还必须持有`code_verifier`。三者作用不同，不能互相替代。
+        按顺序记。收到回跳先核对 `state`，确认对应哪次登录。拿授权码换票时，PKCE 要求出示 `code_verifier`。拿到身份令牌后再核对 `nonce`，确认对应这次认证。
     2. 第二应用免二次输入（`https://b.net`，不同应用、不同域名）
 
         1. `b.net` 无本域会话时，同流程重定向至登录系统。`client_id=b`，`redirect_uri` 为预先登记的 b 回调，不复用 a 的客户端。
-        2. 浏览器访问 `login.company.com` 时携带登录系统 `SameSite=Lax` 会话 cookie；已登录则跳过凭证输入。
+        2. 顶层 GET 跳转到 `login.company.com` 时，浏览器可以带上登录系统的 `SameSite=Lax` 会话 cookie。已有会话满足认证要求时，可省去再次输入凭证。
         3. 登录系统签发仅面向 b 的新授权码，回跳 `b.net`。
-        4. `b.net` 换票并确认 `aud` 为 b，签发本域会话。
-        5. `a.com` 与 `b.net` cookie 互不可见；面向 a 的令牌不得用作 b 的登录凭证。两侧仅共享登录系统中的 `sub`。
+        4. `b.net` 按首次登录的流程核对回跳、换票并校验身份令牌。`aud` 要包含 b，通过才签发本域会话。
+        5. **免输一次密码，共享的是什么？** 登录系统已有的认证状态。`a.com` 和 `b.net` 各有自己的会话，不能拿面向 a 的身份令牌登录 b。采用成对的主体标识（pairwise `sub`）时，不同 sector 下同一用户的 `sub` 也不同。
     3. 同域名另一应用（`app1.example.com` 与 `app2.example.com`）
 
         仍走上述跳转，登录系统部署于 `login.example.com`。三者同站，`SameSite=Lax` 会话 cookie 可在顶层跳转中携带。不得为省略跳转而让两应用直接共享同一会话 cookie。
@@ -1098,18 +1042,18 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
 
         1. 禁止在内嵌 WebView 打开登录页。使用系统浏览器或系统认证会话（iOS ASWebAuthenticationSession、Android Custom Tabs）访问同一 authorize 端点。原生客户端单独登记 `client_id`，回调为已登记的私有 scheme 或 HTTPS 通用链接。见 [RFC 8252](https://datatracker.ietf.org/doc/html/rfc8252)。
         2. 系统浏览器已有登录系统会话时可免输密码。凭证留在系统浏览器，App 不可读取。
-        3. 公开客户端不持有 `client_secret`，换票仅依赖 PKCE。本端会话存于系统安全存储。
+        3. 公开客户端不能靠写进安装包的 `client_secret` 证明身份。授权码配合 PKCE 使用，回跳和令牌照常校验。本端凭证存于系统安全存储。
         4. App 登录不使同设备浏览器或其他端自动登录。
     5. 静默登录与登出
 
-        1. 第二应用可带 `prompt=none`：有会话则直接回授权码，否则返回 `login_required`，再发起交互式跳转。将 `prompt=none` 置于隐藏 iframe 依赖第三方 cookie，在 Safari 等环境会失败，默认使用顶层跳转。
+        1. 第二应用可带 `prompt=none`，要求登录系统不展示交互界面。有会话也可能需要选账号或同意授权。若收到 `login_required`、`account_selection_required`、`consent_required` 等错误，改走交互式登录。隐藏 iframe 可能受第三方 cookie 限制，优先考虑顶层跳转。
         2. 只退出`a.com`时，登录系统的会话可能仍在。再次访问`a.com`，用户可能无需输入凭证就重新进入；这并不等于已经全局退出。
         3. 退出登录系统，各应用的本地会话还在。要马上退出，就通知各应用注销会话。通知失败，靠较短的本地会话有效期兜底。
     6. 接入边界
 
         1. 登录系统：独立部署；会话 cookie 仅属其主机；按 `client_id` 签发授权码，并公布校验 `id_token` 的公钥。
         2. 三方系统：不适用「自有应用免同意」；三方须单独注册客户端，见下一节。
-        3. 同应用：各端各自走授权码流程，共享同一 `sub`，各持一份会话。
+        3. 同应用：各端各自走授权码流程、建立会话。跨端如何关联账号，先核对发行方给出的标识范围。
         4. 不同应用：一应用一 `client_id`、一精确回调、一本域会话；不共用客户端与令牌。
         5. 同域名：跳转流程与跨域相同；仅「本属同一站点」时可用父域 cookie 捷径。
         6. 不同域名：顶层跳转至登录系统，回传一次性授权码；禁止将长期令牌放入回跳 URL。
@@ -1123,8 +1067,8 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
 
         1. 三方单独注册 `client_id`、精确 `redirect_uri`、允许的 `scope`，不与自有应用共用客户端。有后端者为机密客户端，`client_secret` 仅存于其服务端；纯前端与原生 App 为公开客户端，仅使用 PKCE，禁止将 secret 写入安装包。
         2. 三方将浏览器顶层重定向至本方 authorize 端点；用户在本方域名认证。
-        3. 本方展示同意页（列出拟授予的 `scope`）；用户同意后重定向至已登记回调，仅携带一次性授权码与 `state`。
-        4. 三方服务端以授权码换取 access_token。若需认人，本方同时签发 `id_token`；三方按 OIDC 校验 `iss`、`aud`、`exp`、签名、`nonce`，以 `sub` 绑定本地用户后签发自身会话。
+        3. 本方展示同意页，列出拟授予的 `scope`。用户同意后重定向到已登记的回调地址，返回一次性授权码、原 `state` 等参数。
+        4. 三方先检查回跳，再用授权码换取 `access_token`。若走 OIDC，还会拿到 `id_token`。按前面的检查表校验后，以 `iss` 和 `sub` 关联本地用户，再签发自己的会话。
         5. 三方以 access_token 调用本方资源服务器；资源服务器验证签名，或向授权服务器查询令牌状态（内省），并核对有效期、`aud`、`scope`。`aud` 不符则拒绝。
         6. 授权码和refresh_token由授权服务器保存或跟踪，至少保存哈希与轮换代次，以便作废。refresh_token只放在三方后端；使用后作废旧值并换发新值。若旧值再次出现，作废整条令牌链。
 
@@ -1148,17 +1092,18 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
 
         1. 在对方平台登记应用，获取客户端标识；后端密钥仅存本方服务端。回调地址为本方登录系统 URI，预先登记。
         2. 业务应用先重定向至登录系统，携带自身 `client_id`、精确 `redirect_uri`、`state`、`nonce`、PKCE。登录系统将该授权请求存入短期会话，再展示三方选择。
-        3. 登录系统生成面向三方的 `state`（及对方支持时的 PKCE），记录预期发行方，顶层重定向至对方授权端点。
-        4. 用户在对方域名完成认证与同意。对方回跳本方登录系统回调，仅带一次性授权码；拒绝授权则无码，登录系统结束流程，不建会话、不向业务应用发码。
-        5. 登录系统换票并核对面向三方的 `state`。多 IdP 共用回调时，仅使用事务中记录的发行方换票。OIDC 发行方（Apple、Google、支持 OIDC 的企业 IdP）校验 `id_token`；微信等 OAuth 接口则以 access_token 换取用户标识。
-        6. 以「发行方 + 对方稳定用户 ID」查找绑定；命中则登录对应用户，未命中则进入绑定或注册。禁止按昵称、头像、邮箱展示名合并账号。
-        7. 登录系统在自身主机写入会话，再按已保存的业务授权请求（`client_id`、`redirect_uri`）继续签发一次性授权码。三方令牌留存于登录系统，不交业务应用。
+        3. 登录系统为这次三方授权另生成 `state`，和当前浏览器、预期发行方、回调地址一起保存。OIDC 流程另带 `nonce`，支持 PKCE 时也启用。顶层重定向到对方授权端点。
+        4. 对方回跳本方登录系统。先核对返回的 `state` 和面向三方的这次事务，别拿业务应用那一层的 `state` 来比。拒绝授权、缺少 `code` 或校验失败就结束，不建会话、不向业务应用发码。
+        5. **换票前先确认回跳来自哪家。** 接多家 IdP 时，可核对授权响应中的 `iss` 与预期发行方是否一致。若不支持返回 `iss`，就给各发行方分别登记不同的回调 URI，检查收到响应的地址是否和这次事务匹配。不匹配就停。通过后只向预先配置的对应令牌端点换票。
+        6. OIDC 流程校验 `id_token`。微信等按平台的[网页授权流程](../其他前端专项/微信生态相关/README.md#微信内访问第三方页面的网页授权)取得用户标识。
+        7. 以「发行方 + 对方稳定用户 ID」查找绑定；命中则登录对应用户，未命中则进入绑定或注册。禁止按昵称、头像、邮箱展示名合并账号。
+        8. 登录系统在自身主机写入会话，再按已保存的业务授权请求（`client_id`、`redirect_uri`）继续签发一次性授权码。三方令牌留存于登录系统，不交业务应用。
     2. 绑定标识
 
-        1. 微信开放平台（同账号下的网站扫码、移动应用、小程序）：绑定 `unionid`。`openid` 仅在单一 AppID 内稳定。
+        1. 微信开放平台（同账号下的网站扫码、移动应用、小程序）：两端都取得 `unionid` 时，可以据此关联。只有 `openid` 时和 `AppID` 一起用。
         2. 公众号网页授权（微信内置浏览器）：先得该公众号 `openid`。公众号绑定至同一开放平台账号后，授权结果才含 `unionid`，方可与开放平台下其他应用对齐同一用户。
-        3. Apple：绑定身份令牌中的 `sub`。邮箱可能为中继地址，且常仅首次授权返回，不得作主键。
-        4. Google 等 OIDC：绑定 `id_token` 的 `sub`；不信任前端自报用户资料。
+        3. Apple：校验身份令牌后用 `iss` 和 `sub` 识别用户。邮箱可能是中继地址，不用它做账号主键。
+        4. Google 等 OIDC：绑定已校验的 `id_token` 中的 `iss` 和 `sub`，不信任前端自报的用户资料。
         5. 企业微信、飞书、钉钉：按应用类型选择绑定键。属企业内身份，非个人微信。
 
             1. 企业自建且可获取租户员工标识：企业微信 / 钉钉绑定 `userid`，飞书绑定 `user_id`。飞书 `user_id` 仅自建应用申请「获取用户 User ID」后可得；管理员可将其设为工号或邮箱前缀。离职再入职若复用同一值，会接管本地账号，须核对在职状态。
@@ -1257,10 +1202,7 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
         >3. 一天的请求量没变，原来分批发的请求现在一起到，瞬时QPS会升高。
         >4. 并发流开得越多，每个流分到的带宽和服务端资源可能越少，同时发也可能一起超时。
     3. **压缩HTTP headers**。因为HTTP头在一系列请求中常常是相似的，其移除了重复和传输重复数据的成本。
-    4. 其曾允许服务器通过**服务器推送**提前发送资源；该能力已从多数主流浏览器引擎移除，通常改用 `preload`、`preconnect`、`103 Early Hints` 等机制。
-
-- HTTPS
-- CORS、CSP
+    4. HTTP/2 支持**服务器推送**，浏览器支持有限。网页要提前加载资源，通常用 `preload`、`preconnect`、`103 Early Hints` 等机制。
 
 3. [HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112.html)：标准化的协议
 
@@ -1360,20 +1302,13 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
         只能传HTML文件。一旦出现问题，也只能返回包含问题描述的HTML文件。
 
 ### 其他网络概念
-1. URI = URL + URN
+1. URI、URL、URN
 
-    1. URI（Uniform Resource Identifier，统一资源标志符）
+    1. URI（Uniform Resource Identifier，统一资源标识符）标识资源。一个 URI 可以用来定位资源、给资源命名，也可以兼有两种作用。
+    2. URL（Uniform Resource Locator，统一资源定位符）还说明如何找到资源。e.g. 浏览器地址栏里的 HTTPS 地址。
+    3. URN（Uniform Resource Name，统一资源名称）用 `urn:` 方案给资源命名。e.g. `urn:isbn:9780306406157` 标识一个图书版本，不指定从哪台服务器下载。
 
-        标识一个资源。
-    2. URL（Uniform Resource Locator，统一资源定位符）
-
-        提供找到一个资源的地址。
-
-    - URN（Uniform Resource Name，统一资源名称）
-
-        （已不推荐使用）
-
-    URI（URL）的结构：`scheme` `://` [`user:passwd@`] `host` [`:port`] `/path` [`?query`] [`#fragment`]
+    常见 HTTP URL 的结构是 `scheme://host[:port]/path[?query][#fragment]`。这里的方括号表示可选部分。
 
     >URL的锚点（`#fragment`）不会作为HTTP请求目标发送，但不能防止中间人攻击。HTTP页面仍可被篡改，注入的脚本可以读取[`location.hash`](https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-location-hash)并外传，因此仍需HTTPS保护页面与通信。
 2. 协议（protocol）：
@@ -1393,17 +1328,19 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
 
         - 正向、反向代理：
 
-            1. 正向代理：客户端的代理，proxy和client同属一个LAN，对server透明。
-            2. 反向代理：服务端的代理，proxy和server同属一个LAN，对client透明。
+            1. **正向代理**替客户端访问目标服务器。e.g. 浏览器配置代理后，由代理代为访问网站。
+            2. **反向代理**替后端服务接收请求。e.g. 用户访问网站，Nginx 按路径把请求转给不同的应用实例。
 
-            ![正向、方向代理图](./images/4.png)
+            >看代理代表哪一方，跟它们是否在同一局域网无关。
+
+            ![正向、反向代理图](./images/4.png)
     2. 网关（gateway）
 
         1. 转发其他服务器通信数据的服务器，接收从客户端发送来的请求时，就像本身拥有资源的源服务器一样处理请求。
         2. 把一种协议转成另一种协议的设备。如：语音网关。
     3. 隧道
 
-        在相隔甚远的客户端和服务器两者之间进行中转，使双方保持安全连接的应用程序。
+        隧道建立后，中间节点在两端之间转发字节。隧道本身不保证加密，e.g. HTTPS 经 HTTP 代理建立 CONNECT 隧道后，仍由 TLS 保护通信。
 4. CDN（Content Delivery Network，内容分发网络）
 
     e.g. 上海的用户请求一张图，先由合适的CDN节点响应。节点缓存命中就直接返回，没缓存或需要重新验证时再去源站取，叫**回源**。
@@ -1427,19 +1364,16 @@ HTTP是无状态协议，通过session-cookie或token判断客户端的用户状
     >`ping` 通常发ICMP回显请求。能ping通，只说明收到了回显应答，不能据此判断某个TCP或UDP端口可用。
 
 ### 特殊的IP地址
-1. `127.x.x.x`
+1. `127.0.0.0/8`（环回地址）
 
-    本地环回地址，主要用于测试或网络管理/路由更新，比物理接口稳定。
+    常用 `127.0.0.1` 访问本机服务。流量留在本机。IPv6 的环回地址是 `::1`。
+2. `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`（私网地址）
 
-    - `127.0.0.1`
+    公网不直接路由这些地址。家里的电脑拿到 `192.168.1.10`，仍可以通过路由器做地址转换（NAT）访问外网。注意 `172` 开头的这一段只从 `172.16.0.0` 到 `172.31.255.255`。
+3. `255.255.255.255`（受限广播地址）
 
-        只要使用这个地址发送数据，则数据包不会出现在网络传输过程中。
-2. `10.x.x.x`、`172.16.x.x～172.31.x.x`、`192.168.x.x`
+    广播给本地网络，路由器不转发。e.g. 客户端还没有 IP 地址时，可从 `0.0.0.0` 向它广播 DHCP Discover，寻找 DHCP 服务器。
+4. `0.0.0.0` 要看用在哪
 
-    私网地址，不与外网相连。
-3. `255.255.255.255`
-
-    广播地址（向网关获取本机IP地址）。
-4. `0.0.0.0`
-
-    源IP地址，发生在当设备启动时但又不知道自己IP地址的情况下。路由表中无法查询的包都将送至全零网络的路由。
+    1. 服务监听 `0.0.0.0:8080`，通常表示在本机所有 IPv4 接口上监听 8080 端口。局域网中的手机要访问它，填电脑的局域网 IP，还要看防火墙是否放行。
+    2. 路由表中的 `0.0.0.0/0` 是 IPv4 默认路由。没有更具体的匹配路由时才用它。

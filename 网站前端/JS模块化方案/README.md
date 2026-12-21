@@ -10,9 +10,9 @@
 ### CommonJS规范
 >参考：[阮一峰：require() 源码解读](http://www.ruanyifeng.com/blog/2015/05/require.html)、[Node.js：Modules (CommonJS)](https://nodejs.org/api/modules.html)、[阮一峰：JavaScript 模块的循环加载](http://www.ruanyifeng.com/blog/2015/11/circular-dependency.html)。
 
-一个模块就是一个Node.js文件。
+这里以 Node.js 为例。每个 CommonJS 文件是一个独立的模块。
 
->`node 文件名` 启动的入口是主模块，负责调度其他模块。按包加载时还可能用到 `package.json` 的 `main`。
+>`node 文件名` 启动的入口是主模块。按包名加载时，`package.json` 的 `exports` 优先于 `main`。
 
 - 概述（可对比ES6 Module）
 
@@ -36,31 +36,32 @@
                 <summary>e.g.</summary>
 
                 ```js
-                // 按①②③④⑤⑥的顺序执行
+                // index.cjs
+                console.log('①')
+                const a = require('./a.cjs')
+                console.log('⑥', a.value) // 2
+                ```
 
+                ```js
+                // a.cjs
+                exports.value = 1
+                console.log('②')
+                require('./b.cjs')
+                exports.value = 2
+                console.log('⑤')
+                ```
 
-                // 入口
-                ... // ①
-                require('a模块'); // ②③④⑤执行后，②⑤导出a模块的内容2
-                ... // ⑥
-
-
-                // a模块
-                ... // ②
-                require('b模块'); // ③④执行后，③④导出b模块的内容
-                ... // ⑤
-
-
-                // b模块
-                ... // ③
-                require('a模块'); // ②导出a模块的内容1（因为a模块已经被引用过，所以直接使用a已经导出的内容，而不继续执行a的剩余代码）
-                ... // ④
+                ```js
+                // b.cjs
+                console.log('③')
+                const a = require('./a.cjs')
+                console.log('④', a.value) // 1，此时 a.cjs 还没执行到⑤
                 ```
                 </details>
         3. 没手动导出时，模块正常执行一次，`require` 返回默认的 `{}`。
     4. `require(a)` 拿到的是当时的 `module.exports`，遵循 JS 的[值传递](../JS学习笔记/README.md#内存机制)。用 `const` 或 `let` 接收即可（也可以用 `var`）。
 
-        - 导出对象时，各模块拿到同一个对象。改属性，大家都看得到。
+        - 解析到同一个缓存项、导出的对象没换时，各模块拿到同一个对象。改属性，大家都看得到。
         - 模块内给局部变量重新赋值，不会改掉之前导出的值。换掉整个 `module.exports`，先前的调用者也还拿着旧值，之后 `require` 才拿到新值。
 
         ><details>
@@ -78,10 +79,10 @@
         >}
         >// 导出的是module.exports
         >// `module.exports = xx`或`module.exports.a = xx`都是值传递
-        >module.exports = { // 值传递：对象内存地址
+        >module.exports = {
         >  a,   // 值传递：1
-        >  b,   // 值传递：b的内存地址
-        >  add  // 值传递：add的内存地址
+        >  b,   // 和模块内的 b 指向同一个对象
+        >  add  // 同一个函数
         >};
         >
         >
@@ -98,10 +99,10 @@
         ></details>
     5. CommonJS 每个模块只导出一个值。想同时导出多个方法，可以把它们放在同一个对象上。
     6. 顶层 `this` 指向初始的 `module.exports`，重新赋值也不跟着变。
-    7. Node.js 20.19 和 22.12 起，各版本线默认允许 `require()` 加载同步 ES 模块。依赖链有顶层 `await`，改用 `import()`。两种模块在初始化时互相加载，形成即时循环会报 `ERR_REQUIRE_CYCLE_MODULE`。可把环里的 `require()` 推迟到初始化后。[Node.js 模块加载](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require) · [循环加载错误](https://nodejs.org/api/errors.html#err_require_cycle_module)
+    7. Node.js 20.19 和 22.12 起，相应版本线默认允许 `require()` 加载同步 ES 模块。通常返回模块命名空间对象，默认导出在 `.default` 上。依赖链有顶层 `await`，改用 `import()`。两种模块在初始化时互相加载，形成即时循环会报 `ERR_REQUIRE_CYCLE_MODULE`。可把环里的 `require()` 推迟到初始化后。[Node.js 模块加载](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require) · [循环加载错误](https://nodejs.org/api/errors.html#err_require_cycle_module)
 1. `module.exports`
 
-    模块提供使用的`exports`值。
+    当前模块对外提供的值，最初是一个空对象。
 
     - 允许用两种方式为导出赋值：
 
@@ -116,20 +117,20 @@
         >    exports = {}    // 或 module.exports = {}
         >    console.log(module.exports, exports, module.exports === exports)  // => {} {} false
         >    ```
-        >-  原理：Node.js在运行时为每个模块创建一个包装函数（自执行匿名函数，作用域隔离）：
+        >-  Node.js 在运行时用函数包装 CommonJS 模块，每个模块有自己的作用域。可以把它理解成下面这样。
         >
         >    ```js
         >    // 参数会设置好引用关系，如：exports = module.exports
         >
         >    (function(exports, require, module, __filename, __dirname) {   // 因此模块内可以直接使用这5个变量
         >      // 模块逻辑...
-        >    })(相关参数)
+        >    }).call(module.exports, module.exports, require, module, __filename, __dirname)
         >
         >    // 最后模块导出：return module.exports
         >    ```
 2. `require(X)`
 
-    加载模块。读取并执行一个JS文件（`.js`后缀可以省略），返回该模块的`module.exports`值（没有导出内容则为`{}`）。
+    首次加载 CommonJS 文件时读取并执行代码，返回 `module.exports`。本地 `.js` 文件可以省略后缀，`.cjs` 文件要写全后缀。
 
     >1. 被引入的内容就可以被各种解构。
     >2. 文件名大小写要对。开发机可能不区分大小写，上线后就找不到文件。
@@ -155,12 +156,12 @@
 
             >e.g. `require('http')`、`require('node:http')`
 
-            Node.js ≥ v16.0.0 可加 `node:` 前缀加载核心模块，绕过 `require` 缓存。无需前缀的核心模块见 `require('node:module').builtinModules`。
-        3. 若 X 不带路径且不是核心模块，则
+            Node.js 14.18.0 和 16.0.0 起，`require` 支持 `node:` 前缀，能绕过 `require.cache`。有些内置模块必须带前缀，如 `node:test`。
+        3. 若 X 是包名或包的子路径，如 `bar`、`foo/bar`，则
 
-            >当作安装在本地的模块。
+            >先看是否为包的自引用。`#` 开头的内部路径另按当前包的 `imports` 解析。
 
-            从调用模块所在目录往上找 `node_modules/X`。每层都先按文件、再按目录尝试，找到就停，最远到根目录。
+            通常从调用模块所在目录逐层往上找 `node_modules`。目标包声明了 `exports`，就按它查找入口或子路径。没公开的子路径即使文件存在，也可能报 `ERR_PACKAGE_PATH_NOT_EXPORTED`。下面以没有 `exports`、未设置额外搜索路径为例。
 
             ><details>
             ><summary>e.g.</summary>
@@ -224,8 +225,8 @@
         // 返回查找到的最终文件路径
         function resolveFileName(filename, dirname) {
           const r = path.resolve(dirname, filename);
-          // 文件路径是否存在，如果不存在，尝试添加 .js、.json 等后缀
-          const isExists = fs.existsSync(r);
+          // 只取文件。若 r 是目录，仍要继续尝试同名的 .js、.json 文件
+          const isExists = fs.statSync(r, { throwIfNoEntry: false })?.isFile();
           if (isExists) {
             return r;
           } else {
@@ -233,7 +234,7 @@
             for (let i = 0; i < keys.length; i++) {
               const ext = keys[i];
               const tryFileName = r + ext;
-              if (fs.existsSync(tryFileName)) {
+              if (fs.statSync(tryFileName, { throwIfNoEntry: false })?.isFile()) {
                 return tryFileName;
               }
             }
@@ -248,7 +249,7 @@
           Module._extensions[extname](module); // 不同后缀执行不同的加载逻辑
         }
 
-        // Node.js在运行时为每个模块创建一个包装函数（自执行匿名函数，作用域隔离）
+        // 用函数包装 CommonJS 源码，调用时传入模块自己的局部变量
         const wrapper = [
           "(function(exports, require, module, __filename, __dirname) {",
           "\n})",
@@ -308,12 +309,12 @@
         1. `module.id`：模块的识别符，通常是带有绝对路径的模块文件名。
         2. `module.filename`：模块的文件名，带有绝对路径。
         3. `module.loaded`：返回一个布尔值，表示模块是否已经完成加载。
-        4. `module.parent`：返回一个对象，表示调用该模块的模块。
-        5. `module.children`：返回一个数组，表示该模块要用到的其他模块。
+        4. `module.parent`（已废弃）：首次 `require` 当前模块的模块。入口模块为 `null`，由其他方式加载时还可能是 `undefined`。
+        5. `module.children`：当前模块直接 `require` 的模块对象组成的数组。
         6. `module.exports`：表示模块对外输出的值。
         7. `module.paths`：返回一个数组，模块文件默认搜索目录（`某某/node_modules/`）。
 
-    >所有模块都是Node.js内部`Module`构建函数的实例。
+    >这里的 `module` 是 Node.js 的 CommonJS `Module` 实例。
 
 ### ES6 Module
 >参考：[阮一峰：Module 的语法](http://es6.ruanyifeng.com/#docs/module)、[阮一峰：Module 的加载实现](http://es6.ruanyifeng.com/#docs/module-loader)。
@@ -324,12 +325,12 @@
 
 - 概述（可对比CommonJS）
 
-    1. 预编译阶段进行模块加载（静态分析）：确定模块的依赖关系、输入和输出的变量。
+    1. 根据静态 `import`、`export` 可以在执行模块代码前确定依赖关系、导入名和导出名。
 
         静态 `import` 和 `export` 只能写在模块顶层，写进 `if` 等语句块会报错。
 
         ><details>
-        ><summary>预编译阶段无法解析<del>块级作用域</del>、<del>表达式</del>、<del>变量</del></summary>
+        ><summary>静态 import 的位置、名称和模块路径都有语法限制</summary>
         >
         >```js
         >// 报错（块级作用域）
@@ -348,49 +349,48 @@
         >```
         ></details>
 
-        - **动态引入**可以在非模块顶层进行`import()`（返回Promise实例）
+        - **动态引入**可以写在函数或 `if` 里，路径也可以是表达式。e.g. `const mod = await import(path)`，`import()` 返回的 Promise 成功时得到模块命名空间对象。
     2. 有自己单独作用域，不污染全局作用域，必须`export`才能输出给其他模块。在[严格模式](../前端内容/标准库文档.md#严格模式)下运行。
 
         >不推荐`window.属性`。
     3. 模块的加载逻辑：
 
         1. 静态导入先链接，再执行。没有循环和顶层 `await` 时，按源码里的导入顺序深度优先查找，先跑依赖，再跑引用它的模块。执行到 `import` 那一行时，依赖已经跑过了。
-        2. 一个模块仅能执行一次，无论被多少模块引入。模块引用只是获得其他模块的引用地址。
+        2. 同一个模块实例只执行一次。Node.js 按 URL 缓存 ES 模块，`import './a.mjs?x=1'` 和 `import './a.mjs?x=2'` 会让同一文件执行两次。
         3. 「循环加载」（circular dependency）：
 
-            1. 「循环加载」时忽略之前已经被依赖过的模块，最后加载最先出现的「循环加载」的模块。
+            1. 沿依赖关系往下找，遇到正在处理的模块时不再重复进入，依次执行并返回。
 
                 ><details>
                 ><summary>e.g. 依赖顺序 <code>入口 → a → b → a</code>，同步执行顺序 <code>b → a → 入口</code>。</summary>
                 >
                 >e.g.
                 >```js
-                >// 按①②③④⑤⑥的顺序执行
+                >// index.mjs
+                >console.log('⑤')
+                >import './a.mjs'
+                >console.log('⑥')
+                >```
                 >
+                >```js
+                >// a.mjs
+                >console.log('③')
+                >import './b.mjs'
+                >console.log('④')
+                >```
                 >
-                >// 入口
-                >... // ⑤
-                >import 'a模块'; // ①②③④执行后，③④导出的内容
-                >... // ⑥
-                >
-                >
-                >// a模块
-                >... // ③
-                >import 'b模块'; // ①②执行后，①②导出的内容
-                >... // ④
-                >
-                >
-                >// b模块
-                >... // ①
-                >import 'a模块'; // a模块尚未执行，导出绑定已建立
-                >... // ②
+                >```js
+                >// b.mjs
+                >console.log('①')
+                >import './a.mjs' // a.mjs 尚未执行，但不会再次进入
+                >console.log('②')
                 >```
                 ></details>
             2. 循环依赖中，导入绑定已建立，读取时的结果取决于对应导出的初始化状态。
 
-                1. 若`import`module实例，则module实例被声明。
+                1. `import * as mod` 可以拿到模块命名空间对象。读取 `mod.x` 时，仍要看 `x` 是否已初始化。
                 2. 若`import`内容为`var`，则初始化为 `undefined`，执行赋值语句后才有新值。
-                3. 若`import`内容为`let/const`，则绑定在声明执行前处于暂时性死区，读取会抛出 `ReferenceError`。
+                3. 若`import`内容为`let/const/class`，则绑定在声明执行前处于暂时性死区，读取会抛出 `ReferenceError`。
                 4. `function` 声明已初始化，即使模块主体还没执行也能调用。
 
                     <details>
@@ -402,10 +402,11 @@
                     console.log('a.mjs')
                     console.log(bar())
                     function foo1 () { return 'foo1' }  // 方法在执行①前就提升，从而有定义
-                    var foo2 = () => 'foo2' // 不会提升
+                    var foo2 = () => 'foo2' // var 声明提升，执行到这一行才赋值为函数
                     export { foo1, foo2 }
+                    ```
 
-
+                    ```js
                     // b.mjs
                     import { foo1, foo2 } from './a.mjs'
                     console.log('b.mjs')
@@ -413,9 +414,11 @@
                     try {console.log(foo2())} catch (e) {console.log(e)}
                     function bar () { return 'bar' }
                     export { bar }
+                    ```
 
+                    运行 `node a.mjs`，省略报错堆栈，依次输出
 
-                    // $ node a.mjs
+                    ```text
                     b.mjs
                     foo1
                     TypeError: foo2 is not a function
@@ -424,12 +427,12 @@
                     ```
                     </details>
                 >1. 循环中任何模块都有可能在另一个模块完成初始化前读取其导出。
-                >2. JS不关心是否发生了「循环加载」，只生成一个指向被加载模块的引用，引用那个被导出的变量。
+                >2. 导入方若到函数调用时才读这个变量，等双方都初始化好再调用，就能取到它的值。
         4. 模块内可以在静态 `import` 声明之前使用导入绑定，读取时仍受初始化顺序约束。
     4. `import`内容与原模块导出的变量是**动态绑定**
 
         1. `import`导入的内容不能赋值（类似于`const`）。
-        2. 导入/导出的内容 的属性可以被任何模块（自己或其他模块）修改。
+        2. 导入的是可变对象时，可以改它的可写属性。模块命名空间对象上的导出属性不能由导入方改写。
         3. 命名导入绑定到导出模块的变量。导出方给变量重新赋值后，导入方再次读取时会看到新值。
 
             >`import { a } from '模块'` 读到的是导出方此刻的 `a`。导入方不能重新给 `a` 赋值，但如果它是可变对象，就能改里面的属性。
@@ -452,15 +455,16 @@
         >  b.value++;
         >  c++;
         >}
-        >const obj = { // 值引用
-        >  a,   // 值引用
-        >  b,   // 值引用
-        >  add  // 值引用
+        >const obj = {
+        >  a,   // 取创建对象时的值 1
+        >  b,   // 和模块内的 b 指向同一个对象
+        >  add  // 同一个函数
         >};
         >export default obj;    // 导出对象
-        >export { c };          // 导出对象
+        >export { c };          // 导出变量 c 的绑定
+        >```
         >
-        >
+        >```js
         >// index2.mjs
         >import obj, { c } from "./index.mjs";
         >
@@ -473,25 +477,25 @@
         >console.log(obj.a, obj.b, c); // => 2 { value: 3 } 2
         >```
         ></details>
-    5. ES6 Module是一个多对象输出、多对象加载的模型：
+    5. 一个 ES 模块可以有多个具名导出，至多一个默认导出。
 
-        1. 输出任何模块内部的引用
+        1. 导出模块里的变量、函数等
 
             `export { A, B }`、`export { A as a, B }`、`export default A`、`export const A = { }`
-        2. 加载模块中输出的任意引用
+        2. 导入默认导出、模块命名空间或具名导出
 
-            `import A from ''`、`import * as A from ''`、`import { A, B } from ''`、`import { A as a, B } from ''`
-    6. `this`指向`undefined`
+            `import A from '模块'`、`import * as A from '模块'`、`import { A, B } from '模块'`、`import { A as a, B } from '模块'`
+    6. 顶层 `this` 指向 `undefined`。
     7. Node.js 的 ES 模块可以导入 CommonJS 模块。
 
         1. 支持：`import 外号变量 from '模块'`（等价支持`import {default as 外号变量} from '模块'`）、`import * as Module实例 from '模块'`、`import '模块'`
-        2. Node.js 可通过静态分析识别部分具名导出。需要可靠读取 CommonJS 导出内容时，使用默认导入取得 `module.exports`。[Node.js 模块互操作说明](https://nodejs.org/api/esm.html#interoperability-with-commonjs)
+        2. Node.js 可通过静态分析识别部分具名导出，但不会跟踪 CommonJS 后续对这些属性的重新赋值。需要可靠读取 CommonJS 导出内容时，使用默认导入取得 `module.exports`。[Node.js 模块互操作说明](https://nodejs.org/api/esm.html#interoperability-with-commonjs)
 
     >浏览器使用 CORS 获取跨源模块。资源服务器返回允许当前源的 CORS 响应头时，`import` 和 `<script type="module">` 都可以加载该模块。
 
 1. `export`
 
-    模块可以导出多个内容，导出变量名不能重复（因此`default`只能导出一次）。
+    一个模块可以导出多个名字，导出名不能重复（因此 `default` 只能导出一次）。
 
     >`default`可以当作导出的默认变量。
 
@@ -499,12 +503,12 @@
     2. `export {变量[, 变量]}`
     3. `export {变量 as 外号变量[, 变量 as 外号变量]}`
 
-        >避免重命名；可以同一个变量使用多个外号变量。
+        >同一个变量可以用不同的名字导出。
     4. `export { A, B } from '模块'`、`export { A as a } from '模块'`、`export * from '模块'`
 
         >`export * from '模块'` 不含默认导出。要一起转发，再写 `export { default } from '模块'`。
 
-        将其他模块的变量导入再导出，但本模块无法使用。
+        这样写会直接转发导出，不在本模块里创建局部变量。要在本模块中使用，再单独 `import`。
 
         ><details>
         ><summary>e.g.</summary>
@@ -516,56 +520,51 @@
         >
         >// constants/db.js
         >export const db = {
-        >  url: 'http://my.couchdbserver.local:5984',
-        >  admin_username: 'admin',
-        >  admin_password: 'admin password'
+        >  name: 'example',
+        >  timeout: 3000
         >};
+        >```
         >
-        >// constants/user.js
+        >```js
+        >// constants/users.js
         >export const users = ['root', 'admin', 'staff', 'ceo', 'chief', 'moderator'];
+        >```
         >
-        >
-        >
+        >```js
         >/* 合并到文件 */
         >
         >// constants/index.js
-        >export { db } from './db';
-        >export { users } from './users';
+        >export { db } from './db.js';
+        >export { users } from './users.js';
+        >```
         >
-        >
-        >
+        >```js
         >/* 要使用的文件引入 */
         >
         >// script.js
-        >import { db, users } from './constants/index';
+        >import { db, users } from './constants/index.js';
         >```
         ></details>
 
     >导出`default`和导出`{变量}`的区别：[Stack Overflow: When should I use curly braces for ES6 import?](https://stackoverflow.com/questions/36795819/when-should-i-use-curly-braces-for-es6-import/36796281#36796281)。
 
-    5. 默认导出可写 `export default 表达式` 或 `export { 变量 as default }`。前者取值，后者保留绑定。
+    5. 默认导出可写 `export default 表达式` 或 `export { 变量 as default }`。前者取值，后者保留绑定。也可以直接写 `export default function foo() {}` 或 `export default class Foo {}`。
 
         ><details>
         ><summary>e.g.</summary>
         >
         >```js
-        >/* 表达式 */
-        >number + 1
-        >function () {}
-        >ok ? 'YES' : 'NO'
-        >Array.from(words).reverse().join('')
+        >// 下面任选一种写法。示例变量需在当前模块中定义
+        >export default function () {};
+        >// export default number + 1;
+        >// export default ok ? 'YES' : 'NO';
+        >// export default Array.from(words).reverse().join('');
         >
-        >/*
-        >是语句，不是表达式
-        >var a = 1
-        >
-        >流控制不会生效，请使用三元运算符表达式
-        >if ...
-        >*/
+        >// 不能写 export default var a = 1 或 export default if (...) {...}
         >```
         ></details>
 
-    >不允许：~~`export 值或变量名或方法名或类名`~~。必须输出`接口名`（`声明` 或 大括号包裹的`{变量名或方法名或类名}`）。
+    >具名导出已有变量用 `export { a }`，声明时导出用 `export const a = 1`。直接写 ~~`export a`~~ 会报语法错误。
 2. `import`
 
     1. `import {导出的变量[, 导出的变量]} from '模块'`
@@ -573,7 +572,7 @@
         >不允许 ~~`import {default} from '模块'`~~，因为`default`是关键字，不能作为变量名；允许`import {default as 外号变量} from '模块'`。
     2. `import {导出的变量 as 外号变量[, 导出的变量 as 外号变量]} from '模块'`
 
-        >避免重命名。
+        >本地变量重名时，可以用 `as` 起个别名。
 
         - 语法不支持直接在导入时解构
 
@@ -585,19 +584,20 @@
         ><details>
         ><summary>不能直接解构<code>default</code></summary>
         >
-        >需要2行代码进行：
+        >先导入默认导出，再解构。
         >
         >```js
-        >import x, { c } from "./x";
+        >import x, { c } from "./x.js";
         >const { a, b } = x;
+        >```
         >
-        >
+        >```js
         >// ./x.js
         >export default {
         >  a: 'a',
         >  b: 'b'
         >}
-        >export const c =  'c'
+        >export const c = 'c'
         >```
         ></details>
     4. `import * as Module实例 from '模块'`
@@ -618,16 +618,13 @@
 >
 >1. 浏览器
 >
->    1. 开启浏览器Module功能：
->
->        1. Chrome地址输入`chrome:flags`，打开`Experimental Web Platform`。
->        2. Firefox地址输入`about:config`，打开`dom.moduleScripts.enabled`。
->        3. Edge 地址输入`about:flags`，打开`Experimental JavaScript Features`。
->    2. 在`<script>`添加`type="module"`。
+>    1. 现代浏览器直接用 `<script type="module" src="./main.js"></script>`。本地调试通过 HTTP 服务访问页面，直接打开本地文件可能遇到跨源限制。
+>    2. 相对路径以导入它的模块为准，浏览器会按解析后的 URL 请求文件，不自动补 `.js`。要直接写包名，可先用 `importmap` 指定对应的 URL。
 >2. Node.js
 >
->    1. 运行`.mjs`后缀的文件名：`$ node 文件名.mjs`（Node.js 12以前要带`--experimental-modules`）
->    2. `.js`文件取决于`package.json`的`type: "module"`字段。
+>    1. `.mjs` 总是 ES 模块，`.cjs` 总是 CommonJS。运行入口文件可用 `$ node 文件名.mjs`。
+>    2. `.js` 看最近一层 `package.json` 的 `type`。建议明确写 `"type": "module"` 或 `"type": "commonjs"`。未指明时，Node.js 20.19.0、22.7.0 起默认对含糊的输入检测模块语法。
+>    3. ES 模块用相对路径导入文件要写全扩展名，目录入口也要写全，如 `./constants/index.js`。
 ></details>
 
 ### CommonJS与ES6 Module对比
@@ -636,20 +633,19 @@
     1. CommonJS
 
         ```js
-        const mod = require('module')
-        const { namedExport } = require('module')
+        const mod = require('./other.cjs');
+        const { namedExport } = mod;
 
-        exports.xxx = xxx;
-        module.exports = xxx;
+        exports.xxx = namedExport;
+        // 也可以直接替换整个导出对象：module.exports = { xxx: namedExport };
         ```
     2. ES6 Module
 
         ```js
-        import defaultExport from 'module'
-        import { namedExport } from 'module'
+        import defaultExport, { namedExport } from './other.mjs';
 
         export { namedExport };
-        export default namedExport
+        export default defaultExport;
         ```
 2. 两种写法，主要看什么时候加载、拿到什么。
 

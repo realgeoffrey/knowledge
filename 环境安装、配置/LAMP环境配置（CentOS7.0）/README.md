@@ -49,7 +49,7 @@
 
 3. 配置apache（ */etc/httpd/conf/httpd.conf* ）
 
-    >以下事例，用3个域名a.com、b.com、c.com都指向本服务器，现在配置前两个域名的虚拟主机，使前两个指向各自的文件夹，第三个和其他没有配置的域名都指向默认的文件夹。
+    >以下假设 a.com、b.com、c.com 都解析到这台服务器。前两个域名各用一个站点目录，c.com 和其他没有匹配到的域名使用默认站点。实际测试时换成自己的域名。
 
     1. 网站目录
 
@@ -73,7 +73,7 @@
         sudo chmod 755 /var/www/a.com /var/www/b.com
         ```
 
-        新建网站index.php页面，可以写入 `<?php echo "OK";` 验证 PHP 解析：
+        两个站点的 `index.php` 分别写入 `<?php echo "A OK";`、`<?php echo "B OK";`，既能验证 PHP 解析，也能看出请求到了哪个站点。
 
         ```shell
         vi /var/www/a.com/index.php
@@ -160,6 +160,8 @@
         ```shell
         sudo apachectl configtest && sudo systemctl restart httpd
         ```
+
+        分别用两个域名访问 `/index.php`。若都显示同一个站点的内容，用 `sudo apachectl -S` 核对虚拟主机的加载顺序、`ServerName` 和 `ServerAlias`。同一地址和端口下，没匹配到名字的请求会交给排在最前面的虚拟主机。
 4. 使用phpmyadmin
 
     仅在确需管理旧库时安装与现有 PHP、MySQL 版本兼容的 phpMyAdmin，并在 Apache 中限制为本机或受控的管理网络访问。按对应版本的[官方安装说明](https://docs.phpmyadmin.net/en/latest/setup.html)完成配置。

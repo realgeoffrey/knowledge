@@ -1,5 +1,7 @@
 ### [whistle](https://github.com/avwo/whistle)使用
-whistle基本上覆盖了所有抓包调试代理可以实现的功能，且所有操作都可以通过类似配置hosts的方式实现。功能文档见[官方快速上手](https://wproxy.org/docs/getting-started.html)。
+Whistle 用规则匹配经过代理的请求，再按规则处理。e.g. 同一个页面，测试环境和本机表现不一样，先看两次请求命中了哪些规则。[官方快速上手](https://wproxy.org/docs/getting-started.html)
+
+>开始前记下测试设备原来的代理设置。结束时停用临时规则、恢复代理，移除仅供这次测试的证书信任。导出会话前检查 URL、Cookie、授权头和正文里的敏感信息。
 
 1. 启动
 

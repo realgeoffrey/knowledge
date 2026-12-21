@@ -4,7 +4,7 @@
 
 1. [AI笔记](./AI笔记/README.md)
 
-    1. [FDE项目流程](./AI笔记/FDE项目流程)
+    1. [FDE项目流程](./AI笔记/FDE项目流程/README.md)
 
     >- <details>
     >
@@ -74,7 +74,7 @@
 
             1. [Hybrid前端开发](./网站前端/Hybrid前端开发/README.md)
             1. [Hippy学习笔记](./网站前端/Hippy学习笔记/README.md)
-        1. [Typescript学习笔记](./网站前端/Typescript学习笔记/README.md)
+        1. [TypeScript学习笔记](./网站前端/Typescript学习笔记/README.md)
 
     1. <details>
 
@@ -130,17 +130,17 @@
     >    1. `arr`：数组实例
     >1. 浏览器针对的系统环境
     >
-    >    1. `PC`：针对桌面端制作的网页（系统包括：macOS、Windows）。
-    >    1. `WAP`：针对移动端（手机浏览器或Hybrid App）制作的页面（系统包括：iOS、Android）。
-    >1. 默认仅针对浏览器的JS运行时环境（JavaScript runtime environment）
+    >    1. `PC` 指桌面端网页，例子主要用 macOS、Windows。
+    >    1. `WAP` 在这些笔记里沿用旧称，指手机浏览器或 Hybrid App 里的移动端页面，例子主要用 iOS、Android。
+    >1. 前端 JS 示例没特别说明时，默认在浏览器运行。
     >
     >    其他JS运行时环境：Node.js、[Deno](https://github.com/denoland/deno)、[Bun](https://github.com/oven-sh/bun)。
     >1. 原型链（`[[Prototype]]`）
     >
-    >    （非标准）`对象.__proto__`等价于：`Object.getPrototypeOf(对象)/Object.setPrototypeOf(对象, 原型对象)`
+    >    读原型用 `Object.getPrototypeOf(对象)`，设置原型用 `Object.setPrototypeOf(对象, 原型对象)`。旧代码里的 `对象.__proto__` 依赖继承的访问器，对象有同名自有属性或原型为 `null` 时，不能靠它判断原型。
     >1. 父子级含义
     >
-    >    广义上可能包含祖先级、孙辈级之间关系，不仅仅是一层父子间关系。
+    >    口头说「父子级」有时泛指祖先和后代。看 DOM API、CSS 选择器时要区分直接子元素和所有后代。e.g. `ul > li` 只选直接子元素，`ul li` 也会选到嵌套列表里的项。
     ></details>
 - <details>
 
@@ -165,7 +165,7 @@
             1. [Cron表达式](./工具使用/Cron表达式/README.md)
         1. [IDEs设置](./工具使用/IDEs设置/README.md)
         1. [科学上网](./工具使用/科学上网/README.md)
-        1. [cloudflared使用](./工具使用/cloudflared使用//README.md)
+        1. [cloudflared使用](./工具使用/cloudflared使用/README.md)
 
     ><details>
     ><summary>废弃内容</summary>

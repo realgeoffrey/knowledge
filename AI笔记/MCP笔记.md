@@ -112,7 +112,7 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
 
 ### JSON-RPC 示例
 
-**2026-07-28** 可以直接列工具。下面是请求体，HTTP POST 还须设置 `Content-Type: application/json`、接受 JSON 与 SSE 的 `Accept`、`MCP-Protocol-Version: 2026-07-28` 和 `Mcp-Method: tools/list`。成功的列表响应含 `resultType: "complete"`、`tools`、`ttlMs` 与 `cacheScope`。[新版工具规范](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+**2026-07-28** 可以直接列工具。下面是请求体，HTTP POST 还须设置 `Content-Type: application/json`、`Accept: application/json, text/event-stream`、`MCP-Protocol-Version: 2026-07-28` 和 `Mcp-Method: tools/list`。成功的列表响应含 `resultType: "complete"`、`tools`、`ttlMs` 与 `cacheScope`。[新版工具规范](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
 ```json
 {
@@ -131,19 +131,25 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
 
 #### 2026-07-28 的 HTTP 调用怎样联调
 
-调用 `tools/call` 时，使用与 `tools/list` 相同的 HTTP 端点和传输头。将 `Mcp-Method` 设为 `tools/call`，`Mcp-Name` 设为正文 `params.name` 中的工具名。按该工具在 `tools/list` 公布的输入 schema 构造参数。[Streamable HTTP 请求头](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+调用 `tools/call` 时，使用与 `tools/list` 相同的 HTTP 端点和传输头。将 `Mcp-Method` 设为 `tools/call`，`Mcp-Name` 设为正文 `params.name` 中的工具名。`params._meta` 仍要带上，实参按 `tools/list` 公布的 `inputSchema` 填到 `params.arguments`。[Streamable HTTP 请求头](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 
-如果工具声明了 `outputSchema`，成功结果中的 `structuredContent` 应符合该 schema。保留序列化为文本的副本有助于兼容只读文本的客户端。JSON-RPC 的 `id` 用来匹配请求和响应。[工具结果与结构化输出](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+e.g. 若工具的 `region` 参数标了 `"x-mcp-header": "Region"`，传入 `"region": "cn-east"` 时，请求头也要带 `Mcp-Param-Region: cn-east`。参数仍保留在请求体里。没有传这个参数，或值为 `null`，就不发对应的参数头。
+
+>传「华东」呢？正文仍是 `"region": "华东"`，请求头写 `Mcp-Param-Region: =?base64?5Y2O5Lic?=`。`Mcp-Name` 或 `Mcp-Param-*` 的值包含非 ASCII 字符、控制字符、首尾空白，或本身就以 `=?base64?` 开头、以 `?=` 结尾时，先将 UTF-8 字节做 Base64 编码，再包上这对标记。
+
+如果工具声明了 `outputSchema`，服务端返回的成功结果必须包含符合该 schema 的 `structuredContent`。保留序列化为文本的副本有助于兼容只读文本的客户端。JSON-RPC 的 `id` 用来匹配请求和响应。[工具结果与结构化输出](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
 调不通就按顺序查。[传输与版本回退](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#backward-compatibility) · [工具错误处理](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling)
 
-1. **HTTP 400**。若报 `HeaderMismatch`（`-32020`），先对照 `Mcp-Name` 和正文，别直接退回旧握手。
-2. **未知工具**。看这个服务端的 `tools/list` 里到底叫什么。
-3. **工具跑了，业务成功了吗？** 查 `isError`。收到 `input_required` 就接着补信息，确认业务结果再展示完成。
+1. **HTTP 400**。先看 JSON-RPC 错误码。`-32022` 是协议版本不支持。`-32020` 是请求头校验失败，逐一核对请求头里的版本、方法、工具名和正文。若 `Mcp-Param-*` 缺失或不匹配，重新调 `tools/list`，检查参数定义有没有变。
+2. **方法名还是工具名错了？** `-32601` 表示找不到 RPC 方法，检查 `method`，e.g. `tools/call`。方法找得到，`params.name` 指向的工具却不存在，查这个服务端的 `tools/list`。
+3. **工具跑了，业务成功了吗？** 先看顶层 `error`。有 `result` 再看 `resultType`，`input_required` 表示还要补信息。拿到 `complete` 后仍要看 `isError` 和业务结果。
 
 #### 2025-11-25 的完整交互
 
-这版从 `initialize` 请求 / 响应开始。
+这版先握手，再列工具、调工具。下面每个代码块是一条消息，实际发送时去掉 `jsonc` 里的注释。请求和响应靠相同的 `id` 配对。
+
+**1. 客户端发 `initialize`。**
 
 ```jsonc
 // 请求
@@ -162,7 +168,9 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
     }
   }
 }
+```
 
+```jsonc
 // 响应
 {
   "jsonrpc": "2.0",
@@ -183,7 +191,7 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
 }
 ```
 
-`notifications/initialized`：
+**2. 客户端接受协商版本，发 `notifications/initialized`。** 通知没有 `id`，不用等一条 JSON-RPC 响应。
 
 ```json
 {
@@ -192,7 +200,7 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
 }
 ```
 
-`tools/list` 请求 / 响应：
+**3. 发 `tools/list`，查服务端提供了哪些工具。**
 
 ```jsonc
 // 请求
@@ -201,7 +209,9 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
   "id": 2,
   "method": "tools/list"
 }
+```
 
+```jsonc
 // 响应
 {
   "jsonrpc": "2.0",
@@ -224,9 +234,9 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
         }
       },
       {
-        "name": "weather_current", // （重要，影响该工具调用情况）服务器命名空间中工具的唯一标识符；工具执行主键，命名应明确
+        "name": "weather_current", // 调用时用这个名字，在同一服务端内唯一
         "title": "Weather Information", // 用户可读的显示名称，客户端可向用户展示
-            // （重要，影响该工具调用情况）详细说明该工具的功能及何时使用该工具
+        // 说明工具能做什么、何时使用，帮助模型选工具
         "description": "Get current weather information for any location worldwide",
         "inputSchema": { // 定义预期输入参数的 JSON 模式：类型校验、必需/可选参数说明
           "type": "object",
@@ -250,7 +260,7 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
 }
 ```
 
-`tools/call` 请求 / 响应：
+**4. 发 `tools/call`，用上一步返回的工具名和参数定义查天气。**
 
 ```jsonc
 // 请求
@@ -266,7 +276,9 @@ e.g. 我让IDE查一条工单。它怎么知道有哪些工具，查工单要传
     }
   }
 }
+```
 
+```jsonc
 // 响应
 {
   "jsonrpc": "2.0",

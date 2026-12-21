@@ -29,7 +29,6 @@
 1. [`sleep`](#sleep)
 1. [`xargs`](#xargs)
 1. [批量删除文件](#批量删除文件)
-
 1. [`read`](#read)
 1. [`sed`](#sed)
 1. [`ln`](#ln)
@@ -87,8 +86,7 @@ which 「命令」       # 行为因 Shell 而异，Zsh 内建 which 也能显�
     发 ICMP 回显请求，看可达性、延迟、丢包；不代表带宽。ICMP 无端口概念，不能测端口；目标禁 ICMP 时也会“不通”。
 
     ```shell
-    ping -c 4 「域名或IP」   # Linux / 多数环境：发 4 次后退出
-    ping -c 4 「域名或IP」   # macOS 同样支持 -c；不写 -c 会一直 ping 直到 Ctrl+C
+    ping -c 4 「域名或IP」   # macOS、Linux 发 4 次后退出，不写 -c 通常会持续到 Ctrl+C
     ```
 2. `curl`
 
@@ -97,14 +95,16 @@ which 「命令」       # 行为因 Shell 而异，Zsh 内建 which 也能显�
     ```shell
     curl "「URL」"                                      # 响应体
     curl -i "「URL」"                                   # 响应头 + 响应体
-    curl -I "「URL」"                                   # 仅响应头（HEAD）
+    curl -I "「URL」"                                   # 发 HEAD 请求，服务端可能不支持
+    curl -sS -D - -o /dev/null "「URL」"                 # 发 GET 请求，打印响应头，丢弃响应体
     curl -L "「URL」"                                   # 跟随重定向
     curl -o "「文件」" "「URL」"                        # 下载到文件
     curl -H '「请求头: 值」' "「URL」"                  # 设置请求头
-    curl -X 「方法，如 POST」 -d '「body」' "「URL」"   # 方法与请求体
+    curl -H 'Content-Type: application/json' -d '{"id":42}' "「URL」"  # POST JSON
     curl -g "「URL」"                                   # 不解析 URL 中的 `{}`、`[]`
     curl -x http://127.0.0.1:8899 "「URL」"              # 经 HTTP 代理
     ```
+    >脚本里只看 `curl` 的退出码，可能把 HTTP 404 也当成成功。`curl --fail-with-body -sS "「URL」"`（7.76.0+）遇到 404 会保留响应体并返回退出码 `22`。还要看状态码时，加 `-w '\n%{http_code}\n'`。
 3. `nc` / `telnet`
 
     测 TCP 端口是否可连。`telnet` 明文，勿用于真实登录；端口检测优先 `nc`。
@@ -178,8 +178,8 @@ scp -r -P 「端口号」 「来源目录」 「目标路径」
 
 #### 同步文件（夹）
 ```shell
-rsync -av --progress 「来源路径」 「目标路径」
-rsync -avn 「来源路径」 「目标路径」   # dry-run：只预览，不真正写
+rsync -avn "「来源路径」" "「目标路径」"   # dry-run：先预览
+rsync -av --progress "「来源路径」" "「目标路径」"
 ```
 
 看源路径最后的 `/`。目标目录已存在时，`src/` 把内容放进去，`src` 多套一层同名目录。默认按大小和修改时间跳过未变文件。远程可只传变化的数据块，本地默认整文件复制。
@@ -476,7 +476,7 @@ source "「刚修改的配置文件」"
     >已存在则只更新时间戳。
 2. `vi 「文件名」`
 
-    >不存在则创建后编辑。
+    >文件不存在时，先在编辑器里打开空缓冲区，执行 `:w` 保存时才创建文件。
 3. `printf '%s\n' '「内容」' > "「文件名」"`
 
     >已存在则覆盖内容；追加用 `>>`。
@@ -555,7 +555,7 @@ alias cproj='cd "「很长的路径」"'
 
 alias 「自定义命令名」      # 打印该别名定义
 
-# 别名后的参数追加到替换后的命令；别名体内不能用 $1 等位置参数
+# 别名后的参数追加到替换后的命令。别名没有自己的 $1、$2
 
 unalias 「自定义命令名」
 ```
@@ -724,7 +724,7 @@ ln -s ../notes.txt links/notes.txt
     `:%s/内容1/内容2/g` 全文全部替换
 
 #### Shell环境的运行参数
-- `set` 改当前 Shell 选项；子 Shell 会继承，新开的独立 Shell 不一定继承。
+- 以下按 Bash 说明。`set` 改当前 Shell 的选项。`( 命令 )` 通常继承这些设置，另起 `bash` 则按启动参数和环境配置。命令替换 `$(...)` 默认还会清除 `-e`（POSIX 模式或开启 `inherit_errexit` 时除外）。
 
     1. [`set`](https://ss64.com/bash/set.html) + 配置项
 
@@ -744,7 +744,7 @@ ln -s ../notes.txt links/notes.txt
 -u          # 展开未设置变量时报错；非交互式常退出。或 -o nounset
 +u          # 默认；取消 -u。或 +o nounset
 
--x          # 执行前打印命令行（前缀由 PS4 决定，常见为 +）。或 -o xtrace
+-x          # 打印展开后的命令，可能把密钥等写进日志。或 -o xtrace
 +x          # 默认；取消 -x。或 +o xtrace
 
 -e          # 未在条件等上下文中处理的命令非 0 则退出（例外较多）。或 -o errexit

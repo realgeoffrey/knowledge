@@ -18,10 +18,10 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 1. **Unicode** 定义字符和编码，给汉字、Emoji、拉丁字母等分配码点（Code Point）。日期怎么写不归它管。
 2. **CLDR**（Common Locale Data Repository）存各地的习惯。
 
-    XML 数据里有日期格式（美国 `MM/DD/YYYY`，英国 `DD/MM/YYYY`）、数字格式（中文用 `万`，英文用 `Million`）、复数规则等。
+    e.g. 2024 年 1 月 12 日，美国常写成 1/12/2024，英国常写成 12/01/2024。数字缩写（万、K、M）、复数规则也在这里。
 3. **ICU** 读取 Unicode 字符，查 CLDR 数据，按规则算出结果。
 
-    >Chrome（V8）、Safari（JavaScriptCore）和 Node.js 通常已经内置 ICU，不用另装一份。完整 ICU 有百万行级别的代码，编译后数据包通常有 20～30MB。
+    >Chrome（V8）、Safari（JavaScriptCore）和 Node.js 等环境通常已内置 ICU。支持哪些语言和格式，还得看构建时带了哪些数据。
 4. **`Intl`** 是 JS 调用这些功能的接口。
 
     >ECMA-402 规定 `Intl` 的接口和行为，ICU 是常见实现。各环境的版本、语言数据可能不同。
@@ -32,34 +32,40 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 
 >代码给数据，译文决定怎么说。
 
+下面用 `intl-messageformat`。装好同名包，先在模块里引入一次。
+
+```js
+import { IntlMessageFormat } from 'intl-messageformat';
+```
+
 1. 占位符语法
 
-    1. 语法定界符：`{`、`}`、`'`、`#`、`<标签>`（不被逃逸标志`'`覆盖）
-    1. `{key, type, format}`
+    1. `{key, type, format}`。只替换内容时写 `{key}` 就行。
 
-        1. `key`：替换的对象属性名
-        1. `type`（可选）：类型，决定如何处理该值
+        1. `key` 对应传给 `.format()` 的属性名，`{0}` 也可以对应数组下标。
+        2. `type` 决定怎么处理值。`number`、`date`、`time` 格式化数字、日期、时间。`select` 按字符串精确匹配，`plural`、`selectordinal` 分别按基数、序数选分支。
+        3. `format` 可指定数字、日期等的格式。选分支时，这个位置写各个分支，记得留 `other` 兜底。
+    2. [富文本标签](https://formatjs.github.io/docs/intl-messageformat#formatvalues-method)默认由 `.format()` 里的同名函数处理。
 
-            1. `number`、`date`、`time` 按 CLDR 规则格式化数字、日期、时间。
-            1. `select` 按字符串精确选分支，和语言无关。
-            1. `plural` 按基数选分支，`selectordinal` 按序数选，都用 CLDR 规则。
-        1. `format`（可选）：格式化选项，根据`type`不同而不同
-    1. `{数字}`替换的数组下标
-    1. 支持[部分 HTML/XHTML/XML 规范](https://formatjs.github.io/docs/intl-messageformat#formatvalues-method)
+        标签不能带属性，写成 `<em class="red">` 会报错。`<br/>` 按普通字符串处理。成对的 `<em>…</em>` 没提供 `em` 函数也会报错。
 
-        1. HTML标签上的任何属性会被忽略（报错）
-        2. 不支持自闭标签，其被视为字符串字面量
-        3. 所有标签都必须在`format`有对应的值（否则报错）
+        ```js
+        new IntlMessageFormat('我是 <em>{name}</em>', 'zh-CN')
+          .format({ name: '小明', em: chunks => '「' + chunks.join('') + '」' });
+        // -> '我是 「小明」'
+        ```
 
-            >e.g. `new IntlMessageFormat('我是 <em>{name1}</em>', 'en-US').format({ name1: 1, em: (chunks) => '<em>' + chunks + '</em>' })`
     >`{key}` 里放人名、数字、文件名等动态数据。固定名词也是句子的一部分，拆出去可能破坏语序。
     >
     >怎么判断该不该拆？先问这个词要不要翻译，再问换个值后，句子其他地方要不要跟着改。任一答案是「要」，就留在译文里。e.g. 要变格的名词、随宾语变化的法语动词。
-2. 逃逸标志`'`（以`'`结尾 或 覆盖到句子最后）
+2. 单引号怎么转义？
 
-    主要转义`{`、`}`、`'`、`#`、`<标签>`。若需要输出单引号，则需要2个单引号`''`。
+    ASCII 单引号紧挨着 `{` 等语法字符时，可以把它括起来按字面输出。连续写两个单引号 `''` 输出一个。英语 `It's` 中的单引号后面是字母，会原样保留。
 
-    >e.g. `...'{param1}`、`...'{param1}'`、`...'{param1}' {param2}` ：param1 都不是key
+    ```js
+    new IntlMessageFormat("'{name}' = {name}, ''", 'en-US').format({ name: 'Ann' });
+    // -> "{name} = Ann, '"
+    ```
 
 ><details>
 ><summary>e.g. 6种可选的type</summary>
@@ -70,69 +76,54 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 >
 >    [Number Skeletons](https://unicode-org.github.io/icu/userguide/format_parse/numbers/skeletons.html)（数字骨架）
 >
->    格式化结果随语言地区变化。
+>    下面用 `en-US`。百分比传比例，`0.75` 显示为 `75%`。紧凑格式还会把千、万等数量级缩写出来。
 >
 >    ```js
 >    new IntlMessageFormat(
 >      `Almost {pctBlack, number, ::percent} of them are black.`,
->      '语言地区'
->    ).format({pctBlack: 1000})
->    // -> 'Almost 100,000% of them are black.'
+>      'en-US'
+>    ).format({ pctBlack: 0.75 });
+>    // -> 'Almost 75% of them are black.'
 >    ```
 >
 >    ```js
 >    new IntlMessageFormat(
 >      `The price of this bagel is {num, number, ::sign-always compact-short currency/GBP}`,
->      '语言地区'
->    ).format({num: 1000})
->    // -> 'The price of this bagel is +£1000'
+>      'en-US'
+>    ).format({ num: 1000 });
+>    // -> 'The price of this bagel is +£1K'
 >    ```
 >2. date
 >
->    使用预定义格式（`short`、`medium`、`long`、`full`）或自定义格式。
->
->    格式化结果随语言地区变化。
+>    可用预定义格式（`short`、`medium`、`long`、`full`），也可以给自定义格式起个名字。下面把 `shanghai` 写进第三个参数。
 >
 >    ```js
->    new IntlMessageFormat(
->      `Sale begins {start, date, medium}`,
->      '语言地区'
->    ).format({start: 1705024329653})
->    // -> 'Sale begins 2024年1月12日'
+>    new IntlMessageFormat('开售日期为 {start, date, shanghai}', 'zh-CN', {
+>      date: { shanghai: {
+>        year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Shanghai'
+>      } }
+>    }).format({ start: 1705024329653 });
+>    // -> '开售日期为 2024年1月12日'
 >    ```
 >3. time
 >
->    使用预定义格式（`short`、`medium`、`long`、`full`）或自定义格式。
->
->    格式化结果随语言地区变化。
+>    `zh-CN` 决定怎么写日期和时间，不能用来指定时区。同一毫秒时间戳在 UTC 是 01:52，在上海是 09:52。见[多时区](../多时区/README.md)。
 >
 >    ```js
->    new IntlMessageFormat(
->      `Coupon expires at {expire, time, short}`,
->      '语言地区'
->    ).format({expire: 1705024329653})
->    // -> 'Coupon expires at 09:52'
+>    new IntlMessageFormat('优惠券 {expire, time, shanghai} 到期', 'zh-CN', {
+>      time: { shanghai: {
+>        hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Shanghai'
+>      } }
+>    }).format({ expire: 1705024329653 });
+>    // -> '优惠券 09:52 到期'
 >    ```
 >4. select
 >
->    按字符串精确匹配，e.g. `male`、`female`、`yes`、`no`。各语言的分支逻辑相同。
+>    按传入的字符串精确匹配，e.g. `male`、`female`、`yes`、`no`。
 >
 >    分支输出可以是字面字符串，也可以嵌套其他占位符。
 >
->    ```yaml
->    # messages_zh.yaml
->    friend_add_image: >
->        您好，您的朋友{friend}现在在线。
->        {gender, select,
->        female {她}
->        male {他}
->        other {他们}}
->        向系统添加了新映像。
->    ```
->
->    ```js
->    format('friend_add_image', { friend: 'Ann', gender: 'female' });
->    ```
+>    >e.g. 后台传 `male`，匹配 `male`。传来其他未列出的值时走 `other`。各语言可以按需要写不同的分支。
 >
 >    ```js
 >    new IntlMessageFormat(
@@ -141,21 +132,21 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 >      female {She will respond shortly.}
 >      other {They will respond shortly.}
 >      }`,
->      '语言地区'
->    ).format({gender: 'male'})
+>      'en-US'
+>    ).format({ gender: 'male' })
 >    // -> 'Hello. He will respond shortly.'
 >    ```
 >
 >    ```js
 >    // 嵌套参数
 >    new IntlMessageFormat(
->      `嵌套信息。{isTaxed, select,
+>      `{isTaxed, select,
 >      yes {An additional {tax, number, percent} tax will be collected.}
 >      other {No taxes apply.}
 >      }`,
->      '语言地区'
->    ).format({isTaxed: "yes", tax: 0.4})
->    // -> '嵌套信息。An additional 40% tax will be collected.'
+>      'en-US'
+>    ).format({ isTaxed: 'yes', tax: 0.4 })
+>    // -> 'An additional 40% tax will be collected.'
 >    ```
 >5. plural
 >
@@ -163,11 +154,9 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 >
 >    分支输出可以是字面字符串，也可以嵌套其他占位符。
 >
->    先看 `=value` 是否精确命中，再按 CLDR 选 `zero`、`one`、`two`、`few`、`many`、`other`。`other` 必填。
+>    先拿原值匹配 `=value`。没命中，才用「原值减 `offset`」按语言选 `zero`、`one`、`two`、`few`、`many`、`other`，缺少对应分支就走必填的 `other`。
 >
->    在分支输出中，`#`表示原始数字值的占位符。
->
->    `offset`减去逻辑。
+>    `#` 显示减过 `offset` 的数值，即使命中了精确分支也一样。没写 `offset` 时按 0 算。
 >
 >    ```js
 >    new IntlMessageFormat(
@@ -177,23 +166,25 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 >          other {You have # photos.}
 >        }`,
 >      'en-US'
->    ).format({numPhotos: 1}) // 若是中文，则都会跑到other分支
+>    ).format({ numPhotos: 1 }); // 换成 zh-CN，1 走 other，0 仍会命中 =0
 >    // -> 'You have one photo.'
 >    ```
 >
->    ```text
->    { count, plural, offset:1
->      =0 {没有人点赞}
->      =1 {你点赞了}
->      one {你和另外 # 人点赞了}
->      other {你和另外 # 个人点赞了}
->    }
->    // 若count传入4：
->    // 1. 首先检查精确匹配（=4）。此时使用的是原始值。
->    // 2. 若没有精确匹配，则从原始值中减去 offset，使用减去后的值来查找 CLDR 类别（one, few, other）。
->    // - 在子消息中，# 代表的是减去后的值（无论是否精确匹配）。
->    // 则输出：你和另外 3 个人点赞了
+>    ```js
+>    const likes = new IntlMessageFormat(
+>      `{count, plural, offset:1
+>        =0 {No likes.}
+>        =1 {You liked this.}
+>        one {You and # other person liked this.}
+>        other {You and # other people liked this.}
+>      }`, 'en-US'
+>    );
+>    likes.format({ count: 1 }); // 'You liked this.'
+>    likes.format({ count: 2 }); // 'You and 1 other person liked this.'
+>    likes.format({ count: 4 }); // 'You and 3 other people liked this.'
 >    ```
+>
+>    >这里假设有赞时包括你自己。传 2，既没命中 `=0` 也没命中 `=1`，减掉你自己还剩 1 人，所以英语走 `one`。
 >6. selectordinal
 >
 >    按 CLDR 的序数规则选。英语整数末位 1、2、3 分别选 one、two、few，末两位 11、12、13 例外，选 other（21st、112th）。中文都选 other。[CLDR 各语言规则](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
@@ -202,7 +193,7 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 >
 >    同样先匹配 `=value`，再走 CLDR 分类。`other` 必填。
 >
->    在分支输出中，`#`表示原始数字值的占位符。
+>    下面没设 `offset`，`#` 就显示传入的数字。
 >
 >    ```js
 >    new IntlMessageFormat(
@@ -213,7 +204,7 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 >        other {#th}
 >      } birthday!`,
 >      'en-US'
->    ).format({year: 1})  // 若是中文，则都会跑到other分支
+>    ).format({ year: 1 }); // 英文用 1st、2nd。换成中文还要把译文换成「第 1」等写法。
 >    // -> 'It's my cat's 1st birthday!'
 >    ```
 ></details>
@@ -224,31 +215,25 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
     2. `intl-messageformat` 用上面的解析器拿到 AST，再结合变量和格式化规则生成字符串。纯 JS、Node.js 直接用它。
     3. `@formatjs/intl` 封装 `intl-messageformat`，统一日期、时间、数字、相对时间等 API。Angular、Svelte、原生 JS 都能用。
     4. `react-intl` 再封装 `@formatjs/intl`，提供 React 组件 `<FormattedMessage />` 和 Hook `useIntl`，处理 Context 传递和重渲染。
-    5. ~~`vue-intl`~~ 是 FormatJS 早期的 Vue 2 适配器，已废弃。Vue 项目常用 `vue-i18n`，它和 FormatJS 无关。
+    5. ~~`vue-intl`~~ 是 FormatJS 早期的 Vue 2 适配器，已废弃。Vue 项目常用 `vue-i18n`，它有自己的消息语法。
 
 ### vue-i18n
 [vue-i18n@8（for Vue 2）](https://github.com/kazupon/vue-i18n)、[vue-i18n@latest（for Vue 3）](https://github.com/intlify/vue-i18n)
 
-1. vue-i18n 默认有自己的 [语法规则](https://vue-i18n.intlify.dev/guide/essentials/syntax.html)，只支持部分 ICU Message 写法。
+1. vue-i18n 默认有自己的[消息语法](https://vue-i18n.intlify.dev/guide/essentials/syntax.html)。下面按 Vue 3 和 vue-i18n 11 的组合式 API 举例。
 
-    1. plural
-
-        管道符`|`
+    1. 复数用管道符 `|`。默认选择规则下，两段常写单数和其他，三段常写 0、1、其他。项目可以自定义规则，别把它和 ICU 的 CLDR 分类混在一起。
 
         ```js
-        // key: "值1 | 值2 | 值3" // 2个值：singular | plural。或 3个值： zero | one | other
-        $t('key', 0) // -> 值1
-        $t('key', 1) // -> 值2
-        $t('key', 5) // -> 值3
+        // 组件 setup 中，t 来自 useI18n()。词条 key 的值为 "值1 | 值2 | 值3"
+        t('key', 0) // -> 值1
+        t('key', 1) // -> 值2
+        t('key', 5) // -> 值3
         ```
-    1. 变量插入
 
-        支持 `{key}`、`{0}`，还可用 `@:其他key` 引用词条。`@` 转义写 `{'@'}`。
-    1. 不支持 ~~select~~、~~selectordinal~~
-    1. 只有`{key}`写法，没有 ~~`{key,type,format}`~~ 写法
-    1. `'`没有~~逃逸效果~~
-    1. 需要转义的字符`@`、`|`、`{`（转义：`{'@'}`、`{'|'}`、`{'{'}`）
-    1. 不支持 HTML/XHTML/XML 规范（当做普通字符）
+        >在模板里可以写 `$t('key', 5)`。Vue 2 的 vue-i18n 8 项目选复数常用 `$tc('key', 5)`。
+    2. 变量插值支持 `{key}`、`{0}`。用 `@:其他key` 引用词条，字面量可写 `{'@'}`、`{'|'}`、`{'{'}`。
+    3. 默认语法不能直接套用 ICU 的 `select`、`selectordinal`、`{key, number, percent}` 及单引号转义规则。要插入组件，见[翻译内容中包含HTML标签](#翻译内容中包含html标签)。
 1. vue-i18n@9.3+的`messageCompiler`（[Custom Message Format](https://vue-i18n.intlify.dev/guide/advanced/format)）、vue-i18n@8的`formatter`（[自定义格式](https://kazupon.github.io/vue-i18n/zh/guide/formatting.html#自定义格式)）可以配置自定义消息模式，设置为ICU Message语法
 
     >最好一开始就选好。改用 ICU MessageFormat 后，原来的管道符 `|`、`@:` 引用等可能失效，得一起改。
@@ -292,7 +277,7 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
         timeZone: 'Asia/Shanghai'
     });
 
-    dateFormatter.format(new Date())  // '2024年1月12日 09:52'
+    dateFormatter.format(1705024329653)  // '2024年1月12日 09:52'
     ```
 
 4. `Intl.DisplayNames`
@@ -308,7 +293,7 @@ e.g. 同一个日期，为什么美国先写月，英国先写日？从底往上
 
 5. `Intl.DurationFormat`
 
-    时长格式化。
+    时长格式化。新接口在旧环境可能不存在，使用前可查 `typeof Intl.DurationFormat === 'function'`。
 
     ```js
     const durationFormatter = new Intl.DurationFormat('zh-CN', {
@@ -392,14 +377,14 @@ e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击�
 
         1. `$t('将文件拖到此处，或{0}点击上传{1}').解决xss().replace('{0}', '<em>').replace('{1}', '</em>')`
 
-            占位符作为HTML标签语义不明，不适用于从右至左书写的语言
+            `{0}` 和 `{1}` 看不出开闭关系。译者调整语序时，容易漏掉一边或把两边调反。
         1. `$t('将文件拖到此处，或{0}').解决xss().replace('{0}', "<em>{{ $t('点击上传') }}</em>")`
 
             句子被分割，语序被破坏，翻得不自然。不适用于语序变化强烈的语言
         1. `$t('将文件拖到此处，或{0}点击上传').解决xss().split('{0}')[0]` + `<em>` +`$t('将文件拖到此处，或{0}点击上传').解决xss().split('{0}')[1]` + `</em>`
 
-            码可读性差，占位符作为分隔符语义不明。不适用于语序变化强烈的语言
-1. ⍻依赖组件库方式（无XSS风险，解耦翻译和结构，但写法复杂）：
+            代码可读性差，译者也看不出分隔符用来干什么。
+1. 用组件插值，译文决定位置，代码决定渲染什么。普通文本由框架转义，链接地址、富文本等仍要单独校验。
 
     1. [react-i18next](https://github.com/i18next/react-i18next)的`<Trans>` 或 [react-intl](https://formatjs.github.io/docs/react-intl)的`<FormattedMessage>`
     2. [vue-i18n](https://github.com/intlify/vue-i18n)的`<i18n-t>`
@@ -407,79 +392,55 @@ e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击�
 </details>
 
 ><details>
-><summary>e.g. 以Vue3的vue-i18n为例</summary>
+><summary>e.g. 以 Vue 3 的 vue-i18n 为例</summary>
 >
->1. ⍻直接翻译包含HTML标签字符串，再innerHTML插入（可以使用[DOMPurify](https://github.com/cure53/DOMPurify)、[vue-dompurify-html](https://github.com/LeSuisse/vue-dompurify-html)降低XSS风险）：
+>1. 译文包含 HTML，再用 `innerHTML` 插入，样式、结构也跟着进了语言包。老项目需要保留这种写法时，在插值后清洗最终 HTML，限制允许的标签和属性。可用 [DOMPurify](https://github.com/cure53/DOMPurify)、[vue-dompurify-html](https://github.com/LeSuisse/vue-dompurify-html)。
 >
+>    ```js
+>    // 译文为「将文件拖到此处，或<em>点击上传</em>」
+>    const safeHTML = DOMPurify.sanitize(t('uploadHintHTML'), {
+>      ALLOWED_TAGS: ['em'], ALLOWED_ATTR: [],
+>      ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false
+>    });
+>    ```
+>2. 用 `<i18n-t>` 插入组件。e.g. 「点击上传」本身是个能独立操作的按钮。把按钮放在哪儿交给译者，点击后做什么交给代码。
 >
->    ```vue
->    // 翻译内容
->    createI18n({
+>    ```js
+>    // main.js，应用已创建为 app，挂载前注册
+>    import { createI18n } from 'vue-i18n';
+>
+>    const i18n = createI18n({
+>      legacy: false,
 >      locale: 'zh',
 >      messages: {
->        zh: {
->          message: {
->            welcomeHTML1: '你好，<em style="color: red;">{name1}</em>，我是 <em style="color: blue;">{name2}</em>。拉或<em>上传</em>', // × 原文中包含标签，不推荐。应该要分离内容和样式
->            welcomeHTML2: '你好，{name1}，我是 {name2}。拉或{upload}'  // ⍻ 变量`{key}`里应该只放动态数据（如：人名、数字、文件名），不要放句子结构的一部分
->          },
->        },
->      },
->    })
->
->    <p v-dompurify-html="$t('message.welcomeHTML1', { name1: 'Jack', name2: 'Geo' })"/>
->    <p v-dompurify-html="$t('message.welcomeHTML2', { name1: `<em style='color: red;'>Jack</em>`, name2: `<em style='color: blue;'>Geo</em>`, upload: '<em>上传</em>' })"/>
->    <!-- 输出：
->      <p>你好，<em style="color: red;">Jack</em>，我是 <em style="color: blue;">Geo</em>。拉或<em>上传</em></p>
->    -->
->
->    dompurify.sanitize(t('message.welcomeHTML1', { name1: 'Jack', name2: 'Geo' }))  // 输出字符串
->    dompurify.sanitize(t('message.welcomeHTML2', { name1: `<em style='color: red;'>Jack</em>`, name2: `<em style='color: blue;'>Geo</em>`, upload: '<em>上传</em>' }))  // 输出字符串
+>        zh: { hint: '将文件拖到此处，或{action}。', uploadButton: '点击上传' },
+>        en: { hint: '{action} or drop a file here.', uploadButton: 'Choose a file' }
+>      }
+>    });
+>    app.use(i18n);
 >    ```
->2. ⎷利用`<i18n-t>`组件
 >
 >    ```vue
->    // 翻译内容
->    createI18n({
->      locale: 'zh',
->      messages: {
->        zh: {
->          message: {
->            welcome: '你好，{name1}，我是 {name2}。拉或{upload}',
->            upload: '上传'
->          },
->        },
->      },
->    })
->
->    <i18n-t keypath="message.welcome" tag="p"><!-- 若是Vue2的vue-i18n，则仅修改这里为`<i18n path="message.welcome" tag="p">` -->
->      <template #name1>
->        <em style="color: red;">{{ data.yourName }}</em>
->      </template>
->      <template #name2>
->        <em style="color: blue;">{{ data.myName }}</em>
->      </template>
->      <template #upload>
->        <em>{{ $t('message.upload') }}</em>
->      </template>
->    </i18n-t>
->    <!-- 输出：
->      <p>你好，<em style="color: red;">{{ data.yourName }}</em>，我是 <em style="color: blue;">{{ data.myName }}</em>。拉或<em>{{ $t('message.upload') }}</em></p>
->    -->
+>    <template>
+>      <i18n-t keypath="hint" scope="global" tag="p">
+>        <template #action>
+>          <button type="button" @click="$emit('choose')">{{ $t('uploadButton') }}</button>
+>        </template>
+>      </i18n-t>
+>    </template>
 >    ```
+>
+>    父组件监听 `choose` 打开文件选择器。切到英文，按钮从句末移到句首，事件还在。
 ></details>
 
-- 总结（按`vue-i18n`默认的消息模式举例）：
+- 总结
 
-    1. × 把 HTML 写进译文，有 XSS 风险，改样式还得改译文。
-
-        e.g. `你好，<em style="color: red;">{name1}</em>，我是 <em style="color: blue;">{name2}</em>。拉或<em>上传</em>`, `{ name1: 'Jack', name2: 'Geo' }`
-    2. ⍻ 把「上传」塞进 `{upload}`，译者就没法调整整句语序。占位符只放人名、数字、文件名等数据。
-
-        e.g. `你好，{name1}，我是 {name2}。拉或{upload}`, `{ name1: "<em style='color: red;'>Jack</em>", name2: "<em style='color: blue;'>Geo</em>", upload: '<em>上传</em>' }`
-    3. ⎷ 用 `<i18n-t>` 等组件保留完整译文。多写一点组件代码，不能只输出字符串。
+    1. 只改整句话的颜色、字号，样式加在外层即可，译文里不用写 HTML。
+    2. 要加独立控件，给插槽起清楚的名字，让译者能移动它。给译者看按钮文案和页面上下文，两个词条一起校对。
+    3. 若只给句中的某个词加粗，拆成两个词条可能丢掉变格、语气等信息。能用富文本消息时，让译者保留整句，代码把成对标签映射到组件。
 
 ### 翻译输入输出case问题
-同一句话换种语言，语序、语法、标点都可能变。下面这些写法容易把中文或英文的习惯写死。
+同一句话换种语言，语序、语法、标点都可能变。下面这些写法容易把中文或英文的习惯写死。`$t` 代表项目里的翻译方法，标有 ICU 的例子用上面的 `IntlMessageFormat`。
 
 1. "拼积木"式拼接
 
@@ -488,11 +449,11 @@ e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击�
     ```js
     // ❌ 错误示例
     const msg = $t('删除') + ' ' + itemName;    // 还有多余空格问题
-    const msg2 = $t('共') + count + $t('条');   // 语序问题：阿拉伯语是"条共3"
+    const msg2 = $t('共') + count + $t('条');   // 数量、语序和量词都写死了
 
     // ✅ 正确示例
-    $t('删除{itemName}', { itemName: x })
-    $t('共{count}条', { count: x })
+    $t('删除{itemName}', { itemName })
+    $t('共{count}条', { count })
     ```
 
     >交给译者一整句，方便按目标语言调整语序。
@@ -503,39 +464,29 @@ e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击�
         除了语序问题，拼 HTML 还有 **XSS 风险**。
 
         ```js
-        // ❌ 错误示例
-        $t('点击{action}查看详情', { action: '<a href="...">这里</a>' })  // XSS风险，语序破坏
-
-        // ⚠️ 示例（使用ICU的HTML标签功能）
-        $t('点击<action>这里</action>查看详情', { action: (chunks) => `<a href="...">${chunks}</a>` })   // 语序ok，但依然有XSS风险
-
-        // ✅ 正确示例（使用vue-i18n的<i18n-t>组件）
-        // 翻译：'点击{action}查看详情'
-        // <i18n-t keypath="message.clickToView" tag="span">
-        //   <template #action>
-        //     <a href="...">{{$t('这里')}}</a> /* ⚠️ 这里嵌套翻译了，也有问题 */
-        //   </template>
-        // </i18n-t>
+        // ❌ 把链接和中文都写死在参数里
+        $t('点击{action}查看详情', { action: '<a href="...">这里</a>' })
         ```
 
-        >能不插就不插。需要保留标签时，看 [翻译内容中包含HTML标签](#翻译内容中包含html标签)。
+        如果整段都是链接，直接用 `<a>` 包住「查看详情」这条译文即可。句子里还有别的内容，见[翻译内容中包含HTML标签](#翻译内容中包含html标签)。
 
-    2. 占位符不仅是动态数据，还错误地包含句子结构的一部分。
+    2. 一个变量决定了整句话的语气，却只翻译了其中一个词。
 
         ```js
-        // ❌ 错误示例（连词不是“动态数据”，而是“句子结构”的一部分）
-        $t(`{conjunction, select, when {当} and {且}}我来了`, { conjunction: 'when或and' })
+        // ❌ 把「已」或「未」单独翻译
+        $t('{status}付款', { status: $t('已') })
+        ```
 
-        // ✅ 正确示例（若变量是句子结构的一部分，则只能包含完整句子）
-        $t(`{conjunction, select,
-          when {当我来了}
-          and  {且我来了}
-        }`, { conjunction: 'when或and' })
-        // ✅ 正确示例（再包含动态数据）
-        $t(`{conjunction, select,
-          when {当{name}来了}
-          and  {且{name}来了}
-        }`, { conjunction: 'when或and', name: '雷锋' })
+        ```js
+        // ✅ ICU，整句交给译者
+        const statusText = new IntlMessageFormat(
+          `{status, select,
+            paid {订单 {id} 已付款}
+            pending {请为订单 {id} 付款}
+            other {请查看订单 {id} 的付款状态}
+          }`, 'zh-CN'
+        );
+        statusText.format({ status: 'pending', id: 'A101' }); // '请为订单 A101 付款'
         ```
 
         >变量决定句式时，让译者**能改整句**。
@@ -543,29 +494,26 @@ e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击�
 
     1. **变格**。德语、俄语、波兰语、芬兰语等语言里，同一个名词作主语、宾语或用属格时，形式可能不同。
 
-        ```js
-        // ❌ 错误示例（俄语）
-        $t('删除{fileName}', { fileName: $t('文件') })
-        // 问题：俄语中"文件"作为宾语需要变格，但嵌套翻译无法处理
-
-        // ✅ 正确示例
-        $t('删除文件{fileName}', { fileName: 'document.pdf' })
-        // 翻译人员可以在完整句子中正确处理变格
-        ```
-
-    2. **性别/阴阳性问题**：在法语中，"删除"(supprimé / supprimée) 这个词的拼写需要根据宾语的词性变化。
+        e.g. 俄语的「文件夹」单独写是 `папка`，用在「删除文件夹」里是 `Удалить папку`。把两个词条拼起来，第二个词的词尾就错了。
 
         ```js
-        // ❌ 错误示例（法语）
-        $t('{action}成功', { action: $t('删除') })
-        // 问题：法语中"删除"需要根据宾语性别变化，但嵌套无法传递上下文
-
-        // ✅ 正确示例
-        $t('删除{fileName}成功', { fileName: 'document.pdf' })
-        // 翻译人员可以在完整句子中正确处理性别变化
+        // ❌ 让译者单独翻「文件夹」
+        $t('删除{item}', { item: $t('文件夹') })
+        // ✅ 词条里保留名词，把用户起的名字传进去
+        $t('删除文件夹 {folderName}', { folderName: 'photos' })
         ```
 
-    >只要有一种语言需要变格、配合性别或调整语序，就别嵌套 `$t()`。翻译整句，性别等分支交给 ICU 的 `select`。
+    2. **性和数的配合**。法语 `Le fichier a été supprimé.`（文件已删除）和 `La photo a été supprimée.`（照片已删除），末尾多了一个 `e`。这里的过去分词随主语变化。
+
+        ```js
+        // ❌ 把「已删除」固定成一个词条
+        $t('{item}{status}', { item: $t('照片'), status: $t('已删除') })
+        // ✅ 文件和照片分开翻
+        $t('文件已删除')
+        $t('照片已删除')
+        ```
+
+    >如果内层词条换个位置就得变形，让译者翻整句。需要根据数据选句式，也可用 ICU 的 `select`。
 4. 硬编码标点符号
 
     1. 冒号写死，英文界面可能出现全角冒号，中文出现半角冒号。
@@ -586,20 +534,25 @@ e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击�
     <summary>e.g. 列表连接的多语言实现</summary>
 
     ```js
-    function formatList (list, options) {	// formatList(['jpg', 'png'])   // -> jpg和png（取决于浏览器实现）
-        const formatter = new Intl.ListFormat('zh-CN'/* 语言地区 */, { style: 'long', type: 'conjunction', ...options });
-        return formatter.format(list);
-    };
+    function formatTypeList(list, locale) {
+      return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(list);
+    }
 
-    $t('仅支持上传{typeList}类型文件', { typeList: formatList(typeList) })
+    const types = ['jpg', 'png'];
+    formatTypeList(types, 'zh-CN'); // 'jpg和png'
+    formatTypeList(types, 'en-US'); // 'jpg and png'
+    formatTypeList(types, 'fr-FR'); // 'jpg et png'
+
+    // locale 跟着当前界面的语言切换
+    $t('仅支持上传{typeList}类型文件', { typeList: formatTypeList(types, locale) });
     ```
     </details>
 
     >标点交给译者随整句调整。列表连接可用 `Intl.ListFormat`。
 5. 手动 Replace 占位符
 
-    `String.prototype.replace` 只换字符串。要嵌套占位符、格式化数字和日期、处理复数，用 ICU。
-6. 占位符key的命名未语义化
+    `String.prototype.replace` 传字符串做匹配时只替换第一次。换成 `replaceAll` 也解决不了复数、嵌套和数字格式问题。
+6. 占位符看不出含义
 
     ```js
     // ✅ 正确示例
@@ -625,7 +578,7 @@ e.g. 要给「点击上传」加标签，`将文件拖到此处，或<em>点击�
 
     1. 交给译者的是不是完整的一句（Translation Unit）？
     2. 占位符有没有取名，里面放的是不是人名、数字、文件名等动态数据？e.g. `{name}` 比 `{0}` 清楚。
-    3. 遇到 `when`、`if`、`and`、`or` 等会改变句式的变量，有没有用 `select`，让每个分支都能独立翻译？
+    3. 变量会改变句式吗？用 `select` 时，每个分支能不能独立翻译？有没有 `other` 兜底？
     4. 占位符里有没有又套一层 `$t`？
     5. 数量、序数、日期等有没有交给 `plural`、`selectordinal`、`number`、`date`、`time`？
     6. 标签能不能交给 `<i18n-t>` 或 ICU 的富文本功能，避免拼 HTML？

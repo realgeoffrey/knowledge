@@ -24,10 +24,10 @@
 1. Rust 基于表达式。语句（statement）执行操作，表达式（expression）算出值。代码块正常执行到末尾时，值取最后一个没加分号的表达式。`{ 1 + 2 }` 得 3，`{ 1 + 2; }` 最后是语句，块的值就成了 `()`。
 1. 所有权
 
-    1. **谁负责释放？** 每个值都有所有者（owner），默认独占。所有者离开作用域，值就被丢弃。共享数据可用 `Rc<T>`，跨线程共享可用 `Arc<T>`，最后一个强引用释放时才丢弃内部值。
+    1. **谁负责释放？** 每个值都有所有者（owner），默认独占。所有者离开作用域，值就被丢弃。单线程共享所有权可用 `Rc<T>`，跨线程常用 `Arc<T>`，最后一个强引用释放时才丢弃内部值。`Arc` 只保证引用计数的线程安全，多个线程要改同一份数据，常用 `Arc<Mutex<T>>`。
     1. **赋值后旧变量还能用吗？** 赋值、按值传参、返回值都看类型。
-        - `String` 会移动（move）。新所有者离开作用域时释放字符串的堆内存。
-        - 实现 `Copy` 就复制，原变量还能用。整数、浮点数、`bool`、`char` 都是。元组看每一项，`(i32, i32)` 可以，`(i32, String)` 不行。结构体还要求所有字段实现 `Copy`，自身没实现 `Drop`。
+        - `let b = a;` 中，若 `a` 是 `String`，所有权就移动（move）给 `b`，再读 `a` 会编译失败。两份都要用，可写 `let b = a.clone();`，复制字符串内容。
+        - 实现 `Copy` 就复制，原变量还能用。整数、浮点数、`bool`、`char` 都是。元组看每一项，`(i32, i32)` 可以，`(i32, String)` 不行。结构体所有字段都能复制、自身没实现 `Drop`，才可以实现 `Copy`。还得显式实现，常用 `#[derive(Clone, Copy)]`。
     1. **只想用一下？** 传 `&值` 借用（borrowing），所有权还在调用方。
 
         1. 同一处数据可同时有多个共享借用 `&T`，或一个独占的可变借用 `&mut T`。后者允许修改，这样能避免数据竞争（data race）。
@@ -36,25 +36,28 @@
 
             <summary>引用必须总是有效的</summary>
 
+            下面的 `dangle()` 编译不过。它没有输入引用，编译器推不出返回引用的生命周期。补个生命周期标注也没用，标注无法让局部变量 `s` 活得更久。
+
             ```rust
-            fn dangle() -> &String { // dangle 返回一个字符串的引用
+            fn dangle() -> &String {
                 let s = String::from("hello"); // s 是一个新字符串
 
-                &s // 返回字符串 s 的引用
-            } // 这里 s 离开作用域并被丢弃。其内存被释放。
-              // 报错
+                &s  // 试图返回局部变量的引用
+            }
             ```
 
             ```rust
             fn no_dangle() -> String {
                 let s = String::from("hello");
 
-                s   // 所有权被移动出去，所以没有值被释放。没有错误
+                s   // 直接交出 String 的所有权，调用方接手
             }
             ```
             </details>
 
-        - `&变量[开始索引..结束索引]` 取左闭右开的切片。数组按元素索引，字符串按 UTF-8 字节索引；越界或切在一个字符的编码中间会 panic。
+        - `&变量[开始索引..结束索引]` 取左闭右开的切片。数组按元素索引。字符串按 UTF-8 字节位置切片，越界或切在一个字符的编码中间会 panic。
+
+            >e.g. `let s = "中文";`，`s.len()` 是 6，`s.chars().count()` 是 2。`&s[..3]` 得到 `"中"`，`&s[..1]` 会 panic，换成 `s.get(..1)` 则返回 `None`。想取第一个 `char`，用 `s.chars().next()`，不能写 `s[0]`。
 1. 模块系统
 
     1. Cargo 用包（package）构建、测试、分享 crate。`Cargo.toml` 描述构建目标。每包至少一个 crate，最多一个库，可有多个二进制目标。
@@ -64,18 +67,19 @@
     1. 路径（path）指明模块、结构体、函数等在哪。`mod` 声明模块，`use` 把路径引入当前作用域。模块和函数默认私有，用 `pub` 公开。
 
 ### 语法
-1. `let`变量
+1. `let` 变量
 
-    1. 变量默认是不可改变的（immutable）
+    1. 变量默认不可变（immutable）。加 `mut` 后能重新赋值，不能借此换类型。
 
         ```rust
-        let apples = 5;         // 不可变（默认）
-        apples = 6;             // 报错
+        let apples = 5;
+        // apples = 6;     // 取消注释后报错，apples 不可变
 
-
-        let mut bananas = 5;    // 可变
-        bananas = 6;            // 正确（变量值变化），但是类型不能改变
-        bananas = '7';          // 报错
+        let mut bananas = 5;
+        println!("{apples} {bananas}"); // 5 5
+        bananas = 6;
+        println!("{bananas}");          // 6
+        // bananas = '7';  // 取消注释后报错，'7' 是 char
         ```
     2. 隐藏（Shadowing）
 
@@ -84,33 +88,39 @@
         ```rust
         let x = 5;
 
-        let x = x + 1;          // 隐藏（前一个同名变量的值没有变化，是隐藏了）
+        let x = x + 1;          // 先读旧 x，再把 6 绑定到新 x
 
         {
-            let x = x * 2;      // 隐藏（前一个同名变量的值没有变化，是隐藏了）
-            println!("12: {}", x);
+            let x = x * 2;      // 只在这个块里遮住外层的 x
+            println!("{x}");    // 12
         }
         {
-            let x = "字符串";     // 隐藏（前一个同名变量的值没有变化，是隐藏了）
-            println!("字符串: {}", x);
+            let x = "字符串";   // 新变量的类型也可以不同
+            println!("{x}");    // 字符串
         }
 
-        println!("6: {}", x);
+        println!("{x}");        // 回到外层，仍是 6
         ```
-1. `const`常量
+1. `const` 常量
 
     `const` 总是不可变，不能加 `mut`，必须标类型、用常量表达式赋值。任何作用域都能声明，包括不能用 `let` 的全局作用域。命名习惯用大写字母加下划线。
 
     ```rust
     const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3;
     ```
-1. `println!("{} {x} {}", y, y+1);`，变量可以写在`{}`里或后面参数，表达式只能写在后面参数。`{}`按顺序匹配后面的参数。
+1. `println!` 里的 `{x}` 直接取同名变量，空的 `{}` 依次取后面的位置参数。要算 `y + 1`，把表达式写在格式字符串后面。
+
+    ```rust
+    let x = 2;
+    let y = 7;
+    println!("{} {x} {}", y, y + 1); // 7 2 8
+    ```
 1. 数据类型
 
     1. 标量（scalar）有整数、浮点数、布尔值和字符。单引号写 `char`，双引号写字符串。
     2. 复合类型（compound）有元组（tuple）和数组（array）。元组用 `.0` 取第一项，也可解构。数组用 `[0]` 取第一项。空元组叫单元（unit），值和类型都写 `()`，没返回其他值时隐式返回它。
 
-    - 结构体struct
+    - 结构体（struct）
 
         ```rust
         // 先定义结构体
@@ -134,9 +144,9 @@
         }
         ```
 
-        若可变，则整个实例都是可变的；Rust 并不允许只将某个字段标记为可变。
+        这里的 `mut` 写在变量 `user1` 上，不能在定义 `User` 时单独给某个字段加 `mut`。
 
-        使用字段初始化简写语法（field init shorthand）。
+        变量名与字段名相同时可简写（field init shorthand），如 `User { active: true, username, email, sign_in_count: 1 }` 中的 `username` 就是 `username: username`。
 
         结构体更新语法 `..旧实例` 放在最后。未显式赋值的字段按类型复制或移动。若移动了字段，旧实例不能再整体使用，未移动的字段仍可访问。
 
@@ -162,7 +172,7 @@
 
         枚举的每个变体可以携带不同的数据。无字段变体直接写作 `Message::Quit`；元组变体按函数形式构造，如 `Message::Write(text)`；具名字段变体写作 `Message::Move { x, y }`。
 
-        像impl定义结构体的方法一样，`impl`可以定义枚举的方法。
+        枚举和结构体一样，也能用 `impl` 定义方法。
 
         标准库的 `Option<T>` 用 `Some(T)` 或 `None` 表示值是否存在。`Result<T, E>` 用 `Ok(T)` 或 `Err(E)` 表示成功或失败；在返回兼容 `Result` 的函数中，`结果?` 会取出成功值，遇到错误则提前返回。[可恢复错误与 Result](https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html)
 1. 函数（function）用 `fn` 声明，参数逐个标类型。返回值类型写在 `->` 后，所有返回路径都要匹配。函数体末尾的表达式就是返回值，提前返回用 `return`。
@@ -236,7 +246,7 @@
     例如 `let s: &[i32] = if flag { &[1] } else { &[1, 2] };`。两个数组的长度不同，引用都能转成切片引用 `&[i32]`。
 1. `match`
 
-    `match 表达式 { 值1 => 返回值, 值2 => { 其他语句; 返回值 } }` 能匹配任意类型，结果取命中分支的值。跟 `if` 一样，各分支类型要能统一。
+    `match 表达式 { 模式1 => 表达式1, 模式2 => { 其他语句; 表达式2 } }` 从上到下试模式，结果取第一个匹配且满足守卫条件的分支值。跟 `if` 一样，各分支类型要能统一。
 
     1. 必须穷尽可能的值。`Option<T>` 用 `Some(x)` 和 `None` 就能覆盖。
     2. 用变量名接剩余情况。用不着值就写 `_`，返回单元值写 `_ => ()`。
@@ -244,7 +254,19 @@
 
         <details>
 
-        <summary>e.g.</summary>
+        <summary>e.g. 只关心 25 美分硬币来自哪个州，其他硬币只计数</summary>
+
+        下面两种写法任选一种，接在这段代码后面，一起放进 `fn main() {}`。
+
+        ```rust
+        #[derive(Debug)]
+        enum State { Alaska, Ohio }
+        enum Coin { Penny, Quarter(State) }
+
+        let coin = Coin::Quarter(State::Alaska);
+        ```
+
+        用 `match`：
 
         ```rust
         let mut count = 0;
@@ -252,9 +274,10 @@
             Coin::Quarter(state) => println!("State quarter from {state:?}!"),
             _ => count += 1,
         }
+        println!("{count}");
         ```
 
-        等价于
+        换成 `if let`：
 
         ```rust
         let mut count = 0;
@@ -263,9 +286,12 @@
         } else {
             count += 1;
         }
+        println!("{count}");
         ```
+
+        两段都会先输出 `State quarter from Alaska!`，再输出 `0`。把 `coin` 换成 `Coin::Penny`，就只输出 `1`。
         </details>
-1. 循环`loop`、`while`、`for-in`
+1. 循环 `loop`、`while`、`for … in …`
 
     1. `break` 退出当前循环；`continue` 跳到当前循环的下一次迭代。
     2. `loop` 可以用 `break 表达式` 返回值，例如 `let answer = loop { break 42; };`。`while` 和 `for` 循环的值是 `()`，不支持带值的 `break`。

@@ -25,6 +25,7 @@
 
     ><details>
     ><summary>哪些配置会作用于 Tab 补全？</summary>
+    >
     >Rules 作用于 Agent 聊天。Tab 有自己的 hook，例如 `beforeTabFileRead` 可控制补全读取文件，`afterTabFileEdit` 可在接受 Tab 编辑后执行脚本。[Cursor Hooks 文档](https://cursor.com/docs/hooks)
     ></details>
 
@@ -66,14 +67,16 @@
 
     - IDE读取[jsconfig.json和tsconfig.json](https://www.typescriptlang.org/zh/tsconfig/)进行[JS语言服务](https://github.com/microsoft/TypeScript/wiki/JavaScript-Language-Service-in-Visual-Studio)。
 
-        为什么 IDE 能跳转，运行却找不到模块？`jsconfig.json`、`tsconfig.json` 的 `baseUrl`、`paths` 管 IDE 和 TypeScript 编译阶段的路径解析。Node 和浏览器默认不认这些别名，还得给 Vite、webpack 或运行时插件配好。
+        为什么 IDE 能跳转，运行却找不到模块？e.g. `tsconfig.json` 的 `paths` 把 `@/*` 映射到 `./src/*`，编辑器能找到 `@/utils`，`tsc` 输出的导入路径仍是 `@/utils`。打包工具或运行环境也得能解析这个别名。
+
+        >旧项目可能还配了 `baseUrl`。从 TypeScript 4.1 起，`paths` 可以单独使用，路径相对声明它的配置文件解析。`baseUrl` 在 6.0 弃用，7.0 移除。迁移时把原来的基准目录写进映射值。
 
 ### JetBrains
 通过 JetBrains Account 或离线激活码激活许可证。[JetBrains 激活说明](https://www.jetbrains.com/help/idea/register.html)
 
 ### IntelliJ IDEA
 1. [Backup and Sync](https://plugins.jetbrains.com/plugin/20868-backup-and-sync)
-1. 或 手动导出导入配置（如：我的[settings-IDEA.zip](./settings-IDEA.zip)）。
+1. 或手动导出、导入配置（如：我的[settings-IDEA.zip](./settings-IDEA.zip)）。
 
 ### WebStorm
 1. 在线同步设备可以用：
@@ -81,13 +84,13 @@
     ><https://www.jetbrains.com/help/idea/sharing-your-ide-settings.html>。
 
     1. [Backup and Sync](https://plugins.jetbrains.com/plugin/20868-backup-and-sync) JetBrains账号间同步（2022.3+默认这个）。
-    2. 或 手动导出导入配置（如：我的[settings-webstorm.zip](./settings-webstorm.zip)）。
+    2. 或手动导出、导入配置（如：我的[settings-webstorm.zip](./settings-webstorm.zip)）。
     3. 或 [~~Settings Repository (Deprecated)~~](https://plugins.jetbrains.com/plugin/7566-settings-repository-deprecated-)设置外部同步仓库（如：我的[JetBrainsSettingsRepository](https://github.com/realgeoffrey/JetBrainsSettingsRepository)）。
 
 <details>
-<summary></summary>
+<summary>调整内存、处理终端乱码和索引异常</summary>
 
-2. **Help -> Edit Custom VM Options** can change the memories for the IDE.
+2. 调整 IDE 的最大堆内存，打开 **Help → Change Memory Settings**，修改后保存并重启。要调整其他 JVM 参数，再用 **Help → Edit Custom VM Options**。
 
 >~~IDE has its own language plugins. or using 3rd part pack: Chinese Language Pack：please go to [jetbrains-in-chinese](https://github.com/pingfangx/jetbrains-in-chinese) (or [WebStorm-Chinese](https://github.com/ewen0930/WebStorm-Chinese), [PhpStorm-Chinese](https://github.com/ewen0930/PhpStorm-Chinese), or [PyCharm-Chinese](https://github.com/ewen0930/PyCharm-Chinese)).~~
 
@@ -99,8 +102,6 @@
     export LANG="zh_CN.UTF-8"
     export LC_ALL="zh_CN.UTF-8"
     ```
-4. IDE错误（如：无法搜索文件等）的解决办法：
-
-    点击File,选择Invalidate Caches/Restart...
+4. 搜不到文件时，先检查搜索范围、目录是否被排除、索引是否建完。怀疑缓存损坏，再用 **File → Invalidate Caches… → Invalidate and Restart**。保留 Local History，重启后等索引重建。
 
 </details>

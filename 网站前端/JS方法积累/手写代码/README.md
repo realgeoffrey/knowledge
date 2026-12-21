@@ -83,11 +83,12 @@ function create(proto, propertiesObject) {
 ```
 
 ### 手写`instanceof`或`Object.prototype.isPrototypeOf`
+这里只模拟普通构造函数的原型链判断，假设 `constructor.prototype` 是对象。原生 `instanceof` 还会处理绑定函数和自定义的 `Symbol.hasInstance`。
 ```js
 function myInstanceof(obj, constructor) {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) { return false; }
 
-  // 获得对象原型链（非标准：obj.__proto__）
+  // 取对象的原型，避免 __proto__ 被同名属性遮蔽
   let proto = Object.getPrototypeOf(obj);
 
   // 沿着原型链向上查找，直到找到构造函数的原型或到达原型链的顶部（null）
@@ -105,11 +106,11 @@ function myInstanceof(obj, constructor) {
 ```js
 // 演示具有对象原型且可用 apply 调用的普通构造函数。
 function myNew(constructor, ...args) {
-  // 创建：原型是传入构造函数的 空对象
-  const obj = Object.create(constructor.prototype); // 或：const obj = {}; obj.__proto__ = constructor.prototype;
+  // 创建一个以 constructor.prototype 为原型的空对象
+  const obj = Object.create(constructor.prototype);
 
   // 调用构造函数（obj绑定到this上）
-  const value = constructor.apply(obj, args);
+  const value = Reflect.apply(constructor, obj, args);
 
   // 若构造函数返回是 对象，则返回；否则返回obj
   return (value !== null && typeof value === "object") || typeof value === "function" ? value : obj;
@@ -117,7 +118,7 @@ function myNew(constructor, ...args) {
 ```
 
 ### 手写`Promise`、`Promise.prototype.then/catch/finally`
-先登记回调，拿到结果后再把回调放进微任务队列。若登记时已经有结果，直接排进微任务队列。
+先登记回调，拿到结果后再把回调放进微任务队列。若登记时已经有结果，直接排进微任务队列。这里只演示状态变化和链式调用，省略子类、宿主对未处理拒绝的报告等细节。
 
 ```js
 class MyPromise {
@@ -223,11 +224,13 @@ new MyPromise((resolve, reject) => reject("X"))
 ```
 
 ### 手写`Promise.resolve/reject/all/any/race/allSettled`
+>下面按普通 `Promise` 演示。组合方法先把输入展开成数组，假设遍历能正常结束。空输入时，`all`、`allSettled` 成功并得到 `[]`，`any` 以 `AggregateError` 拒绝，`race` 一直处于 pending。组合方法提前结束不会自动取消其余任务。
+
 1. `Promise.resolve`
 
     ```js
     Promise.myResolve = function (value) {
-      if (value instanceof Promise) {
+      if (value instanceof Promise && value.constructor === Promise) {
         return value;
       }
       return new Promise((resolve) => {
@@ -362,54 +365,59 @@ new MyPromise((resolve, reject) => reject("X"))
     ```
 
 ### 手写`Function.prototype.call/apply`
+>把函数临时挂到对象上，可以模拟方法调用。这里假设传入的是可扩展的普通对象。原始值、`null`、`undefined` 和不可扩展对象交给 `Reflect.apply`，让被调函数按自身的严格模式处理 `this`。
+
 1. `Function.prototype.call`
 
     ```js
     Function.prototype.myCall = function (context, ...args) {
-      context = context || window; // 若传递undefined或null，则使用全局对象window（或globalThis）
+      if (context == null || Object(context) !== context || !Object.isExtensible(context)) {
+        return Reflect.apply(this, context, args);
+      }
 
-      const uniqueKey = Symbol(); // 创建一个唯一的键，用于确保不会覆盖 context 上已有的属性
-      context[uniqueKey] = this;
-      const result = context[uniqueKey](...args);
-      delete context[uniqueKey];
-
-      return result;
+      const uniqueKey = Symbol();
+      Object.defineProperty(context, uniqueKey, { value: this, configurable: true });
+      try {
+        return context[uniqueKey](...args);
+      } finally {
+        delete context[uniqueKey]; // 即使被调函数抛错也要清理
+      }
     };
     ```
 2. `Function.prototype.apply`
 
     ```js
     Function.prototype.myApply = function (context, args) {
-      context = context || window; // 若传递undefined或null，则使用全局对象window（或globalThis）
-
-      const uniqueKey = Symbol(); // 创建一个唯一的键，用于确保不会覆盖 context 上已有的属性
-      context[uniqueKey] = this;
-      const result = context[uniqueKey](...Array.from(args)); // fixme: 未处理args参数不是类数组对象的报错
-      delete context[uniqueKey];
-
-      return result;
+      // 省略、传 null 或 undefined 都表示无参数。其他值按类数组对象的 length 和索引读取
+      return Reflect.apply(this, context, args ?? []);
     };
     ```
 
 ### 手写`Function.prototype.bind`
+>用 `new.target` 区分构造调用和普通调用。这里只模拟绑定 `this`、预置参数和 `new` 的行为。普通包装函数仍有自己的 `prototype`，`name`、`length` 等也和原生绑定函数不同。包装函数可以被 `extends` 继承，原生绑定函数通常没有可供继承的 `prototype`。
+
 ```js
 Function.prototype.myBind = function (context, ...args) {
   const func = this; // 当前函数
+  if (typeof func !== "function") throw new TypeError("需要传入函数");
 
   function BoundFunction(...innerArgs) {
-    // new 构造函数的：BoundFunction.prototype在this（实例）的原型链上
-    if (this instanceof BoundFunction) {
-      // 当作为构造函数调用时，this不绑定，但参数变化效果还在，那么就new原函数+参数变化
-      return new func(...args, ...innerArgs);
-    } else {
-      // 当作为普通函数调用时，绑定上下文并传递参数执行函数
-      return func.apply(context, [...args, ...innerArgs]);
+    const allArgs = [...args, ...innerArgs];
+    if (new.target) {
+      // 构造调用忽略绑定的 this，保留预置参数
+      return Reflect.construct(func, allArgs, new.target === BoundFunction ? func : new.target);
     }
+    return Reflect.apply(func, context, allArgs);
   }
 
-  // 优化：设置原型链，确保通过 new BoundFunction() 创建的实例可以访问原函数的原型上的方法
-  // BoundFunction.prototype = Object.create(func.prototype);          // fixme: bind原逻辑是`新函数.prototype === undefined`，这里为了解决new构造函数逻辑，没法设为undefined
-  // BoundFunction.prototype.constructor = BoundFunction;
+  Object.defineProperty(BoundFunction, Symbol.hasInstance, {
+    value: function (obj) {
+      // 继承此方法的子类应检查自己的原型链
+      return this === BoundFunction
+        ? obj instanceof func
+        : Function.prototype[Symbol.hasInstance].call(this, obj);
+    },
+  });
 
   return BoundFunction;
 };
@@ -444,10 +452,12 @@ Array.prototype.myReduce = function (callback, current) {
 >e.g. 订单号`9007199254740993n`，直接`JSON.stringify`会报错。若先转成`Number`，就变成了`9007199254740992`，查到的可能是别人的订单。所以这里约定前后端用字符串传订单号，下面的使用测试也只给这次`JSON.stringify`传`replacer`。
 
 ```js
-function stringify(data, weakmap = new WeakMap()) {
-  // 处理带toJSON属性
-  if (typeof data === "object" && data && typeof data.toJSON === "function") {
-    return stringify(data.toJSON(), weakmap);
+// 模拟普通对象、数组和原始值。省略包装对象、通用 replacer 和缩进参数
+function stringify(data, stack = new WeakSet(), key = "") {
+  // 每个位置只调用一次 toJSON，即使它返回自身。最外层的 key 是空字符串
+  if (data !== null && (typeof data === "object" || typeof data === "function")) {
+    const toJSON = data.toJSON;
+    if (typeof toJSON === "function") data = Reflect.apply(toJSON, data, [key]);
   }
   // 本例约定长整数存成十进制字符串，避免转 Number 时丢位
   if (typeof data === "bigint") return JSON.stringify(String(data));
@@ -466,47 +476,28 @@ function stringify(data, weakmap = new WeakMap()) {
   // null
   if (data === null) { return "null"; }
 
-  // 处理普通对象或数组
-  if (!weakmap.has(data)) {
+  // 顶层无法表示的值返回 undefined，由上一层决定是跳过还是补 null
+  if (typeof data !== "object") return undefined;
+  if (stack.has(data)) throw new TypeError("Converting circular structure to JSON");
+
+  stack.add(data);
+  try {
+    const items = [];
     if (Array.isArray(data)) {
-      const newData = [];
-      weakmap.set(data, newData);
-
-      for (const value of data) {
-        // 若在数组中，则返回null
-        if(value === undefined || typeof value === "symbol" || typeof value === "function"){
-          newData.push('null');
-        }else{
-          newData.push(stringify(value, weakmap));
-        }
+      const length = data.length;
+      for (let i = 0; i < length; i++) {
+        items.push(stringify(data[i], stack, String(i)) ?? "null");
       }
-
-      weakmap.delete(data);
-      return `[${newData.join(",")}]`;
+      return "[" + items.join(",") + "]";
     }
-    if (typeof data === "object") {
-      const newData = [];
-      weakmap.set(data, newData);
 
-      Object.entries(data).reduce((acc, [key, value]) => {
-        // 若在对象中，则需要删除
-        if (value === undefined || typeof value === "symbol" || typeof value === "function") {
-          return acc;
-        }
-
-        acc.push(`${JSON.stringify(key)}:${stringify(value, weakmap)}`);
-        return acc;
-      }, newData);
-      weakmap.delete(data);
-      return `{${newData.join(",")}}`;
+    for (const name of Object.keys(data)) {
+      const value = stringify(data[name], stack, name);
+      if (value !== undefined) items.push(JSON.stringify(name) + ":" + value);
     }
-  } else {
-    throw new TypeError("Converting circular structure to JSON");
-    // 或：
-    // if(Array.isArray(data)){
-    //   return `[${weakmap.get(data)}]`
-    // }
-    // return `{${weakmap.get(data)}}`
+    return "{" + items.join(",") + "}";
+  } finally {
+    stack.delete(data); // 只检查当前路径。同一个对象可以出现在两个并列属性中
   }
 }
 ```
@@ -563,50 +554,57 @@ const replacer = (key, value) => typeof value === "bigint" ? String(value) : val
 const json = JSON.stringify(obj, replacer);
 console.assert(stringify(obj) === json);
 console.assert(BigInt(JSON.parse(json).g) === obj.g);
+const skip = { toJSON() { return undefined; } };
+console.assert(stringify({ skip, list: [skip] }) === '{"list":[null]}');
 ```
 </details>
 
 ---
 ### 深复制（深拷贝）
+下面复制普通对象、数组、`Date`、`RegExp`、`Map` 和 `Set`。保留循环引用和共享引用，`Map` 的键和值都复制。只处理自有可枚举属性（包括 Symbol 键），读取 getter 后复制它的值。函数沿用原引用，自定义类的私有字段等不在例子范围内。
+
 ```js
 function cloneDeep(obj, weakmap = new WeakMap()) {
   // 函数保留原引用，复制源码拿不到闭包里的变量
-  if (obj === null || typeof obj !== "object") {
-    return obj;
+  if (obj === null || typeof obj !== "object") return obj;
+  if (weakmap.has(obj)) return weakmap.get(obj);
+
+  let newObj;
+  if (Array.isArray(obj)) {
+    newObj = new Array(obj.length); // 保留末尾的空位
+  } else if (obj instanceof Date) {
+    newObj = new Date(obj.getTime());
+  } else if (obj instanceof RegExp) {
+    newObj = new RegExp(obj.source, obj.flags);
+    newObj.lastIndex = obj.lastIndex;
+  } else if (obj instanceof Map) {
+    newObj = new Map();
+  } else if (obj instanceof Set) {
+    newObj = new Set();
   } else {
-    // 日期
-    if (obj instanceof Date) { return new Date(obj); }
-
-    // 正则
-    if (obj instanceof RegExp) { return new RegExp(obj.source, obj.flags); }
-
-    // fixme: Set、Map复制（也要考虑键、值都是引用数据类型的循环引用问题）
-
-    // 处理普通对象或数组（对象、数据可以统一处理）
-    if (!weakmap.has(obj)) {
-      // 数组、对象，递归拷贝每个项或属性
-      const newObj = obj instanceof Array ? [] : {};
-      weakmap.set(obj, newObj);
-
-      // 处理自有属性
-      for (const key in obj) {
-        // 不处理原型链
-        if (Object.hasOwn(obj, key)) {
-          newObj[key] = cloneDeep(obj[key], weakmap);   // 递归
-        }
-      }
-
-      // 处理自有Symbol类型属性名
-      const symbolKeys = Object.getOwnPropertySymbols(obj);
-      symbolKeys.forEach((key) => {
-        newObj[key] = cloneDeep(obj[key], weakmap); // 递归
-      });
-
-      return newObj;
-    } else {  // 缓存避免自引用导致死循环
-      return weakmap.get(obj);
-    }
+    newObj = Object.getPrototypeOf(obj) === null ? Object.create(null) : {};
   }
+
+  // 先缓存再递归。集合里也可能放着它自己
+  weakmap.set(obj, newObj);
+  if (obj instanceof Map) {
+    for (const [key, value] of obj) {
+      newObj.set(cloneDeep(key, weakmap), cloneDeep(value, weakmap));
+    }
+  } else if (obj instanceof Set) {
+    for (const value of obj) newObj.add(cloneDeep(value, weakmap));
+  }
+
+  for (const key of Reflect.ownKeys(obj)) {
+    if (!Object.prototype.propertyIsEnumerable.call(obj, key)) continue;
+    Object.defineProperty(newObj, key, {
+      value: cloneDeep(obj[key], weakmap),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return newObj;
 }
 ```
 
@@ -653,9 +651,12 @@ var obj = {
 };
 obj.h.h2 = obj;
 
-console.log(obj);
-console.log(cloneDeep(obj));
-// console.log(structuredClone(obj))
+obj.n.set(obj.h, obj.m);
+obj.m.add(obj);
+const copy = cloneDeep(obj);
+console.assert(copy !== obj && copy.h.h2 === copy);
+console.assert(copy.n.get(copy.h) === copy.m && copy.m.has(copy));
+console.assert(copy.m !== obj.m && copy.n !== obj.n);
 
 const add = x => y => x + y;
 console.assert(cloneDeep({ plusOne: add(1) }).plusOne(2) === 3);
@@ -697,7 +698,7 @@ console.assert(cloneDeep({ plusOne: add(1) }).plusOne(2) === 3);
             return curried.apply(
               this,
               args
-                .map((arg) => arg === placeholder ? remainingArgs.shift() ?? arg : arg) // 若之前参数有占位符，则从之后参数替换填上（不管之后参数是不是占位符，若之后参数还是占位符则再下一次调用会处理）
+                .map((arg) => arg === placeholder && remainingArgs.length ? remainingArgs.shift() : arg) // null、undefined 也是传入的实参
                 .concat(remainingArgs)
             );
           };
@@ -779,34 +780,28 @@ console.assert(cloneDeep({ plusOne: add(1) }).plusOne(2) === 3);
 
     1. 解法一
 
+        第一次立即执行。间隔内再次调用，记住最后一次调用的参数和 `this`，等间隔结束再执行。
+
         ```js
         function throttle(func, wait) {
-          let waiting = false;
-          let lastArgs = null;
+          let timer = null;
+          let pending = null;
+
+          function invoke(context, args) {
+            timer = setTimeout(() => {
+              timer = null;
+              if (pending) {
+                const last = pending;
+                pending = null;
+                invoke(last.context, last.args);
+              }
+            }, wait);
+            return func.apply(context, args);
+          }
 
           return function (...args) {
-            if (!waiting) {
-              func.apply(this, args);
-              waiting = true;
-
-              let timeout = () => {
-                setTimeout(() => {
-                  waiting = false;
-
-                  if (lastArgs) {
-                    func.apply(this, lastArgs);
-                    waiting = true;
-
-                    lastArgs = null;
-                    timeout();
-                  }
-                }, wait);
-              };
-
-              timeout();
-            } else {
-              lastArgs = args;
-            }
+            if (timer === null) return invoke(this, args);
+            pending = { context: this, args };
           };
         }
         ```
@@ -816,20 +811,20 @@ console.assert(cloneDeep({ plusOne: add(1) }).plusOne(2) === 3);
 
         ```js
         function throttle(fn, delay) {
-          let lastTime = 0;
+          let lastTime = -Infinity;
 
           return function (...arg) {
-            let nowTime = Date.now();
+            const nowTime = performance.now();
             if (nowTime - lastTime >= delay) {
-              fn.apply(this, arg);
               lastTime = nowTime;
+              return fn.apply(this, arg);
             }
           };
         }
         ```
 
 ### 小数加法
-`0.29 * 100` 得到 `28.999999999999996`。手写时可以先对齐小数位，去掉小数点，按整数加完再把小数点放回去。
+`0.29 * 100` 得到 `28.999999999999996`。手写时可以先对齐小数位，去掉小数点，按整数加完再把小数点放回去。位数较多或需要保留末尾的 0 时，传原始字符串。已经转成 `Number` 丢失的精度无法恢复。
 
 ```js
 // 传普通十进制数或字符串，结果用字符串保留小数位，支持负数
@@ -859,7 +854,7 @@ console.assert(decimalSum("-1.2", "0.25") === "-0.95");
 ### 大数加法
 ><https://bigfrontend.dev/zh/problem/add-BigInt-string>
 
-不支持符号。
+只处理非负十进制整数。超过安全整数范围时传字符串，避免先转 `Number` 丢失精度。
 
 ```js
 function bigIntSum(...nums) {
@@ -867,7 +862,9 @@ function bigIntSum(...nums) {
 
   // [12,34,567] -> [['1','2'], ['3','4'], ['5','6','7']]
   const numsArr = nums.map((num) => {
-    return String(num).split("");
+    const digits = String(num);
+    if (!/^\d+$/.test(digits)) throw new TypeError("请传非负十进制整数");
+    return digits.split("");
   });
 
   let carry = 0; // 进位
@@ -882,15 +879,17 @@ function bigIntSum(...nums) {
       return pre + Number(numArr.pop() || 0);
     }, carry);
 
-    result.unshift(sum % 10);
+    result.push(sum % 10);
     carry = Math.floor(sum / 10);
   }
 
-  return result.join("");
+  return result.reverse().join("").replace(/^0+(?=\d)/, "") || "0";
 }
 ```
 
 ### `loadScript`（类似webpack实现`import()`的JSONP+缓存）
+这里只演示动态插入经典脚本、复用同一地址的加载结果。`load` 只能说明脚本加载完成，不能保证业务代码没抛错。JSONP 还需要服务端返回调用约定回调的代码。
+
 ```js
 // 缓存已加载的脚本（以[加载地址src, Promise实例]存储）
 const loadedScripts = new Map();
@@ -903,7 +902,7 @@ function loadScript(src) {
 
   // 创建一个新的Promise
   const promise = new Promise((resolve, reject) => {
-    // JSONP
+    // 插入经典脚本
     const script = document.createElement("script");
     script.src = src;
 
@@ -914,6 +913,7 @@ function loadScript(src) {
 
     // 当脚本加载失败时，拒绝Promise
     script.onerror = () => {
+      script.remove();
       reject(new Error(`加载脚本失败: ${src}`));
     };
 
@@ -922,6 +922,7 @@ function loadScript(src) {
 
   // 将Promise存储到缓存中
   loadedScripts.set(src, promise);
+  promise.catch(() => loadedScripts.delete(src)); // 失败后允许再次加载
   return promise;
 }
 ```
@@ -929,7 +930,7 @@ function loadScript(src) {
 <details>
 <summary><del><code>loadScript</code>（JSONP+缓存+错误重试、超时重试）</del></summary>
 
->不能终止 JSONP动态加载的脚本 执行。
+>移除 `<script>` 或清掉监听器不保证终止已经发起的加载，超时重试可能让脚本执行多次。仅用于允许重复执行的脚本。
 
 ```js
 // 缓存已加载的脚本（以[加载地址src, Promise实例]存储）
@@ -974,7 +975,7 @@ function loadScript(src, reTryTimes = 5, timeout = 1000) {
         // 错误重试：若 能重试 && 在超时时间内，则重试
         if (times > 0 && Date.now() - now < ms) {
           jsonp.cancel();
-          jsonp = new Jsonp(times - 1, ms); // 或传剩余时间：Date.now() - now
+          jsonp = new Jsonp(times - 1, ms); // 或传剩余时间：ms - (Date.now() - now)
         } else {
           reject(new Error(`加载脚本失败: ${src}`));
         }
@@ -1000,31 +1001,31 @@ function loadScript(src, reTryTimes = 5, timeout = 1000) {
 </details>
 
 ### `loadScript`支持超时重试
+这里每次给 `import()` 限定等待时间，`retryTimes` 表示首次尝试之外的重试次数。`Promise.race` 超时不会取消导入。再次导入同一个 URL 可能复用之前的加载结果，模块执行时抛出的错误也会被缓存，所以重试不保证重新请求或执行。
+
 ```js
 const loadScript = async (modulePath, timeoutMs = 10000, retryTimes = 3) => {
-  for (let i = 0; i < retryTimes; i++) {
+  if (!Number.isInteger(retryTimes) || retryTimes < 0) throw new RangeError("重试次数必须是非负整数");
+  for (let i = 0; i <= retryTimes; i++) {
+    let timer;
     try {
-      return await Promise.race([import(modulePath), timeoutReject(timeoutMs)]);
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("模块加载超时")), timeoutMs);
+      });
+      return await Promise.race([import(modulePath), timeout]);
     } catch (error) {
-      console.error(error);
+      if (i === retryTimes) throw error;
+    } finally {
+      clearTimeout(timer);
     }
   }
-  return Promise.reject("failed");
-};
-
-const timeoutReject = (ms) => {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      reject("timeout reject!");
-    }, ms);
-  });
 };
 ```
 
 ### 函数组合compose、pipe
 >compose：<https://leetcode.cn/problems/function-composition/description/>；pipe：<https://bigfrontend.dev/zh/problem/what-is-composition-create-a-pipe>。
 
->`compose(f, g)` 先 g 后 f，`pipe(f, g)` 先 f 后 g。反转函数数组就能换方向。最先执行的函数可接多个参数，后面的只接上一步的返回值。
+>`compose([f, g])` 先 g 后 f，`pipe([f, g])` 先 f 后 g。最先执行的函数可接多个参数，后面的只接上一步的返回值。
 
 1. 解法一
 
@@ -1033,10 +1034,12 @@ const timeoutReject = (ms) => {
       if (functions.length === 0) {
         return (arg) => arg;
       }
+      const first = functions[functions.length - 1];
+      const rest = functions.slice(0, -1);
       return function (...arg) {
-        const firstValue = functions.pop()(...arg);
+        const firstValue = first(...arg);
 
-        return functions.reduceRight((preValue, curFunc) => {
+        return rest.reduceRight((preValue, curFunc) => {
           return curFunc(preValue); // 返回值
         }, firstValue);
       };
@@ -1053,6 +1056,10 @@ const timeoutReject = (ms) => {
         return (...arg) => curFunc(preFunc(...arg));    // 返回方法
       });
     }
+
+    function pipe(functions) {
+      return compose([...functions].reverse()); // 不改动传入的数组
+    }
     ```
 
 ---
@@ -1062,7 +1069,7 @@ class Koa {
   middlewares = [];
 
   use(fn) {
-    this.middlewares.push(fn); // 发布订阅，先收集中间件
+    this.middlewares.push(fn); // 先收集中间件
     return this;
   }
 
@@ -1072,16 +1079,16 @@ class Koa {
     //   .createServer(() => {
     const fn = compose(this.middlewares); // 组合中间件
     const ctx = {};
-    fn(ctx, (ctx, next) => {
+    return fn(ctx, (ctx, next) => {
       console.log(ctx, "last", next);
-      next();
+      return next();
     });
     // })
     // .listen(...args);
   }
 }
 
-// 官方实现比较简洁，且处理了所有情况（包括多次调用compose的嵌套情况），无法再优化：https://github.com/koajs/compose/blob/master/index.js
+// 参考 koa-compose 的调度思路：https://github.com/koajs/compose/blob/master/index.js
 function compose(middlewares) { // 返回一个中间件（可以继续被当做普通中间件使用）
   // if (!Array.isArray(middlewares))
   //   throw new TypeError("Middleware stack must be an array!");
@@ -1131,10 +1138,10 @@ function compose(middlewares) { // 返回一个中间件（可以继续被当做
 const app = new Koa();
 
 // 模拟请求等待时间ms；errorRate报错率：多少概率return Error请求失败
-function sleep(ms, errorRate = 0.1) {
+function sleep(ms, errorRate = 0) { // 默认不出错，调大可测试失败分支
   return new Promise((resolve, reject) => {
     setTimeout(() => {
-      if (Math.random() < errorRate) reject(new Error('请求失败'))
+      if (Math.random() < errorRate) return reject(new Error('请求失败'))
       resolve()
     }, ms)
   })
@@ -1178,26 +1185,28 @@ app.use(async (ctx, next) => {
   console.log("无", ctx);
 });
 
-app.listen(3001);
+app.listen(3001).catch(console.error);
 ```
 </details>
 
 ### 实现`memo`
 ><https://bigfrontend.dev/zh/problem/implement-general-memoization-function>
 
+默认按 `this` 和各个实参逐层查 `Map`，避免 `1` 和 `"1"`、`["a,b"]` 和 `["a", "b"]` 等共用一个缓存项。对象按引用区分，修改对象内容不会自动清缓存。传 `resolver` 时用它的返回值作键。
 ```js
 function memo(func, resolver) {
   const cache = new Map();
+  const result = Symbol("result");
 
   return function (...props) {
-    const cacheKey = resolver ? resolver(...props) : props.join(",");
-
-    if (cache.has(cacheKey)) {
-      return cache.get(cacheKey);
+    const keys = resolver ? [resolver.apply(this, props)] : [this, ...props];
+    let node = cache;
+    for (const key of keys) {
+      if (!node.has(key)) node.set(key, new Map());
+      node = node.get(key);
     }
-    const value = func.apply(this, props);
-    cache.set(cacheKey, value);
-    return value;
+    if (!node.has(result)) node.set(result, func.apply(this, props));
+    return node.get(result);
   };
 }
 ```
@@ -1285,7 +1294,8 @@ class EventEmitter {
     if (!this.events[eventName]) {
       return;
     }
-    for (const callback of this.events[eventName].values()) {
+    // 以发布时的订阅列表为准，回调中新订阅的方法下一轮再执行
+    for (const callback of [...this.events[eventName].values()]) {
       callback(...args);
     }
   }
@@ -1295,10 +1305,7 @@ class EventEmitter {
 ### 调度器任务并发（单任务插入）
 ```js
 // 请实现一个调度器，这个调度器保证任务的并发数为2
-class Schedular {
-  // add返回一个promise，add的promise根据task()的promise状态改变
-  add (task) {}
-}
+// 测试时先放入下面解法中的 Scheduler 类
 
 const task = (duration, order) => {
   return function () {
@@ -1311,23 +1318,24 @@ const task = (duration, order) => {
 };
 
 // 开始测试
-const schedular = new Schedular();
-schedular.add(task(100, 1)).then(res => console.log(res));
-schedular.add(task(500, 2)).then(res => console.log(res));
-schedular.add(task(300, 3)).then(res => console.log(res));
-schedular.add(task(50, 4)).then(res => console.log(res));
+const scheduler = new Scheduler();
+scheduler.add(task(100, 1)).then(res => console.log(res));
+scheduler.add(task(500, 2)).then(res => console.log(res));
+scheduler.add(task(300, 3)).then(res => console.log(res));
+scheduler.add(task(50, 4)).then(res => console.log(res));
 // 结果应该为1, 3, 4, 2
 ```
 
 1. 解法
 
     ```js
-    class Schedular {
+    class Scheduler {
       tasks = []; // 待执行任务队列
       runningCount = 0; // 当前正在运行的任务数
 
       constructor(maxCount = 2) {
-        this.maxCount = maxCount; // 最大并行任务数
+        if (!Number.isInteger(maxCount) || maxCount < 1) throw new RangeError("并发数必须是正整数");
+        this.maxCount = maxCount; // 最大并发任务数
       }
 
       add(task) {
@@ -1362,7 +1370,7 @@ schedular.add(task(50, 4)).then(res => console.log(res));
 给一组 URL 和并发上限 `max`，返回 Promise。最多同时请求 `max` 个，结果按输入顺序排。请求可用 `fetch` 模拟。
 
 ```js
-batchFetch([n个url], 10).then((data)=>{ 按顺序n个url的结果 })
+batchFetch(urls, 10).then(data => console.log(data)); // 按 urls 顺序返回每一项的状态和结果
 ```
 
 1. 解法
@@ -1462,7 +1470,7 @@ batchTasks(task(10, 1), task(1000, 2), task(10, 3), task(5000, 4));
 </details>
 
 ### 任务队列链式调用和取消
-任务队列，可以链式调用、可以取消前一个任务。
+可以链式添加任务。`wait`、`waitFirst` 的时间单位都是秒，`cancel()` 撤销最后添加且尚未开始的一项。
 
 ```
 // 实现一个 arrange 函数,可以进行时间和工作调度
@@ -1489,72 +1497,58 @@ batchTasks(task(10, 1), task(1000, 2), task(10, 3), task(5000, 4));
 
     ```js
     class Task {
-      taskQueue = []; // 存放执行队列
-      timeoutId = 0; // 保证链式调用在最后一个调用后才真的执行（否则会一插入就执行，无法通过execute控制）
+      taskQueue = [];
+      running = false;
+      order = 0;
 
-      // 执行所有队列（async-await）
+      // 同一轮链式调用结束后再启动，给 waitFirst 和 cancel 留出调整队列的机会
       execute() {
-        clearTimeout(this.timeoutId);
-        this.timeoutId = setTimeout(async () => {
-          while (this.taskQueue.length > 0) {
-            await this.taskQueue.shift().func();
+        if (this.running) return this;
+        this.running = true;
+        queueMicrotask(async () => {
+          try {
+            while (this.taskQueue.length) {
+              const task = this.taskQueue.shift();
+              await task.run();
+            }
+          } finally {
+            this.running = false;
           }
-        }, 0);
-
+        });
         return this;
       }
 
-      // 下面所有行为，把插入执行队列push改为unshift，就可以插队
-
-      // 普通行为（可被cancel）
-      arrange(name = "a name") {
-        this.taskQueue.push({
-          type: "arrange",
-          // msg: name,
-          func: () => {
-            console.log(`${name} is notified`);
-          }
-        });
-
+      add(run, first = false) {
+        const task = { run, order: this.order++ };
+        if (first) this.taskQueue.unshift(task);
+        else this.taskQueue.push(task);
         return this.execute();
       }
 
-      // 普通行为（可被cancel）
-      do(sth = "do sth") {
-        this.taskQueue.push({
-          type: "do",
-          // msg: sth,
-          func: () => {
-            console.log(sth);
-          }
-        });
-
-        return this.execute();
+      arrange(name) {
+        return this.add(() => console.log(`${name} is notified`));
       }
 
-      // 使后面的链式休眠后再执行（可被cancel）
-      wait(ms = 1000) {
-        this.taskQueue.push({
-          type: "wait",
-          // msg: ms,
-          func: () => {
-            return new Promise((resolve) => {
-              console.log(`wait:${ms}ms`);
-              setTimeout(() => resolve(), ms);
-            });
-          }
-        });
-
-        return this.execute();
+      do(sth) {
+        return this.add(() => console.log(`Start to ${sth}`));
       }
 
-      // 取消之前任意类型任务
+      wait(seconds, first = false) {
+        return this.add(() => new Promise(resolve => {
+          setTimeout(resolve, seconds * 1000);
+        }), first);
+      }
+
+      waitFirst(seconds) {
+        return this.wait(seconds, true);
+      }
+
       cancel() {
-        if (this.taskQueue.length > 0) {
-          this.taskQueue.pop();
-        }
-
-        return this.execute();
+        // 最后添加的任务可能在队首（waitFirst），也可能在队尾
+        const queue = this.taskQueue;
+        if (queue.length && queue[0].order > queue[queue.length - 1].order) queue.shift();
+        else queue.pop();
+        return this;
       }
     }
     ```
@@ -1563,8 +1557,8 @@ batchTasks(task(10, 1), task(1000, 2), task(10, 3), task(5000, 4));
     <summary>使用测试</summary>
 
     ```js
-    var obj = new Task();
-    arrange = obj.arrange.bind(obj);    // obj.arrange()可以直接用，但是为了题目就bind
+    // 每条调用链用自己的队列，互不影响
+    const arrange = name => new Task().arrange(name);
 
     // arrange('William')//.execute();  // 已实现，加不加.execute()都一样执行
     // > William is notified
@@ -1573,26 +1567,26 @@ batchTasks(task(10, 1), task(1000, 2), task(10, 3), task(5000, 4));
     // > William is notified
     // > Start to commit
 
-    // arrange('William').wait(1000).do('commit')//.execute();
+    // arrange('William').wait(5).do('commit')//.execute();
     // > William is notified
     // 等待 5 秒
     // > Start to commit
 
-    // arrange('William').waitFirst(1000).do('commit')//.execute();
+    // arrange('William').waitFirst(5).do('commit')//.execute();
     // 等待 5 秒
     // > William is notified
     // > Start to commit
 
     // arrange("will")
-    //   .wait(500)
-    //   .wait(1000)
+    //   .wait(0.5)
+    //   .wait(1)
     //   .cancel()
     //   .cancel()
     //   .do("1好")
     //   .do("2好")
     //   .cancel()
-    //   .wait(1500)
-    //   .wait(2000)
+    //   .wait(1.5)
+    //   .wait(2)
     //   .do("3好")
     //   .do("4好")
     //   // .execute()
@@ -1660,7 +1654,7 @@ uncompress('3(ab2(c))') // 'abccabccabcc'
     function uncompress(str) {
       // 仅解决非嵌套的
       const result = str.replace(
-        /(\d+)\((\D*?)\)/gi, // 仅匹配所有："数字(字母)"。注意：需要`*?`惰性匹配，否则会匹配到后面非配对的内容
+        /(\d+)\(([^()]*)\)/g, // 先匹配内部不再含括号的部分
         (_, multiplier, subString) => {
           return subString.repeat(multiplier);
         },
@@ -1745,7 +1739,7 @@ hexToRgb('#12AB3480') // 'rgba(18,171,52,0.5)'
 
 1. 解法一
 
-    转化为二进制，1个"0"需要1步，1个"1"需要2步。
+    假设 `n` 是正的安全整数。二进制最高位的 `1` 已经有了。后面每增加一位，先加倍，再看这一位是否还要加 1。倒着看，奇数只能先减 1，偶数可以直接除以 2。
 
     ```js
     function minimumStep(n = 1) {
@@ -1755,10 +1749,10 @@ hexToRgb('#12AB3480') // 'rgba(18,171,52,0.5)'
       let oneCount = 0;
       for (let str of binary.slice(1)) {
         if (str === "0") {
-          // 多一个0需要1步：+1
+          // 末尾添一个 0 需要 1 步：×2
           zeroCount++;
         } else {
-          // 多一个1需要2步：+1 x2
+          // 末尾添一个 1 需要 2 步：先 ×2 再 +1
           oneCount++;
         }
       }
@@ -1791,22 +1785,20 @@ hexToRgb('#12AB3480') // 'rgba(18,171,52,0.5)'
 ### 实现`_.get(object, path, [defaultValue])`
 ><https://bigfrontend.dev/zh/problem/implement-lodash-get>
 
+这里处理 `a.b[0]` 或键名数组等简单路径。遇到中间值是 `null`、`undefined` 时提前返回默认值，最后一级只有 `undefined` 才用默认值。
 ```js
 function get(source, path, defaultValue = undefined) {
   const props = Array.isArray(path)
     ? path
-    : path.replaceAll("[", ".").replaceAll("]", "").split(".");
+    : path.replace(/\[(\d+)\]/g, ".$1").replace(/^\./, "").split(".");
 
   let result = source;
   for (const key of props) {
-    if (Object.hasOwn(result, key)) {
-      result = result[key];
-    } else {
-      return defaultValue;
-    }
+    if (result == null) return defaultValue;
+    result = result[key];
   }
 
-  return result;
+  return result === undefined ? defaultValue : result;
 }
 ```
 
@@ -1831,17 +1823,17 @@ function shuffle(arr) {
 function rtl(arr) {
   const result = [];
 
-  const row = arr[0].length; // 行长度
+  const row = arr[0]?.length ?? 0; // 行长度
   const column = arr.length; // 列长度
 
-  // i、_i：行下标；j：列下标
+  // i、_i 是列下标，j 是行下标
   for (let i = row - 1; i >= 0; i--) {
     for (let j = 0, _i = i; j <= column - 1 && _i <= row - 1; j++, _i++) {
       result.push(arr[j][_i]);
     }
   }
 
-  // i：行下标；j、_j：列下标
+  // i 是列下标，j、_j 是行下标
   for (let j = 1; j <= column - 1; j++) {
     for (let i = 0, _j = j; i <= row - 1 && _j <= column - 1; i++, _j++) {
       result.push(arr[_j][i]);
@@ -1857,17 +1849,17 @@ function rtl(arr) {
 function ltr(arr) {
   const result = [];
 
-  const row = arr[0].length; // 行长度
+  const row = arr[0]?.length ?? 0; // 行长度
   const column = arr.length; // 列长度
 
-  // i、_i：行下标；j：列下标
+  // i、_i 是列下标，j 是行下标
   for (let i = 0; i <= row - 1; i++) {
     for (let j = 0, _i = i; j <= column - 1 && _i >= 0; j++, _i--) {
       result.push(arr[j][_i]);
     }
   }
 
-  // i：行下标；j、_j：列下标
+  // i 是列下标，j、_j 是行下标
   for (let j = 1; j <= column - 1; j++) {
     for (let i = row - 1, _j = j; i >= 0 && _j <= column - 1; i--, _j++) {
       result.push(arr[_j][i]);
@@ -1907,7 +1899,7 @@ console.log(ltr(arr), [1, 2, 6, 3, 7, 11, 4, 8, 12, 5, 9, 13, 10, 14, 15]);
       let str = num.toString();
 
       // 开头(符号 n个数字)(3个数字)
-      const reg = /^(-?\+?\d+)(\d{3})/;
+      const reg = /^([+-]?\d+)(\d{3})/;
 
       // 多次匹配
       while (reg.test(str)) {
@@ -1961,8 +1953,9 @@ console.log(ltr(arr), [1, 2, 6, 3, 7, 11, 4, 8, 12, 5, 9, 13, 10, 14, 15]);
 
     ```js
     function snakeToCamel(str) {
-      return str.replaceAll(/([^_])_([^_])/g, (_, before, after) => {
-        return before + after.toUpperCase();
+      // 左边只检查位置，不消耗字符。e.g. a_b_c 中的 b 还要用于判断第二个下划线
+      return str.replace(/(?<=[^_])_([^_])/g, (_, after) => {
+        return after.toUpperCase();
       });
     }
     ```
@@ -1971,7 +1964,7 @@ console.log(ltr(arr), [1, 2, 6, 3, 7, 11, 4, 8, 12, 5, 9, 13, 10, 14, 15]);
     ```js
     function snakeToCamel(str) {
       // 第一个字一定不会被处理
-      let result = str[0];
+      let result = str[0] ?? "";
 
       for (let i = 1; i < str.length; i++) {
         if (
@@ -1993,9 +1986,12 @@ console.log(ltr(arr), [1, 2, 6, 3, 7, 11, 4, 8, 12, 5, 9, 13, 10, 14, 15]);
     ```
 
 ### 判断同花顺
+假设从 52 张牌里选 5 张，A 可算最小或最大。`A2345`、`10JQKA` 都算顺子，`QKA23` 不算。
+
 ```js
 function isStraightFlush(arr) {
   // 每种花色定义：1~13 14~26 27~39 40~52
+  if (arr.length !== 5 || !Array.from(arr).every(n => Number.isInteger(n) && n >= 1 && n <= 52)) return false;
 
   // 判断同花
   for (let i = 1; i < arr.length; i++) {
@@ -2005,7 +2001,7 @@ function isStraightFlush(arr) {
   }
 
   // 判断顺子
-  arr.sort((a, b) => a - b);
+  arr = [...arr].sort((a, b) => a - b); // 不改变原数组
   const length = arr.length;
   let i = 0;
   if (
@@ -2040,29 +2036,30 @@ function color(num) {
 ```
 
 ### 模版字符串替换
-templateReplace("${name} is ${year} year old", { name: "aa", year: 12 }) => aa is 12 year old
+`templateReplace("${name} is ${year} years old", { name: "aa", year: 12 })` 得到 `"aa is 12 years old"`。
 
 ```js
 function templateReplace(str, obj) {
   return str.replace(/\$\{(.*?)}/g, (_, $1) => {  // *?非贪婪模式
-    return obj[$1.trim()] ?? "";    // 若题目要模拟语法，则：eval($1)
+    const key = $1.trim(); // 只替换自有属性，不执行模板里的代码
+    return Object.hasOwn(obj, key) ? obj[key] ?? "" : "";
   });
 }
 ```
 
 ### 将二维数组两两拼接
-输入一个二维数组，将其两两拼接，输出一个二维数组
+从每个子数组里各取一项，按子数组的顺序拼成一组，列出所有组合（笛卡尔积）。
 
 ```
 例如输入
 [[1,2],[3,4],[5,6]]
 输出
-[[1,3,5],[1,4,5],[1,3,6],[1,4,6],[2,3,5],[2,4,5],[2,3,6],[2,4,6]]
+[[1,3,5],[1,3,6],[1,4,5],[1,4,6],[2,3,5],[2,3,6],[2,4,5],[2,4,6]]
 ```
 
 1. 解法
 
-    看不懂。
+    从右往左递归。先算出后面几组的所有组合，再把当前组的每个元素依次放到这些组合的最前面。
 
     ```js
     function concatenateArrays(arrays) {
@@ -2071,7 +2068,7 @@ function templateReplace(str, obj) {
         const result = [];
         for (const x of a) {
           for (const y of b) {
-            result.push([x, ...(y instanceof Array ? y : [y])]);
+            result.push([x, ...y]);
           }
         }
         return result;
@@ -2079,9 +2076,7 @@ function templateReplace(str, obj) {
 
       // 递归函数，将数组进行两两拼接
       function helper(start) {
-        if (start === arrays.length - 1) {
-          return arrays[start];
-        }
+        if (start === arrays.length) return [[]]; // 空组合，方便在前面添加第一项
 
         return concat(arrays[start], helper(start + 1));
       }
@@ -2091,13 +2086,15 @@ function templateReplace(str, obj) {
     ```
 
 ### 拆分一维数组
+下面假设 `arr` 是没有空位的数组，`n` 是每组的最大长度，必须为正整数。
+
 1. 解法一
 
     ```js
     /**
      * 分割数组，并以嵌套数组形式返回
      * @param {Array} arr - 数组
-     * @param {Number} n - 分割除数
+     * @param {Number} n - 每组最多包含的项数
      * @returns {Array} result - 如：[[0, 1, 2], [3, 4, 5], [6]]
      */
     function divideArr(arr, n) {
@@ -2176,12 +2173,10 @@ function templateReplace(str, obj) {
     function getNode(root) {
       const result = [];
 
-      const it = document.createNodeIterator(root);
+      const it = document.createNodeIterator(root, NodeFilter.SHOW_ELEMENT); // 按文档顺序遍历，和上面的层序不同
       let node = it.nextNode();
       while (node) {
-        if (node.tagName) {
-          result.push(node);
-        }
+        result.push(node);
         node = it.nextNode();
       }
       return result;
@@ -2189,9 +2184,11 @@ function templateReplace(str, obj) {
     ```
 
 ### DOM转JSON
+这里保留元素名和子元素，忽略属性、文本和注释。返回的是普通对象，需要 JSON 字符串时再调用 `JSON.stringify`。
+
 ```js
 function dom2Json(node) {
-  if (!node.tagName) { return; }
+  if (!node?.tagName) { return; }
 
   const obj = {};
   obj.tagName = node.tagName.toLowerCase(); // 其他要加什么属性，直接：obj.xx = node.xx
@@ -2212,11 +2209,11 @@ function dom2Json(node) {
 import { useEffect, useState } from "react";
 
 export function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState(value);
+  const [debouncedValue, setDebouncedValue] = useState<T>(() => value); // value 本身也可能是函数
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
-      setDebouncedValue(value);
+      setDebouncedValue(() => value);
     }, delay);
 
     return () => {
@@ -2235,11 +2232,11 @@ export function useDebounce<T>(value: T, delay: number): T {
 2. 只有回调变了，沿用原来的计时。
 
 ```ts
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 export function useTimeout(callback: (...props: any[]) => any, delay: number) {
   const callbackRef = useRef(callback);
-  callbackRef.current = callback;
+  useLayoutEffect(() => { callbackRef.current = callback; }, [callback]);
 
   useEffect(() => {
     const id = setTimeout(() => callbackRef.current(), delay);
@@ -2306,7 +2303,7 @@ export function useClickOutside(callback) {
     return () => {
       document.removeEventListener("mousedown", click);
     };
-  }, [callback]);   // fixme:依赖项是否改为`[]`
+  }, [callback]); // 监听器引用了 callback，换回调时要解除旧监听再绑定
 
   return ref;
 }
@@ -2316,22 +2313,23 @@ export function useClickOutside(callback) {
 ><https://bigfrontend.dev/zh/react/useHover>
 
 ```ts
-import { Ref, useCallback, useRef, useState } from "react";
+import { type Ref, useCallback, useRef, useState } from "react";
 
 export function useHover<T extends HTMLElement>(): [Ref<T>, boolean] {
   const [isHovered, setIsHovered] = useState(false);
   const handleMouseEnter = useCallback(() => setIsHovered(true), []);
   const handleMouseLeave = useCallback(() => setIsHovered(false), []);
 
-  const ref = useRef<T>();
+  const ref = useRef<T | null>(null);
   const callbackRef = useCallback(
-    (node: T) => {
+    (node: T | null) => {
       if (ref.current) {
         ref.current.removeEventListener("mouseenter", handleMouseEnter);
         ref.current.removeEventListener("mouseleave", handleMouseLeave);
       }
 
       ref.current = node;
+      setIsHovered(false); // 节点移除时不一定触发 mouseleave
 
       if (ref.current) {
         ref.current.addEventListener("mouseenter", handleMouseEnter);
@@ -2346,13 +2344,13 @@ export function useHover<T extends HTMLElement>(): [Ref<T>, boolean] {
 ```
 
 <details>
-<summary>其他解法</summary>
+<summary>其他解法（只适用于挂载时已存在且后续不替换的节点）</summary>
 
 ```ts
-import { Ref, useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 
-export function useHover<T extends HTMLElement>(): [ Ref<T | undefined>, boolean] {
-  const ref = useRef<T>();
+export function useHover<T extends HTMLElement>(): [Ref<T>, boolean] {
+  const ref = useRef<T>(null);
   const [isHovering, setHovering] = useState(false);
 
   useEffect(() => {
@@ -2373,7 +2371,7 @@ export function useHover<T extends HTMLElement>(): [ Ref<T | undefined>, boolean
       element?.removeEventListener("mouseenter", setTrue);
       element?.removeEventListener("mouseleave", setFalse);
     };
-  }, [ref.current]); // 会执行2次：一次初始化ref.current===''、一次引用赋值ref.current===dom，但函数体执行时ref.current大概率都等于dom，因此会有些问题
+  }, []); // 修改 ref.current 不会触发渲染，节点会更换时用上面的回调 ref
   return [ref, isHovering];
 }
 ```
@@ -2381,6 +2379,8 @@ export function useHover<T extends HTMLElement>(): [ Ref<T | undefined>, boolean
 
 ### `useIsFirstRender`
 ><https://bigfrontend.dev/zh/react/useIsFirstRender>
+
+下面是用 ref 记录挂载状态的练习。React 建议避免在渲染时读写 `ref.current`。若目的是跳过首次 Effect，见下文 `useUpdateEffect`。
 
 ```ts
 import { useEffect, useRef } from "react";
@@ -2397,7 +2397,7 @@ export function useIsFirstRender(): boolean {
 ```
 
 <details>
-<summary>其他解法</summary>
+<summary>旧写法（不推荐，渲染过程中改了 ref，重复渲染时结果可能不一致）</summary>
 
 ```ts
 import { useRef } from "react";
@@ -2418,13 +2418,13 @@ export function useIsFirstRender(): boolean {
 ### `usePrevious`
 ><https://bigfrontend.dev/zh/react/usePrevious>
 
-输出浏览器渲染前的值。
+第一次返回 `undefined`，之后返回上一次 Effect 记录的值。这里的“上一次”按提交计算，两次传入相同的值也会记录。不要依赖渲染时读取 `ref.current` 来决定界面，影响界面的历史值更适合用 state 管理。
 
 ```ts
 import { useEffect, useRef } from "react";
 
 export function usePrevious<T>(state: T): T | undefined {
-  const ref = useRef<T>();
+  const ref = useRef<T | undefined>(undefined);
 
   useEffect(() => {
     ref.current = state;
@@ -2506,12 +2506,12 @@ export function useArray<T>(initialValue: T[]): UseArrayActions<T> {
 
 ### `usePersistCallback`
 ```ts
-import { useCallback, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
-// ①返回一个固定不变化的函数，②调用usePersistCallback传入的回调函数内部的所有变量都是实时的（③不需要依赖项），④回调函数可以引用自己
+// 返回引用稳定的函数，调用时转给最近一次提交后保存的回调
 export function usePersistCallback<T extends (...args: any[]) => any>(rawFunc: T) {
   const func = useRef(rawFunc);
-  func.current = rawFunc;
+  useLayoutEffect(() => { func.current = rawFunc; }, [rawFunc]);
 
   return useCallback((...args: Parameters<T>):ReturnType<T> => {
     return func.current(...args);
@@ -2523,30 +2523,31 @@ export function usePersistCallback<T extends (...args: any[]) => any>(rawFunc: T
 <summary>使用测试</summary>
 
 ```ts
-const func1 = usePersistCallback((a: string, b: number) => {    // func1是固定不变化的变量
-  // 可以使用任何变量，每次都会用最新值（不需要依赖项）
-  // （最重要的：）这里内部引用`func1()`，每一次调用的变量都用最新值
-}); // 方便针对：依赖变量a触发执行的内容，包含除了a之外的变量也必须是当前最新值
-
-func1('', 1)    // 任意位置调用
+// 在组件或自定义 Hook 顶层调用，返回的函数在事件处理程序中使用
+function useLogAction(label: string) {
+  return usePersistCallback((id: number) => {
+    console.log(label, id);
+  });
+}
 ```
 </details>
 
 ### `useCountdown`
-用 Hook 倒计时，显示为 `00:00:00`，结束时执行回调。
+用 Hook 倒计时。`deadlineTime` 是截止时间的毫秒时间戳，显示为 `00:00:00`，结束时执行一次回调。
 
 ```ts
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export const useCountdown = (
   deadlineTime: number,
-  props?: { onComplete?: Function },
+  props?: { onComplete?: () => void },
 ) => {
   const { onComplete } = props || {};
   const refOnComplete = useRef(onComplete);
-  refOnComplete.current = onComplete;
+  const completed = useRef<number | null>(null);
+  useLayoutEffect(() => { refOnComplete.current = onComplete; }, [onComplete]);
 
-  const [leftTime, setLeftTime] = useState(deadlineTime - Date.now());
+  const [leftTime, setLeftTime] = useState(() => deadlineTime - Date.now());
 
   useEffect(() => {
     let timeoutId = 0;
@@ -2557,16 +2558,18 @@ export const useCountdown = (
       setLeftTime(leftTime < 0 ? 0 : leftTime);
 
       if (leftTime > 0) {
-        timeoutId = window.setTimeout(countdown, 1000);
-      } else {
-        refOnComplete.current && refOnComplete.current();
+        completed.current = null;
+        timeoutId = window.setTimeout(countdown, leftTime % 1000 || 1000);
+      } else if (completed.current !== deadlineTime) {
+        completed.current = deadlineTime; // 开发环境重复建立 Effect 时避免再次通知
+        refOnComplete.current?.();
       }
     }
 
     countdown();
 
     return () => {
-      clearInterval(timeoutId);
+      window.clearTimeout(timeoutId);
     };
   }, [deadlineTime]);
 

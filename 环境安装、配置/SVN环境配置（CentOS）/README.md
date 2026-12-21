@@ -16,7 +16,7 @@
     svnadmin create /home/svn/one
     svnadmin create /home/svn/two
     ```
-    「*/home/svn/two*」 、「*/home/svn/one*」 为所创建仓库的2个路径。
+    `/home/svn/one` 和 `/home/svn/two` 是服务端的仓库目录。编辑项目文件要用第 6 步检出的工作副本。
 
 3. 配置仓库
 
@@ -37,8 +37,7 @@
         *  =
         ```
 
-        >前面是配置一个用户组admin 有成员user1,user2两个；
-        >后面开始配置目录权限，设置admin组（前面加@符号）的权限为读写权限，其他成员没有权限（* = ）
+        >`[groups]` 把 `user1` 和 `user2` 加入 `admin` 组。`[/]` 指当前仓库的根目录，`@admin = rw` 给该组读写权限，`* =` 不给其他用户权限。
     2. 修改**passwd**文件，设置访问当前仓库的用户和密码。将两个占位符分别替换为独立的强密码。该文件保存明文，权限设为 600，由运行 svnserve 的账户持有。
 
         ```ini
@@ -92,7 +91,7 @@
         svnserve -d --foreground -r /home/svn
         ```
 
-        以仓库所有者身份执行，终端保持打开。参数 `-r` 指定两个仓库的父目录，与启动时所在目录无关。服务默认监听 TCP 3690，远程访问需要客户端能连接此端口。
+        以仓库所有者身份执行，终端保持打开。`-r` 指定两个仓库的父目录，所以访问路径从 `one` 或 `two` 开始。服务默认用 TCP 3690，只在本机验证时可加 `--listen-host 127.0.0.1`。
     2. 停止服务
 
         在启动服务的终端按 Ctrl+C 即可停止本次启动的实例。
@@ -110,7 +109,7 @@
     cd abc
     ```
 
-    以下命令按需使用，将文件名替换为实际路径。先用 `svn status` 核对待提交的改动：
+    以下命令按需使用。`svn delete` 会从工作副本移除文件，提交后才影响仓库。`svn commit` 后面的 `.` 包含当前目录和子目录里待提交的改动，提交前先用 `svn status` 核对范围。
 
     ```shell
     svn add 新建的文件
@@ -120,6 +119,6 @@
     svn update
     ```
 
-    更新到指定版本时使用 `svn update -r 版本号`。
+    `svn update -r 版本号` 让当前工作副本同步到指定版本，仓库里的最新版本不会跟着回退。想再同步到最新版本，执行 `svn update`。
 
 参考：[Subversion 手册：svnserve 配置](https://svnbook.red-bean.com/en/1.7/svn.serverconfig.svnserve.html)、[svnserve 启动选项](https://svnbook.red-bean.com/en/1.7/svn.ref.svnserve.html)。

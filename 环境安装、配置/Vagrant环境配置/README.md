@@ -21,7 +21,7 @@
     config.vm.network "forwarded_port", guest: 80, host: 8080, host_ip: "127.0.0.1"
     ```
 
-    主机 8080 要空闲。客户机启动后，Web 服务监听其网卡的 80 端口。主机访问 `http://127.0.0.1:8080`，请求就转到客户机的 80 端口。
+    主机 8080 要空闲。客户机里还要安装、启动 Web 服务，并让它监听客户机网卡的 80 端口。若只监听客户机里的 `127.0.0.1:80`，从主机访问 `http://127.0.0.1:8080` 转发过来的请求就到不了它。
 
     局域网联调时，`host_ip` 换成主机的局域网 IP，主机防火墙放行测试设备访问 TCP 8080。其他设备访问 `http://主机局域网IP:8080`。[转发端口文档](https://developer.hashicorp.com/vagrant/docs/networking/forwarded_ports)
 5. 设置共享文件夹：
@@ -42,6 +42,8 @@
     >1. 第一个参数是主机共享目录，支持绝对路径（如 `E:/vagrant_ubuntu/shares/`）或相对于项目根目录的路径。
     >2. 第二个参数为客户机里的共享目录的绝对路径。
     >3. `owner` 和 `group` 指定属主和属组，文件与目录的权限取决于共享方式和挂载选项。[共享目录文档](https://developer.hashicorp.com/vagrant/docs/synced-folders/basic_usage)
+
+    >共享目录只负责把主机的文件交给客户机。要从浏览器访问，还得把客户机里的站点根目录指向 `/srv/shares` 下可公开的目录，e.g. `/srv/shares/public`。
 
     如需设置客户机主机名，在 **Vagrantfile** 中加入：
 

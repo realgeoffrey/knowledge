@@ -66,12 +66,12 @@
         2. `name`：函数名
         3. `prototype`：普通函数声明会创建这个自有属性，供 `new` 设置实例原型使用。
 
-            箭头函数、`bind`生成的函数，没有 ~~`prototype`~~，不能作为 ~~类`extends`的基类~~。
-    2. ES6不推荐使用（部分情况下导致报错）：
+            箭头函数和 `bind` 生成的函数通常没有自有的 `prototype`。箭头函数不能用 `new`。绑定函数能否用 `new`，看被绑定的函数能不能构造实例。
+    2. 以下属性已废弃或不属于标准，建议避免使用。
 
-        1. `arguments.callee` 指向函数自身。
-        2. `函数对象.caller` 指向调用它的函数。
-        3. 别把它跟 `arguments.caller`（`undefined`）混淆。
+        1. `arguments.callee` 在非严格模式、简单参数列表的函数中指向函数自身。严格模式或使用了默认参数、剩余参数、解构时，读取会抛出 `TypeError`。
+        2. `函数对象.caller` 在部分非严格模式函数中能取到调用方。严格模式函数上不能这样读取。
+        3. `arguments.caller` 不是标准属性。
 2. 没写 `return` 时，普通函数直接调用默认返回 `undefined`，`new` 默认返回 `this`。
 3. 创建函数的方式：
 
@@ -104,7 +104,7 @@
     可以赋给变量、用作回调或返回值，也可以立即调用。
 
     ><details>
-    ><summary>给自执行函数起个内部名字，方便在调用栈里区分多个 <code>anonymous</code>。</summary>
+    ><summary>给函数表达式起个内部名字，方便在调用栈里区分多个 <code>anonymous</code>。</summary>
     >
     >e.g.
     >
@@ -215,7 +215,7 @@
     3. 可选参数多时，放进对象里解构，给参数和属性分别设默认值。
 
         >e.g. `function func ({ para1 = 'default', para2 } = {}) {}`
-    4. 引擎限制参数个数，有的上限是 `Math.pow(2, 16)`。
+    4. 一次调用能传多少个参数取决于引擎。数组很大时，避免直接 `fn(...arr)` 或 `fn.apply(null, arr)` 展开所有元素。
 
     - 想方便扩展，可以只合并可选参数，也可以合并全部参数。
 
@@ -229,7 +229,7 @@
         ```
 7. [变量、`this`](#变量this)的取值
 
-- 复制一个函数：[动态执行JS脚本（执行字符串）](#动态执行js脚本执行字符串)
+- 根据函数字符串重新创建函数：[动态执行JS脚本（执行字符串）](#动态执行js脚本执行字符串)
 
 - 其他函数相关概念
 
@@ -275,7 +275,7 @@
     2. 从当前作用域向外一层层找，最远找到全局。
 
         >1. 为未声明的名字赋值时，非严格模式通常在全局对象上创建属性；严格模式（包括 ES 模块）抛出 `ReferenceError`。
-        >2. 对于`变量`引用（RHS），若直到全局作用域也没查找到变量，则报错`ReferenceError: 变量 is not defined`。
+        >2. 读取未声明的变量会抛出 `ReferenceError`。`typeof 未声明的变量` 是例外，返回 `"undefined"`。若已有 `let` 等声明、变量尚在暂时性死区，连 `typeof` 也会报错。
     3. 找到同名变量或函数就停，内层「遮蔽」外层。
 
         >浏览器经典脚本的顶层 `var` 通常可通过 `window.某变量` 访问。顶层 `let`、`const` 和模块变量不会因此成为 `window` 的属性。
@@ -332,7 +332,7 @@
             >```
             ></details>
 
-            1. 声明变量是所在上下文环境的不可配置属性；非声明变量是可配置的。
+            1. 浏览器经典脚本顶层用 `var` 新建的全局属性不可配置。非严格模式下，给未声明的名字赋值新建的全局属性通常可配置。函数里的局部变量不挂到全局对象上。
             2. 重复的 `var` 声明会被忽略，赋值照常执行。
 
             >建议：总是把所有变量声明都放在函数顶部，而不是散落在各个角落。
@@ -348,6 +348,7 @@
             ><summary>e.g.</summary>
             >
             >```js
+            >// 以下两次调用分开测试，第一处抛错后不会再往下执行
             >foo() // TypeError: foo is not a function
             >bar() // ReferenceError: bar is not defined
             >
@@ -387,9 +388,9 @@
 
     - 变量命名规范（包含：方法名、类名等所有变量名）
 
-        1. 只能由`字母`、`数字`、`_`、`$`，不能~~以数字开头~~
+        1. 常用英文字母、数字、`_` 和 `$`，不能以数字开头。
 
-            >允许非英文字母，但不推荐。
+            >还可以使用符合 Unicode 标识符规则的字符，如汉字。
         2. 不能使用~~关键字~~、~~保留字~~
 
             - `undefined`不是保留关键字。
@@ -401,7 +402,7 @@
         >一般推荐的多个单词隔断方式：小驼峰、大驼峰；（表示常数：）全大写+单词用`_`分割。
 2. `this`（函数调用方式）
 
-    >Node.js的`this`指向全局变量的情况不太一样。
+    >下文示例按浏览器里的非严格模式经典脚本执行，顶层 `this` 是 `window`。Node.js 的 CommonJS 文件顶层 `this` 是初始的 `module.exports`，ES 模块的顶层 `this` 是 `undefined`。
 
     1. 非箭头函数
 
@@ -411,7 +412,7 @@
 
         1. 直接调用 `f()` 或立即执行 `(function () {}())`，非严格模式下是全局对象，严格模式下是 `undefined`。
         2. 方法调用 `obj1.obj2.func()`，看最后一个点左边的对象，这里是 `obj1.obj2`。
-        3. 间接调用（如：`alert.call/apply/bind(传入的值)`等[this替代](../前端内容/标准库文档.md#this替代)）
+        3. `call`、`apply` 可以指定本次调用的 `this`，`bind` 则返回绑定了 `this` 的新函数（见 [this替代](../前端内容/标准库文档.md#this替代)）。
 
             严格模式下，传什么就用什么。非严格模式下，对象原样用，原始值会被包装，没传或传 `null`、`undefined` 则用全局对象。
         4. 构造函数实例化（如：`new RegExp()`）
@@ -420,7 +421,7 @@
 
             >`new (func.bind(传入的值))()`的`this`是新实例对象，而不是 ~~`bind`传入的值~~。
 
-        以上规则实施顺序（优先->其次）：构造函数实例化 -> 间接调用 -> 对象的方法调用 -> 直接函数调用。
+        已经 `bind` 过的函数，普通调用时再用 `call`、`apply` 或 `bind` 也换不掉原来的 `this`。用 `new` 时忽略绑定的 `this`，已绑定的参数仍生效。
 
         <details>
         <summary>e.g.</summary>
@@ -576,7 +577,7 @@
 
         1. 回调函数是非箭头函数：取决于回调函数在代码实现逻辑里如何被调用。
 
-            大部分是直接函数调用，如：`setTimeout(回调)`，回调内的this指向全局对象。
+            e.g. 浏览器中，`window.setTimeout` 调用普通回调时指定的 `this` 是 `window`，严格模式下也一样。`addEventListener` 调用普通监听函数时，`this` 是 `event.currentTarget`。两者都假设回调未绑定 `this`。
         2. 回调函数是箭头函数：与箭头函数一致。
 
 <details>
@@ -634,18 +635,18 @@ new new F().func(); // => 1  === new (new F()).func();
 ><details>
 ><summary>e.g.</summary>
 >
->`var`只有全局作用域、函数作用域；`let`、`const`有全局作用域、函数作用域、块级作用域。
+>下面几个循环分别运行。关键在于回调读的是同一个变量，还是每轮循环单独创建的变量。
 >
 >```js
 >for (var i = 0; i < 3; i++) {
->    // 不用匿名函数
+>    // 所有回调共享同一个 i
 >    setTimeout(function () {
 >        console.log(i);         // => 3 => 3 => 3（闭包作用：每个结果都同一个值）
 >    }, 0);
 >}
 >
 >for (var i = 0; i < 3; i++) {
->    // 匿名函数
+>    // 每次立即调用都创建一个新的形参 para
 >    (function (para) {
 >        setTimeout(function () {
 >            console.log(para);  // => 0 => 1 => 2（结果是传入进匿名函数的参数）
@@ -654,21 +655,21 @@ new new F().func(); // => 1  === new (new F()).func();
 >}
 >
 >for (var i = 0; i < 3; i++) {
->    // ES6的块级作用域（ES6拥有了块级作用域之后，不再需要~~自执行匿名函数~~）
+>    // 每轮创建一个新的块级变量 num
 >    let num = i;
 >    setTimeout(function () {
 >        console.log(num);       // => 0 => 1 => 2
 >    }, 0);
 >}
 >
-> // ES6的块级作用域（ES6拥有了块级作用域之后，不再需要~~自执行匿名函数~~）
+>// 把 let 写在 for 的初始化位置，每轮有自己的 i
 >for (let i = 0; i < 3; i++) {
 >    setTimeout(function () {
 >        console.log(i);        // => 0 => 1 => 2
 >    }, 0);
 >}
 >
-> // 块级作用域保证i每次都是新值，但var num又提升到函数作用域了，因此最后取num都是取同一个值
+>// i 每轮独立，但回调读的是共享的 var num
 >for (let i = 0; i < 3; i++) {
 >    var num = i;
 >    setTimeout(function () {
@@ -676,11 +677,11 @@ new new F().func(); // => 1  === new (new F()).func();
 >    }, 0);
 >}
 >
-> // 局部变量用的是向上查找到的i
->let i; // 或`var i`
->for (i = 0; i < 3; i++) {
+>// 把 let 声明移到循环外，回调就又共享同一个 j 了
+>let j; // 或`var j`
+>for (j = 0; j < 3; j++) {
 >    setTimeout(function () {
->        console.log(i);        // => 3 => 3 => 3
+>        console.log(j);        // => 3 => 3 => 3
 >    }, 0);
 >}
 >```
@@ -693,7 +694,7 @@ new new F().func(); // => 1  === new (new F()).func();
     2. Node.js：`eval`、`new Function`、`vm`模块
 
     ```js
-    // 全部都极度不安全，不建议使用
+    // 只用于演示。不要执行不可信的字符串，Node.js 的 vm 也不能安全隔离不可信代码
 
     var a = 'console.log("aa")';
     var b = 'console.log("bb")';
@@ -704,7 +705,7 @@ new new F().func(); // => 1  === new (new F()).func();
     eval(a);
     new Function(b)();
     setTimeout(c, 0);   // Node.js已不支持第一个参数传字符串
-    setInterval(d, 0);  // 需要clearInterval。Node.js已不支持第一个参数传字符串
+    const timer = setInterval(d, 1000); // 仅浏览器，结束时调用 clearInterval(timer)
     ```
 
     ```js
@@ -715,9 +716,9 @@ new new F().func(); // => 1  === new (new F()).func();
     const script = new vm.Script(e);
     script.runInThisContext();
     ```
-2. 复制一个函数：`` eval(`(${func.toString()})`) ``或`new Function("return " + func.toString())()`
+2. 根据函数源码重新创建函数：`` eval(`(${func.toString()})`) ``或`new Function("return " + func.toString())()`
 
-    >仅根据`func.toString()`创建，不包含`func`额外添加的属性。
+    >`func.toString()` 只给出源码，不带原来的闭包、绑定的 `this` 和额外添加的属性。即使能重新创建，执行结果也可能不同。下面只说明思路，不能通用地复制函数。
 
     ```js
     function cloneFunction(func) {
@@ -741,7 +742,7 @@ new new F().func(); // => 1  === new (new F()).func();
 
 1. `eval`
 
-    直接调用 `eval(字符串)`，相当于把这段代码放在调用处执行。
+    直接调用 `eval(字符串)` 能访问调用处的局部变量。下面只在调用处和传入的代码都处于非严格模式时输出 `1 3`。严格模式下，`eval` 内声明的 `var b` 留在内部，外面仍输出 `1 2`。间接调用如 `(0, eval)(字符串)` 则在全局作用域执行。
 
     ```js
     // e.g.
@@ -757,6 +758,8 @@ new new F().func(); // => 1  === new (new F()).func();
     - 浏览器里给 `setTimeout/setInterval` 传字符串、给 `new Function` 传函数体字符串，也会动态执行代码，但它们从全局找变量。
     - 从 ECMAScript 2025 起，后续脚本的全局`let`、`const`或`class`声明可以遮蔽非严格`eval`创建的同名全局`var`。原值仍可通过`globalThis`访问。若同名全局词法声明已存在，`eval`再尝试创建全局`var`仍会抛出`SyntaxError`。
 2. `with`
+
+    严格模式下使用 `with` 会报语法错误。下面假设外层没有声明 `a`，代码在非严格模式下执行。
 
     ```js
     // e.g.
@@ -781,7 +784,7 @@ new new F().func(); // => 1  === new (new F()).func();
     1. 普通构造函数 `F` 自带 `F.prototype`。默认有 `F.prototype.constructor === F`。实例共享的方法就放在这里。
     2. 通常 `Object.getPrototypeOf(new F()) === F.prototype`。注意区分 `F` 自身的原型 `Object.getPrototypeOf(F)`。
 
-        >访问对象的`[[Prototype]]`属性：（非标准）`对象.__proto__`、`Object.getPrototypeOf(对象)/Object.setPrototypeOf(对象, 原型对象)`。
+        >用 `Object.getPrototypeOf(对象)` 读取原型，用 `Object.setPrototypeOf(对象, 原型对象)` 修改。下面例子中的 `对象.__proto__` 是旧写法，可能被同名属性遮蔽，`Object.create(null)` 也不继承这个访问器。
 
     3. 读属性先查自己，再顺着 `[[Prototype]]` 往上找，找到就停，查到 `null` 就到头了。普通的 `{}` 经过 `Object.prototype`，`Object.create(null)` 直接到头。
 
@@ -824,9 +827,11 @@ new new F().func(); // => 1  === new (new F()).func();
 
     if (typeof Object.defineProperty === 'function') {
 
-        // 使属性：不可以改变描述符、不可以删除、不可以枚举、不可以被赋值运算符改变
+        // 和普通构造函数的默认 constructor 一样，可写、可配置、不可枚举
         Object.defineProperty(A.prototype, 'constructor', {
-            value: A
+            value: A,
+            writable: true,
+            configurable: true
         });
     } else {
         A.prototype.constructor = A;
@@ -846,7 +851,7 @@ new new F().func(); // => 1  === new (new F()).func();
     1. 子类继承父类属性：在子类构造函数体内调用父类构造函数。
     2. 子类继承父类原型链：
 
-        1. `Son.prototype = new Father()`，或 `Son.prototype = Object.create(Father.prototype)`。
+        1. `Son.prototype = Object.create(Father.prototype)` 只连接原型链。写成 `new Father()` 会多执行一次父类构造函数，还会把实例属性放到子类原型上。
         2. 使用ES6的`class-extends`则自动实现
 2. 继承方式
 
@@ -890,7 +895,7 @@ new new F().func(); // => 1  === new (new F()).func();
         ```js
         /* 父类定义： */
         function Father(fatherPara) {
-            // 私有属性用let；静态私有属性用const
+            // 函数内用 var 声明的局部变量，需要通过闭包才能在外部间接访问
 
             /* 父类属性 */
             this.父类属性 = fatherPara;
@@ -910,18 +915,19 @@ new new F().func(); // => 1  === new (new F()).func();
         }
 
         /* 子类继承父类原型链 */
-        Son.prototype = new Father();
-        Son.prototype.constructor = Son;
-        // 或ES6：Son.prototype = Object.create(Father.prototype, {constructor: {value: Son}});
+        Son.prototype = Object.create(Father.prototype, {
+            constructor: { value: Son, writable: true, configurable: true }
+        });
 
-        Son.__proto__  = Father;    // 同步class的实现
+        // 若还要继承父类的静态方法，可在 ES6 环境补上这一行
+        // Object.setPrototypeOf(Son, Father);
 
         /* 子类原型链 */
         Son.prototype.子类原型链方法 = function () {};
 
 
         /* 使用测试 */
-        Son.__proto__  === Father;                      // => true
+        // 仅执行上面的 Object.setPrototypeOf 后，Object.getPrototypeOf(Son) === Father 才为 true
         Son.prototype.__proto__ === Father.prototype;   // => true
 
 
@@ -957,17 +963,13 @@ new new F().func(); // => 1  === new (new F()).func();
 
     1. 栈内存（stack）：
 
-        >先进后出，寄存速度快，栈数据可共享，系统自动分配，数据固定不灵活，空间大小有限制，超出则栈溢出。
-
-        存储内容：变量标识（指向基本数据类型、引用数据类型的地址）、基本数据类型、引用数据类型的地址。
+        函数调用时入栈，返回时出栈。调用层次过深可能栈溢出。函数返回后，闭包仍能访问它捕获的变量。
     2. 堆内存（heap）：
 
-        >顺序随意，寄存速度慢，由程序申请，操作简单，存储空间较大（取决于系统有效虚拟内存）。
-
-        存储内容：引用数据类型。
+        可以把对象想成存放在堆里。多个变量可以引用同一个对象，垃圾回收器会回收不再可达的对象。
 3. 变量的值传递
 
-    变量（包括函数的参数）都是**值传递**（变量指向的值复制给另一个变量去指向）。
+    给变量赋值、给函数传参都是**值传递**。原始值直接复制，对象则复制指向它的引用。
 
     1. 引用赋值与浅复制
 
@@ -975,8 +977,8 @@ new new F().func(); // => 1  === new (new F()).func();
         2. `const b = {...a}` 浅复制自有可枚举属性。`b.x = 1` 不改 `a.x`，但若 `b.obj === a.obj`，改 `b.obj.x` 两边都能看见。
     2. 引用数据类型的深复制（深拷贝）
 
-        1. 新开辟一个内存空间，完全复制所有数据至新的空间，新对象指向这个新空间的地址（原对象不变化）。
-        2. 优点：B与A不会相互依赖（A，B完全脱离关联）；缺点：复制的速度更慢，代价更大。
+        1. 递归复制需要独立修改的对象和数组。对于同一对象的多次引用，要考虑在副本里保留这种关系。
+        2. 深复制通常比浅复制花费更多时间和内存。支持哪些类型，看具体实现。
 
     - 数组（对象）的值传递
 
@@ -994,9 +996,9 @@ new new F().func(); // => 1  === new (new F()).func();
                 `arr.length = 0`或`arr.splice(0, arr.length)`
 
                 >对象：遍历属性并`delete`
-        2. 改变传入函数的数组（对象），但不改变实参
+        2. 在函数里修改副本，避免改动调用方传入的数组或对象
 
-            >不考虑原型链。
+            >下面的浅复制只隔离第一层，改嵌套对象的属性仍会影响原数据。
 
             1. 浅复制：
 
@@ -1025,30 +1027,12 @@ new new F().func(); // => 1  === new (new F()).func();
     d['key'] = 'test2';         // vi
     ```
 
-    1. `var a = 'test1';`步骤：
-
-        1. 声明a：查找栈内存中是否存在a，不存在则创建，不管是已存在还是新创建的a，都指向undefined。
-        2. 为a赋值：在栈内存中查找'test1'，无则栈内存中创建'test1'，然后让a指向'test1'。
-    2. `var b = {'key': 'test1'};`步骤：
-
-        1. 声明b（同声明a）。
-        2. 为b赋值：堆内存中创建{'key': 'test1'}，栈内存中创建其堆地址url_b，让b指向url_b。
-    3. `var c = a;`步骤：
-
-        1. 声明c（同声明a）。
-        2. 为c赋值：在栈内存中查找a，找不到则抛出错误，找到a则让c指向a所指向的'test1'。
-    4. `c = 'test2';`步骤：
-
-        1. 在栈内存中查找c，未找到则声明一个全局变量c。
-        2. 为c赋新值：在栈内存中查找'test2'，无则栈内存中创建'test2'，然后让c指向'test2'。
-    5. `var d = b;`步骤：
-
-        1. 声明d（同声明a）。
-        2. 为d赋值：在栈内存中查找b，找不到则抛出错误，找到b则让d指向b所指向的url_b。
-    6. `d['key'] = 'test2'`步骤：
-
-        1. 在栈内存中查找d，找不到则抛出错误，找到d则通过其所指向url_b找到堆内存中的{'key': 'test1'}。
-        2. 修改堆内存中的{'key': 'test1'}为{'key': 'test2'}。
+    1. 进入作用域时，新声明的 `var a`、`b`、`c`、`d` 初始化为 `undefined`。执行到第 i 行，给 `a` 赋值 `'test1'`。
+    2. 第 ii 行创建对象，`b` 保存对它的引用。
+    3. 第 iii 行把 `a` 的值复制给 `c`，两者都是 `'test1'`。
+    4. 第 iv 行给 `c` 重新赋值，`c` 是 `'test2'`，`a` 仍是 `'test1'`。
+    5. 第 v 行把 `b` 的值复制给 `d`，两个变量引用同一个对象，`b === d`。
+    6. 第 vi 行修改这个对象的 `key`，所以 `b.key` 和 `d.key` 都是 `'test2'`。
     </details>
 
 ### 内存泄漏
@@ -1056,7 +1040,7 @@ new new F().func(); // => 1  === new (new F()).func();
 
 - 常见的引用来源。对象是否可回收，取决于从垃圾回收根是否仍能到达它：
 
-    1. 全局变量不会被垃圾回收：合理创建全局变量，[严格模式（`"use strict"`）](../前端内容/标准库文档.md#严格模式)可以避免意外创建全局变量。
+    1. 全局变量仍引用的对象通常会长期保留。用[严格模式（`"use strict"`）](../前端内容/标准库文档.md#严格模式)避免意外创建全局变量。
     2. 可达的闭包可能保留其引用的数据，及时释放不再需要的回调。
     3. 被遗忘的定时器或事件监听的回调函数：不使用时及时清除。
     4. 开发者工具可能为展开查看而保留输出的对象，排查泄漏时需考虑这类引用。
@@ -1096,18 +1080,18 @@ new new F().func(); // => 1  === new (new F()).func();
     3. 减少内存占用，提高应用后台运行时的存活率
     4. 减少异常发生和代码逻辑隐患
 
-fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄漏和如何规避。`console.profile()和console.profileEnd()`
+- 内存泄漏的排查
 
-- 内存泄露的排查
+    1. Chrome DevTools
 
-    1. 通过Devtools工具
+        1. 在 Performance 面板勾选 Memory，录制几次相同的操作，如反复打开、关闭弹窗。看每次回收后内存能否降到原来的水平。
+        2. 在 Memory 面板选 Heap snapshot，操作前后各拍一份快照。打开后一份，选 Comparison 和前一份比较，找出数量持续增加的对象。
+        3. 选中实例，在 Retainers 里顺着引用往上找。e.g. 已关闭的弹窗还被 `window` 上的事件回调引用，就检查关闭时有没有解绑。
 
-        - 通过 performance 面板查看内存使用率
-        - 通过 Memory 面板查看内存使用情况
+        >Shallow size 是对象本身占用的内存，Retained size 是该对象不可达后连同它独占的数据可释放的内存。`performance.memory` 已废弃，单次读数也不足以判断泄漏。
+    2. Node.js
 
-            1. 拍取快照，查看 shallow size（对象本身占用内存）、retained size（对象被删除可以释放的内存大小）
-            2. 可以拍两个 snapshot，通过数量变化和引用关系，推断出可能出现内存泄露的位置，着重分析
-    2. 通过`performance.memory`
+        在相同负载下定期比较 `process.memoryUsage()`。`heapUsed` 看 V8 堆的使用量，`rss` 看整个进程的常驻内存。需要定位具体对象时，可在测试环境用 `require("node:v8").writeHeapSnapshot()` 拍快照，导入 Memory 面板比较。拍快照会阻塞主线程，还需要额外内存。
 
 ### 深复制（深拷贝）实现思路
 >参考：[深入剖析JavaScript的深复制](http://jerryzou.com/posts/dive-into-deep-clone-in-javascript/)。
@@ -1119,7 +1103,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     >[lodash](https://github.com/lodash/lodash)直接使用：深拷贝`_.cloneDeep()`、深合并`_.merge()`、深对比`_.isEqual()`。
 2. 针对**仅能够被JSON直接表示的数据结构（对象、数组、数值、字符串、布尔值、null）**：
 
-    `JSON.parse(JSON.stringify(obj));`。循环引用会抛错，日期会变成字符串，非有限数值会变成 `null`。
+    `JSON.parse(JSON.stringify(obj))`。循环引用、未经处理的 `BigInt` 会抛错，日期通常变成字符串，非有限数值变成 `null`。`undefined`、函数、Symbol 值出现在对象属性中会被跳过，出现在数组里会变成 `null`。同一对象被引用两次，复制后会得到两个独立对象。
 3. [`structuredClone(value[, { transfer }])`](https://developer.mozilla.org/zh-CN/docs/Web/API/structuredClone)
 
     [结构化克隆算法](https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Workers_API/Structured_clone_algorithm)支持循环引用、`Map`、`Set` 和 `Date`。遇到函数等不支持的类型会抛错。用 `transfer` 转移 `ArrayBuffer` 后，原缓冲区会分离。
@@ -1152,22 +1136,22 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
             Number(null)        // 0
 
-            Number(Symbol(123)) // Uncaught TypeError: Cannot convert a Symbol value to a number
+            // Number(Symbol(123)) 会抛出 TypeError
 
-            Number(123n)        // 123
+            Number(123n)        // 123，超出安全整数范围时可能损失精度
             ```
 
             >数字分隔符（numeric separator）：只在**数字字面量的数字之间**加`_`提升可读性，`_`不参与数值。
             >
             >| 场景 | 合法 | 非法 / 注意 |
             >| :--- | :--- | :--- |
-            >| 十进制整数、小数、指数 | `1_000_000`、`1_000.00_1`、`1e1_0` | 不能连续或开头结尾：`1__000`、`100_`、`_100` |
+            >| 十进制整数、小数、指数 | `1_000_000`、`1_000.00_1`、`1e1_0` | 不能连续或开头结尾：`1__000`、`100_`（`_100` 会被当成标识符） |
             >| 其他进制 | `0b1010_0001`、`0o12_34`、`0xA0_B0` | 不能紧贴进制前缀：`0b_1010`、`0o_123`、`0x_FF` |
             >| 小数点、指数符号 | `1_000.00_1`、`1e1_0` | 不能紧贴`.`、`e/E`或指数正负号：`1_.0`、`1._0`、`1_e3`、`1e_3`、`1e+_3` |
             >| `BigInt` | `1_000n` | 不能紧贴`n`：`100_n` |
             >| 字符串 / JSON | 不属于字符串数字格式 | `Number('1_000') // NaN`、`parseInt('1_000', 10) // 1`、`JSON.parse('1_000')`报错 |
 
-            >两者都忽略首尾空白。`parseInt('12px', 10)` 读到 `p` 就停，得到 `12`。`Number('12px')` 要求整串能转成数值，结果是 `NaN`。
+            >`Number` 和 `parseInt` 都能跳过开头的空白。`parseInt('12px', 10)` 读到 `p` 就停，得到 `12`。`Number('12px')` 要求整串能转成数值，结果是 `NaN`。
         2. 引用数据类型（reference/object）：
 
             先将对象转换为原始值，再按该原始值转换成数值。例如普通数组通常先得到逗号连接的字符串，`Number(["5"])` 为 `5`。
@@ -1259,7 +1243,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
             <summary>e.g.</summary>
 
             ```js
-            'a' + + 'a'         // 'a' + (+ 'a') -> 'a' + NaN -> 'aNaN'
+            'a' + + 'a';        // 'a' + (+ 'a') -> 'a' + NaN -> 'aNaN'
             + '123';            // 123
             - [123];            // -123
             1 + undefined       // NaN
@@ -1306,6 +1290,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
 放进 `if` 判断时，`||` 有一个真就满足，`&&` 要全真才满足。
 
+`??` 和 `||`、`&&` 混用时必须加括号。e.g. `a ?? b || c` 会报语法错误。`a` 为 `0` 时，`a ?? (b || c)` 返回 `0`，`(a ?? b) || c` 返回 `c`。
+
 ### 浏览器的`事件循环（event loop）`
 >参考：[阮一峰：再谈Event Loop](http://www.ruanyifeng.com/blog/2014/10/event-loop.html)、[What the heck is the event loop anyway?（Philip Roberts）](https://www.youtube.com/watch?v=8aGhZQkoFbQ)、[Tasks, microtasks, queues and schedules](https://jakearchibald.com/2015/tasks-microtasks-queues-and-schedules/)。
 
@@ -1324,27 +1310,27 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
             >DOM 属性修改立即生效。浏览器通常在后续渲染机会统一更新画面，频率取决于显示器和页面状态。
 2. 任务类型
 
-    1. 同步任务（synchronous）：
+    1. 同步执行（synchronous）
 
-        在主线程上排队执行的任务。
+        在当前调用栈里直接执行，函数返回后才继续下一句。
     2. 异步任务（asynchronous）：
 
         1. 异步操作让调用方先继续执行。结果就绪后，宿主按相应 API 的规则调度任务或微任务来运行回调。
 
             >异步 API 的实现可以使用线程、系统 I/O 或事件通知；任务类型和工作线程没有一一对应关系。
-        2. 异步任务分为两种类型：
+        2. 浏览器调度回调时，常见两种方式。
 
             1. macrotask（task，宏任务）一般包括:
 
                 1. I/O、UI交互
 
-                    监听的事件。
+                    e.g. 浏览器处理用户点击时，调用注册的监听器。自己用 `dispatchEvent` 派发事件时，则会同步调用监听器。
                 2. `setTimeout`、`setInterval`
 
                     延迟结束后排入定时器任务源。
                 3. 网络响应可产生网络任务；`fetch` 返回的 Promise 上注册的回调在微任务中运行。
                 4. 脚本的执行时机依加载方式而定，动态插入的内联经典脚本可同步执行。
-            2. microtask（job，微任务）一般包括:
+            2. microtask（微任务）一般包括
 
                 1. `Promise`（`Promise.prototype.then/catch/finally(回调)`的回调）
 
@@ -1356,7 +1342,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
                     `await` 先求值右侧表达式，再暂停当前函数。等该值对应的 Promise 落定，以微任务恢复执行；拒绝时在暂停处抛出。
 
                     ><details>
-                    ><summary>e.g.</summary>
+                    ><summary>e.g. 下面三个例子分别执行。</summary>
                     >
                     >```js
                     >async function func () {
@@ -1427,7 +1413,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
                     >// =>a b c then1 then2 d
                     >```
                     ></details>
-                3. `for-await-of`的方法体执行和迭代器遍历
+                3. `for await...of` 每轮都会等待 `next()` 的结果，再通过微任务恢复执行。循环体内的同步代码仍按顺序运行。
                 4. `MutationObserver`
                 5. `queueMicrotask`
 
@@ -1442,7 +1428,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 3. 浏览器主线程上的一轮事件循环
 
     1. **取一个任务**（macrotask）。定时器、用户交互等可分属不同队列。浏览器选一个队列，取其中最早可运行的任务。同步代码依次执行到栈空，再清除当前任务标记。没有可运行的任务就往下走。
-    2. **清空微任务**（microtask）。按入队顺序执行，期间新加的也要跑完。一直追加就可能耽误绘制和用户输入。
+    2. **清空微任务**（microtask）。按入队顺序执行，期间新加的也要跑完。一直追加就可能耽误绘制和用户输入。任务结束是检查微任务的时机之一，脚本或回调结束、执行栈清空时也可能检查。
     3. **有渲染机会才更新页面**。这取决于刷新率、页面是否可见、当前负载。然后进入下一轮。
 
     ![事件循环图](./images/event-loop-1.png)
@@ -1451,29 +1437,29 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     ```js
     try {
       setTimeout(()=>{
-        错误                                  // 异步的无法捕获，错误会向全局抛
+        throw new Error('定时器回调出错')        // 回调执行时，外层 try 已经结束
       })
     } catch (e) {}
 
 
     try {
-      Promise.resolve().then(() => { 错误 })  // 异步的无法捕获，错误抛给Promise变成未捕获的失败Promise实例，再向全局抛出
+      Promise.resolve().then(() => { throw new Error('出错了') }) // then 返回的 Promise 被拒绝
     } catch (e) {}
 
 
     new Promise((resolve, reject) => {
-      Promise.resolve().then(() => { 错误 }) // 异步的无法捕获，错误抛给Promise变成未捕获的失败Promise实例，再向全局抛出
+      Promise.resolve().then(() => { throw new Error('出错了') }) // 内层的拒绝没有传给外层，外层一直 pending
     }).catch(()=>{})
 
 
     async function func1 () {
-      Promise.resolve().then(() => { 错误 }) // 异步的无法捕获，错误抛给Promise变成未捕获的失败Promise实例，再向全局抛出
+      Promise.resolve().then(() => { throw new Error('出错了') }) // 没有 return 或 await，func1 本身仍成功
     }
     func1().catch(()=>{})
 
 
     async function func2 () {
-      await Promise.resolve().then(() => { 错误 }) // 错误可以被func2捕获
+      await Promise.resolve().then(() => { throw new Error('出错了') }) // 拒绝传给 func2 返回的 Promise
     }
     func2().catch(()=>{})
     ```
@@ -1484,7 +1470,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     1. 回调函数（可能产生回调地狱）
     2. 事件监听（观察者模式）
     3. Promise
-    4. Generator
+    4. Generator 配合驱动它的函数，每次异步操作结束后调用 `next` 或 `throw`
     5. async-await
 
 ### 定时器 && 重绘函数
@@ -1504,9 +1490,9 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     - `setImmediate/clearImmediate`：
 
-        >主流浏览器不支持，仅ie10+、Node.js支持。
+        >旧版 IE 支持，现代浏览器中不要依赖它。
 
-        大致类似于：`setTimeout(func, 0)`。
+        Node.js 在事件循环的 check 阶段执行 `setImmediate`。在入口脚本里与 `setTimeout(func, 0)` 一起调度，先后顺序不固定。在同一个 I/O 回调里调度，则 `setImmediate` 先执行。
 
     >`setInterval`、`setTimeout`有最短延迟时间、最长延迟时间：
     >
@@ -1521,7 +1507,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         60 Hz 屏幕的刷新间隔约为 16.67 ms，实际回调频率会随刷新率、页面可见性和主线程负载变化。
     2. 替代执行时机无法保证的`setTimeout`、`setInterval`进行动画操作，提升渲染性能：
 
-        1. 把每一帧中的所有DOM操作集中起来，在一次重绘或重排中完成动画，且时间间隔紧随浏览器的刷新频率。
+        1. 每次调用只安排一次回调，连续动画要在回调里安排下一帧。用回调收到的时间戳计算进度，避免高刷新率屏幕上动画跑得过快。尽量先读布局、再集中写样式，交错读写仍可能触发多次布局。
         2. 浏览器通常会暂停后台标签页的动画帧回调。前台页面中，元素位于视口外并不会自动取消回调。
         3. 同一帧可以执行多个动画帧回调。回调运行在主线程上，耗时过长会推迟绘制。
 
@@ -1539,7 +1525,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 1. `Object.prototype.toString.call(值);`（或`apply`）
 
     1. 没有跨帧问题。
-    2. 放入**内置对象**，返回`'[object 构造函数的名称]'`的字符串
+    2. 返回形如 `'[object 标签]'` 的字符串，标签不一定是构造函数名。e.g. `new TypeError()` 对应 `'[object Error]'`。
 
         >对象可以通过 `Symbol.toStringTag` 自定义标签，因此结果不能单独证明对象类型。通常自定义类型返回`'[object Object]'`，`undefined/null`返回对应名字。
 
@@ -1553,7 +1539,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         8. Object实例 -> `'[object Object]'`
         9. 自定义类型实例 -> `'[object Object]'`
         10. Array实例 -> `'[object Array]'`
-        11. Function实例（包括：类） -> `'[object Function]'`
+        11. 普通函数、类 -> `'[object Function]'`，异步函数 -> `'[object AsyncFunction]'`
         12. Date实例 -> `'[object Date]'`
         13. RegExp实例 -> `'[object RegExp]'`
         14. <details>
@@ -1573,7 +1559,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
             >参考：[MDN：HTML 元素接口](https://developer.mozilla.org/zh-CN/docs/Web/API/Document_Object_Model#HTML_元素接口)。
 
-            继承`document`的各种DOM，返回`'[object HTML继承类Element]'`。
+            HTML 元素继承自 `HTMLElement`。e.g. `document.createElement('div')` 对应 `'[object HTMLDivElement]'`。
         23. HTMLCollection实例（DOM集合） -> `'[object HTMLCollection]'`
         24. NodeList实例（`DOM.childNodes`或`document.querySelectorAll`等返回） -> `'[object NodeList]'`
         25. `arguments` -> `'[object Arguments]'`
@@ -1584,7 +1570,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
             <summary>「TypedArrays」实例 -> <code>'[object 构造函数名]'</code></summary>
 
-            Int8Array、Uint8Array、Uint8ClampedArray、Int16Array、Uint16Array、Int32Array、Uint32Array、Float32Array、Float64Array
+            Int8Array、Uint8Array、Uint8ClampedArray、Int16Array、Uint16Array、Int32Array、Uint32Array、Float16Array、Float32Array、Float64Array、BigInt64Array、BigUint64Array
             </details>
         30. ArrayBuffer实例 -> `'[object ArrayBuffer]'`
         31. DataView实例 -> `'[object DataView]'`
@@ -1617,18 +1603,18 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         >2. ~~ie8-的DOM节点的方法返回不是function，而是`object`，因此只能用`方法名 in DOM`检测DOM是否拥有某方法。~~
 3. `对象 instanceof 构造函数或类`
 
-    >可用`构造函数或类.prototype.isPrototypeOf(对象)`（不能跨帧）替代。
+    >普通构造函数 `F` 可用 `Object.prototype.isPrototypeOf.call(F.prototype, 对象)` 检查原型链。绑定函数、定义了 `Symbol.hasInstance` 的对象等另有规则。
 
-    1. 不能跨帧（`<iframe>`、`window.open()`的新窗口）。
+    1. 不同窗口通常有各自的内置构造函数。用当前窗口的 `Array` 判断另一个窗口创建的数组，可能得到 `false`。传入原窗口的构造函数就可以判断。
 
         >```js
         >/* 跨帧：浏览器的帧（frame）里的对象传入到另一个帧中，两个帧都定义了相同的构造函数或类 */
         >A实例 instanceof A构造函数或类; // true
         >A实例 instanceof B构造函数或类; // false
         >```
-    2. 判断`构造函数或类.prototype`是否存在于对象的整条原型链（`[[Prototype]]`）上。
+    2. 普通构造函数的默认判断方式
 
-        默认沿对象原型链查找 `构造函数.prototype`，找到返回 `true`，否则返回 `false`。
+        沿对象原型链查找 `构造函数.prototype`，找到返回 `true`，否则返回 `false`。绑定函数会交给原函数判断。
         >e.g. `new Number() instanceof Object; // true`
     3. 自定义的 `Symbol.hasInstance` 可以改变 `instanceof` 的判断方式。跨窗口判断数组可用 `Array.isArray`。
 4. `属性名 in 对象`
@@ -1637,7 +1623,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     >1. `对象.hasOwnProperty(属性名)`仅检查在当前实例对象，不检测其原型链。
     >
-    >    `对象.hasOwnProperty(属性名)`建议替代用：`Object.prototype.hasOwnProperty.call(对象, 属性名)`。
+    >    推荐 `Object.hasOwn(对象, 属性名)`。兼容旧环境用 `Object.prototype.hasOwnProperty.call(对象, 属性名)`，对象没有原型或有同名属性时也能用。
     >2. ie8-的DOM对象并非继承自Object对象，因此没有hasOwnProperty方法。
 
 - Chrome的DevTools的控制台执行`queryObjects(构造函数)`，返回当前执行环境的构造函数创建的所有实例。
@@ -1664,7 +1650,9 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     - 遍历对象的属性
 
-        `Object.entries/values/keys/getOwnPropertyNames/getOwnPropertySymbols`、`for-in`、`JSON.stringify`、`Reflect.ownKeys`可以获得属性描述（数据属性、访问器属性）。
+        看键和值用 `Object.keys/values/entries`，只取自有、可枚举的字符串键对应的内容。看所有自有键用 `Reflect.ownKeys`，只取字符串键或 Symbol 键分别用 `Object.getOwnPropertyNames`、`Object.getOwnPropertySymbols`。
+
+        要区分数据属性和访问器属性，用 `Object.getOwnPropertyDescriptor(obj, key)` 或 `Object.getOwnPropertyDescriptors(obj)`。直接读取属性值可能会调用 getter。
 
         ><details>
         ><summary>e.g.</summary>
@@ -1782,7 +1770,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         <summary><code>while</code>、<code>do-while</code></summary>
 
         ```js
-        while (跳出判断) {
+        while (继续循环的条件) {
 
         }
         ```
@@ -1790,7 +1778,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         ```js
         do {
 
-        } while (跳出判断);
+        } while (继续循环的条件);
         ```
         </details>
     2. <details>
@@ -1798,7 +1786,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         <summary><code>for</code></summary>
 
         ```js
-        for (执行一次; 跳出判断; 每执行一次后执行) {
+        for (执行一次; 继续循环的条件; 每执行一次后执行) {
 
         }
         ```
@@ -1807,10 +1795,10 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         <summary><code>for-in</code></summary>
 
-        遍历对象自身和整条原型链（`[[Prototype]]`）上的可枚举属性。
+        遍历对象自身和原型链上的可枚举字符串键，不含 Symbol 键。同名键只出现一次，自己的不可枚举属性也会遮蔽原型上的同名属性。
 
         ```js
-        /* i为数组当前项的索引或对象当前项的属性名 */
+        /* i 为字符串，数组里除索引外，还可能有其他可枚举的属性名 */
         for (var i in obj或arr) {
 
         }
@@ -1857,10 +1845,10 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         <summary><code>for-of</code></summary>
 
-        遍历可迭代对象自身的项。
+        依次取出迭代器产出的值。e.g. 数组默认给出元素，`Map` 默认给出 `[键, 值]`。
 
         ```js
-        /* i为迭代对象的属性值 */
+        /* i 为本轮迭代得到的值 */
         for (let i of 可迭代对象) {
 
         }
@@ -1885,14 +1873,16 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         >```js
         >// e.g.
         >var originArr = ['a', 'b', 'c']
-        >originArr.forEach((item, index, arr) => {   // 或其他所有Array.prototype.遍历方法
+        >originArr.forEach((item, index, arr) => {
         >  originArr.pop()
         >  console.log(index, arr, originArr)   // => 0 ['a', 'b'] ['a', 'b'] => 1 ['a'] ['a']
         >})
         >```
         ></details>
 
-        参数均为：`回调函数(当前值, 索引, 数组整体)[, this替代]`。
+        下面七个方法都可传 `回调函数(当前值, 索引, 数组整体)` 和可选的 `thisArg`。遍历开始前就确定长度，之后追加到原长度之外的项不会被访问。
+
+        >空位和显式写入的 `undefined` 有区别。假设原型上没有对应索引，前五个方法跳过空位，`map` 在结果里保留空位。`find`、`findIndex` 仍会访问空位，取到 `undefined`。
 
         1. `Array.prototype.forEach()`
 
@@ -1905,21 +1895,18 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
             使用提供的函数测试所有元素，并创建包含所有通过测试的元素的新数组。
         4. `Array.prototype.every()`
 
-            测试数组中是否所有元素都通过提供的函数。
+            测试是否所有元素都通过。遇到不通过的就返回 `false`，空数组返回 `true`。
         5. `Array.prototype.some()`
 
-            测试数组中是否有一个元素通过提供的函数。
+            测试是否有元素通过。遇到通过的就返回 `true`，空数组返回 `false`。
         6. `Array.prototype.find()`
 
-            查找数组中通过提供的函数的第一个元素。
+            返回第一个通过测试的元素，找不到返回 `undefined`。
         7. `Array.prototype.findIndex()`
 
-            查找数组中通过提供的函数的第一个元素的索引。
+            返回第一个通过测试的元素的索引，找不到返回 `-1`。
 
-        >- 向后/向前对数组应用提供的函数，累计处理返回最后一个结果
-        >
-        >    1. `Array.prototype.reduce(回调函数(上一次调用返回的值, 当前值, 索引, 数组整体)[, 第一次调用回调函数的第一个参数])`
-        >    2. `Array.prototype.reduceRight(回调函数(上一次调用返回的值, 当前值, 索引, 数组整体)[, 第一次调用回调函数的第一个参数])`
+        >`reduce` 从左往右、`reduceRight` 从右往左累积，写法为 `arr.reduce((累计值, 当前值, 索引, 数组) => 新累计值, 初始值)`。省略初始值时，用遍历方向上的第一个有效元素作累计值，从下一个有效元素开始调用回调。空数组或只有空位的数组此时会抛出 `TypeError`。
 2. jQuery
 
     1. <details>
@@ -1927,7 +1914,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         <summary><code>$.each</code></summary>
 
         ```js
-        /* index为数组当前项的索引或对象当前项的属性名或jQuery对象的索引，item为当前项的值（不是jQuery对象，是DOM对象，与this相同） */
+        /* index 是索引或属性名，item 是对应的值。遍历 jQuery 元素集合时，item 是 DOM 元素 */
         $.each(obj或arr或$dom, function (index, item) {
 
         });
@@ -1949,7 +1936,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         类似`Array.prototype.filter`
 
 ### 异步循环遍历
-尝试 串联异步任务 循环遍历（一个任务完成才执行下一个任务）。
+想让一个异步任务完成后再开始下一个，关键是把启动任务的代码放在等待之后。
 
 1. 想串行执行，把 `await` 放进 `while`、`do-while`、`for`、`for-in`、`for-of` 的循环体。
 
@@ -1981,7 +1968,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     1. 回调内部加 `async`：各项各自返回 Promise。
 
-        `forEach` 忽略返回值，`map` 收集返回值。`await Promise.all(arr.map(asyncFunc))` 等全部成功，结果按输入顺序排。`filter`、`every` 会把异步回调返回的 Promise 当真值，哪怕它最终得到 `false`。
+        `forEach` 忽略返回值，`map` 收集返回值。`await Promise.all(arr.map(asyncFunc))` 等全部成功，结果按输入顺序排。某一项拒绝时，`Promise.all` 会拒绝，已开始的其他任务仍会继续。`filter`、`every` 会把异步回调返回的 Promise 当真值，哪怕它最终得到 `false`。
 
         <details>
         <summary>e.g. </summary>
@@ -2086,9 +2073,10 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 1. [CORS](../HTTP相关/README.md#corscross-origin-resource-sharing跨域资源共享)（服务端需要支持）
 
     >1. 浏览器按 CORS 响应头判断脚本能否读取跨源响应；需要预检的请求只有预检通过才会发送实际请求。
-    >2. ie9-的jQuery的非JSONP的AJAX跨域，要添加`jQuery.support.cors = true`。
+    >2. `jQuery.support.cors = true` 无法给浏览器补上跨源请求能力，也不能替代服务端的 CORS 配置。
 2. JSONP（json with padding）（服务端需要支持）
-经典 `<script>` 可以跨源加载。页面用 **GET** 请求数据，服务端返回 `指定的回调名(数据)`，脚本加载后直接执行。
+
+    经典 `<script>` 可以跨源加载。页面用 **GET** 请求数据，服务端返回 `指定的回调名(数据)`，脚本在当前页面执行。只接入可信服务，新接口优先用 CORS。
 
     ><details>
     ><summary>jQuery在它的<code>AJAX</code>方法中封装了<code>JSONP</code>功能</summary>
@@ -2097,7 +2085,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     >$.ajax({
     >    url: '接口地址',
     >    dataType: 'jsonp',
-    >    jsonp: '与服务端约定的支持JSONP方法',  // 前端唯一需要额外添加的内容
+    >    jsonp: 'callback',  // 传递回调函数名的查询参数名。要指定函数名，用 jsonpCallback
     >    data: {},
     >    success: function (data) {
     >        // data为跨域请求获得的服务端返回数据
@@ -2105,17 +2093,17 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     >})
     >```
     ></details>
-3. websocket作为中转服务
+3. WebSocket
 
-    >1. 不受同源政策限制。
+    >浏览器允许跨源建立 WebSocket 连接，不按 Fetch 的 CORS 流程预检。服务端要支持 WebSocket，握手时核对 `Origin`，并单独做身份验证和授权。
 4. 其他方式
 
     1. 图片地址
 
-        只能发送GET请求，无法访问服务器的响应文本。只能浏览器向服务器单向通信。常用来[统计](../JS方法积累/实用方法/README.md#原生js用请求图片作log统计)。
+        只能发送GET请求，无法访问服务器的响应文本。可以通过 `load` 或 `error` 得知图片是否加载成功。常用来[统计](../JS方法积累/实用方法/README.md#原生js用请求图片作log统计)。
     2. 通过代理服务器转发请求
 
-        通过成功访问代理服务器（统一解决了跨域问题），利用代理服务器转发请求获得数据后（同源策略仅限于浏览器）再返回给浏览器。
+        页面请求自己的同源接口，由服务器向约定的上游请求数据并返回。若代理和页面也跨源，仍需配置 CORS。
     3. 通过[浏览器文档间的数据交互](#浏览器文档间的数据交互文档与iframe文档与windowopen的新窗口)
 
         >e.g. A页面不存在同源策略问题，B页面存在同源策略问题，可通过A页面传递信息给B页面。
@@ -2128,9 +2116,9 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 1. 同源且持有对方窗口引用时，可以直接操作文档。
 
     ><details>
-    ><summary>不同源的文档间不能进行JS交互操作</summary>
+    ><summary>跨源窗口之间可以直接访问哪些内容？</summary>
     >
-    >1. 可以获取window对象，但无法进一步获取相应的属性、方法。
+    >1. 可以持有对方的窗口引用，访问有限的属性和方法，如 `closed`、`postMessage`。
     >2. 无法获取DOM、`cookie`、`Web Storage`、`IndexedDB`。仅允许调用部分方法（白名单）。
     ></details>
 
@@ -2158,16 +2146,21 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         ```
 2. `postMessage`（或`MessageChannel`）文档间通信
 
-    >1. 不受同源政策限制。
+    >1. 可以跨源通信。发送方指定目标源，接收方核对消息来源和数据格式。
     >2. ie8、ie9仅支持与`<iframe>`，ie10+支持与`<iframe>`、`window.open()`的新窗口。
 
     ```js
-    // 发送方（允许自己发给自己接受）
+    // 发送方（也可以发给自己）
     目标window对象.postMessage(信息内容, '目标窗口的确切源');
 
 
     // 接收方先核对 e.origin、e.source 和 e.data 的结构，再处理消息。
-    window.addEventListener('message', function (e) {...}, false) // e.data === 信息内容
+    window.addEventListener('message', function (e) {
+        if (e.origin !== 约定的发送方源 || e.source !== 约定的发送方窗口) return;
+        if (typeof e.data !== 'string') return; // 假设约定只接收字符串
+        console.log(e.data);
+    });
+    // 对象通常经过结构化克隆，接收方拿到的对象和发送方原对象不共享引用
     ```
 3. 其他方式
 
@@ -2197,15 +2190,13 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
 ### Web Storage && cookie && IndexedDB
 >1. 浏览器会在符合条件的 HTTP 请求中附带 cookie，常用于向服务端传递会话标识。
->2. 浏览器数据存储方式：变量、cookie、Web Storage、IndexedDB、~~Web SQL~~、~~`<html>`的Manifest~~、Service Workers。
+>2. 浏览器端可用 cookie、Web Storage、IndexedDB、Cache API 等保存数据。Service Worker 可以操作缓存，终止后内存里的变量不会保留。
 
 1. Web Storage（`localStorage`、`sessionStorage`）
 
     1. 客户端保存，不参与服务器通信。
-    2. 对象形式，键-值的内容都会转换为字符串（若不是字符串则它的`toString`方法）。
-    3. ie8+支持（ie及FF需在web服务器里运行）。
-
-        >ie6/7可以用它们独有的`UserData`替代使用。
+    2. 键和值都按字符串存。要存普通 JSON 数据可先 `JSON.stringify`，读取时用 `JSON.parse`，注意 `getItem` 找不到键会返回 `null`。
+    3. 本地调试建议通过 HTTP 服务访问。直接打开本地文件时，浏览器对存储区的处理可能不同。
     4. 配额由浏览器管理；空间不足时写入会抛出 `QuotaExceededError`。
     5. 拥有方便的API
 
@@ -2213,28 +2204,28 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         1. `localStorage` 的存储区通常按源共享，`sessionStorage` 还按顶层浏览上下文（如标签页）隔离。两者都提供：
 
-            `setItem`、`getItem`、`removeItem`、`clear`、`key`方法，`length`属性。没有~~索引功能~~。
-        2. `window`的`storage`事件，会在其他tab的同源页面修改`localStorage`值时触发（增、删、改，`setItem`相同值时不触发）。
+            `setItem`、`getItem`、`removeItem`、`clear`、`key` 方法和 `length` 属性。`key(i)` 取第 i 个键，不要依赖遍历顺序。
+        2. 存储区内容改变时，其他共享该存储区的文档会收到 `storage` 事件，发起修改的窗口收不到。`setItem` 写入相同的值也不触发事件。
     6. 区别
 
         1. `localStorage`
 
-            1. 同源共享。
-            2. 持久化本地存储（关闭浏览器后继续保存；除非被清除，否则永久保存）。
-            3. 应用场景：所有需要长期本地存储的数据。
+            1. 同源且处于同一存储分区的页面共享。
+            2. 没有内置过期时间，关闭浏览器后通常仍保留。用户清理数据或浏览器的存储策略都可能使其失效。
+            3. 应用场景：保存主题、语言等可重新设置的偏好。
         2. `sessionStorage`
 
             1. 同源且同会话（tab窗口）共享。
-            2. 会话级别存储。跳转页面为同源后仍旧有效（不同tab不共通），关闭浏览器后被清除（重新加载或关闭后恢复，仍然存在）。
-            3. 应用场景：需要拆分成多个子页面分别存储的数据。
+            2. 刷新页面后仍保留，关闭标签页通常结束会话。若新窗口保留了 `opener`，最初可能复制一份打开方的同源 `sessionStorage`，之后两边各自修改。
+            3. 应用场景：在同一个标签页里保存分步填写的表单草稿。
 2. cookie
 
     1. 客户端保存（JS 添加或响应头设置）。浏览器按域、路径、Secure、SameSite 等规则及请求的凭据模式决定是否发送，HTTPS 会加密传输。
 
-        >1. cookie中的`domain`（默认：当前域名），可设置为父域名或当前域名，不能设置为其他域名（设置失效）。
+        >1. `Domain` 可设为当前主机名或允许的父域，不能指定无关域名或公共后缀。
         >2. 省略 `Domain` 产生仅匹配当前主机的 cookie。显式指定合法的 `Domain` 时，匹配该域及其子域。
-    2. 字符串形式：`名1=值1[; 名2=值2]`。不能包含任何`,`、`;`、` `（使用`encodeURIComponent/decodeURIComponent`处理属性名和属性值）。
-    3. 所有浏览器都支持。
+    2. 读取时是 `名1=值1; 名2=值2` 这样的字符串。值里有空格、逗号、分号等字符时，写入前用 `encodeURIComponent`，读出后按相同约定用 `decodeURIComponent`。
+    3. 浏览器可按用户设置或隐私策略限制 cookie 的读写，尤其是第三方 cookie。
     4. 单条 cookie 的大小通常限制在约 4 KiB，每域可保存的数量因浏览器而异。
 
         >cookie 太多时，nginx 等可能返回 `400 Bad Request - request header or cookie too large`。减少请求携带的 cookie，或调大服务端请求头上限。
@@ -2250,13 +2241,13 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
                 >1. 服务端用 `Set-Cookie` 设置 `HttpOnly`，`document.cookie` 就不能读、改、删这条 cookie。
                 >2. `Secure` 限制 cookie 经 HTTPS 发送。普通 HTTP 站点设置或更新 `Secure` cookie 无效。
-                >3. `SameSite`是否应该限制在跨站点请求中发送。
+                >3. `SameSite` 控制跨站请求是否能携带 cookie。设置 `SameSite=None` 还要设置 `Secure`，仍受浏览器的第三方 cookie 策略限制。
                 >4. `priority`是Chrome的提案。
                 >5. `max-age` 和 `expires` 同时设置，前者优先。都不设就是会话 cookie，通常随会话结束而清除。部分 App 退到后台或息屏就清除。浏览器还会限制最长有效期，e.g. Chrome 为 400 天。
             2. 读取当前文档可访问且非 `HttpOnly` 的 cookie：
 
                 展示所有cookie`名1=值1[; 名2=值2]`（无法查看其他信息）。
-            3. 删 cookie 要对上 `名称`、`domain`、`path`。默认只匹配当前主机，默认路径从当前 URL 的目录推算。
+            3. 删 cookie 要对上 `名称`、`domain`、`path`，将 `Max-Age` 设为 `0` 或把 `Expires` 设为过去的时间。默认只匹配当前主机，默认路径从当前 URL 的目录推算。
         2. 支持 Cookie Store API 的安全上下文可用 `cookieStore.addEventListener("change", handler)` 监听可见 cookie 的更改。[Cookie Store 规范](https://cookiestore.spec.whatwg.org/)
     6. 域和路径决定 cookie 的匹配范围。
 
@@ -2280,7 +2271,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     5. 异步。支持事务。
 
         复杂的API。
-    6. 同源共享。
+    6. 同源且处于同一存储分区的页面共享。
     7. 持久化本地存储。
 
 >隐私浏览通常允许临时写入，存储配额和访问策略由浏览器决定。结束隐私会话后通常会清除数据。
@@ -2293,29 +2284,36 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     >来自：[MDN：Error](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Error)。
 
-    错误类型：`Error`、`EvalError`、`RangeError`、`ReferenceError`、`SyntaxError`、`TypeError`、`URIError`。
+    常见的有 `Error`、`EvalError`、`RangeError`、`ReferenceError`、`SyntaxError`、`TypeError`、`URIError` 和 `AggregateError`。e.g. `Promise.any` 的所有候选项都失败时，拒绝原因是 `AggregateError`。
 
     `Error.isError(值)`（ECMAScript 2026）可以识别跨执行环境的错误对象，例如由另一个`<iframe>`创建的`Error`，不受`instanceof Error`的原型判断限制。
 
-    >代码错误 或 `throw 错误类型`才包含堆栈信息，`throw 非错误类型`不包含堆栈信息。
+    >建议 `throw new Error('错误说明')`。常见引擎会在创建 `Error` 时记录调用栈，直接抛出字符串或普通对象不会自动附上这些信息。
 2. 自定义错误
 
     ```js
-    // ES5
+    // ES5 和 ES6 两种写法分别运行。ES5 例子只模拟原型链，不会通过 Error.isError 判断
     function MyError(message) {
         this.stack = (Error.call(this, message)).stack;
         this.message = message || '默认信息';
         this.name = 'MyError';
     }
     MyError.prototype = Object.create(Error.prototype, {constructor: {value: MyError}});
+    ```
 
-
+    ```js
     // ES6的class-extends
-    class MyError extends Error{}
+    class MyError extends Error {
+        constructor(message = '默认信息') {
+            super(message);
+            this.name = 'MyError';
+        }
+    }
     ```
 3. 手动抛出错误
 
     ```js
+    // 分别执行，每次 throw 都会中断当前的执行流程
     throw 'Error'                  // 抛出字符串
     throw 100                      // 抛出数值
     throw true                     // 抛出布尔值
@@ -2340,16 +2338,17 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         >    1. 如果它自己执行了上述跳转，就以它为准。
         >
         >        ```js
-        >        try {
-        >          throw new Error("哦豁");
-        >        } catch (ex) {
-        >          console.error("内层", ex.message);
-        >          // 退出之前先去执行finally，但是finally又使用控制流，因此“覆盖”下一行控制流不会执行
-        >          throw ex; // 或 return 等
-        >        } finally {
-        >          console.log("最终");
-        >          return;   // 或 throw 等
-        >        }
+        >        (function () {
+        >          try {
+        >            throw new Error("哦豁");
+        >          } catch (ex) {
+        >            console.error("内层", ex.message);
+        >            throw ex;
+        >          } finally {
+        >            console.log("最终");
+        >            return; // 覆盖上面的 throw，调用方收不到异常
+        >          }
+        >        })();
         >
         >        // => 内层, 哦豁, 最终 （不会抛出错误）
         >        ```
@@ -2398,16 +2397,16 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         可以监听各资源的错误情况，包括：`<script>`、`<link>`、`<img>`、媒体资源、等。
 
-        >`<iframe>`需要同源才能够监听事件。
+        >浏览器通常不会对 `<iframe>` 触发加载失败的 `error` 事件，加载失败也可能触发 `load`。要判断子页面是否准备好，可让它主动发送 `postMessage`。
 
         ```js
-        window.addEventListener('error', function (event) { // 包含上面的：没有经过`try-catch`处理的错误都会触发`window`的`error`事件
+        window.addEventListener('error', function (event) {
           // 资源加载报错（event.target：错误资源的DOM）
-          if (event.target && (event.target.src || event.target.href)) {
+          if (event.target instanceof Element) {
             const log = {
               type: "resourceError",
-              fileName: error.target.src || error.target.href, // 哪个资源加载出错
-              tagName: error.target.tagName,
+              fileName: event.target.currentSrc || event.target.src || event.target.href,
+              tagName: event.target.tagName,
             };
             console.log("静态资源加载报错", log); // 进行上报
           }
@@ -2415,11 +2414,11 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
           else {
             console.log("JS执行报错", event);
           }
-        }, true)    // 资源的错误，必须要捕获（捕获是从root到目标元素，因此最外层window可以设置`event.stopPropagation()`阻止捕获继续传递）
+        }, true)    // 资源加载的 error 不冒泡，在 window 上监听要使用捕获阶段
         ```
     4. `window`的`unhandledrejection`事件
 
-        若失败的Promise实例未被处理，则触发`window`的`unhandledrejection`事件。
+        Promise 的拒绝在浏览器检查时仍未被处理，会触发 `unhandledrejection`。可从 `event.reason` 取拒绝原因。出于隐私考虑，跨源脚本产生的拒绝可能不会触发该事件。
 
         ```js
         window.addEventListener('unhandledrejection', (event) => {
@@ -2438,8 +2437,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     5. 图像的`onerror`事件
 
         >1. 只要图像的src属性中的URL不能返回能被识别的图像格式，就会触发图像的`error`事件。
-        >2. 错误不会提交到 ~~`window`的`error`~~。
-        >3. `Image`实例或`<img>`的`error`事件没有任何参数。
+        >2. 事件不冒泡。已插入页面的 `<img>` 加载失败时，可以像上面那样在 `window` 的捕获阶段监听。
+        >3. 给 `Image` 实例或 `<img>` 注册的 `error` 回调会收到 `Event` 对象。
 
         1. `<img>`的`error`事件
 
@@ -2451,7 +2450,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
             ```js
             var img = new Image();  // 或document.createElement('img');
 
-            img.onerror = function () {
+            img.onerror = function (event) {
                 /* code */
             };
 
@@ -2462,16 +2461,16 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     1. 非客户端页面
 
-        仅需在加载JS之前配置好`window`的`error`。
+        在加载业务 JS 之前监听 `error` 和 `unhandledrejection`，分别收集异常和未处理的 Promise 拒绝。
     2. 客户端内嵌页面
 
         1. 在加载JS之前配置好`window`的`error`。
         2. 客户端回调函数嵌套一层`try-catch`，提示**哪个方法发生错误等额外信息**。
 
-            >因为Native调用WebView的方法是直接通过函数运行JS代码，抛出错误时`window.onerror`传入的参数仅有第一个`message`参数。
-        3. （可选）为了避免**JS代码还未加载完毕客户端就调用回调函数**，需在Native调用JS代码时嵌套一层`try-catch`（服务端代码中添加），提示**哪个方法发生错误等额外信息**。
+            >Native 调用 WebView 中的 JS 时，能拿到哪些错误信息取决于容器和调用方式。
+        3. 为了避免 JS 还没加载好就调用回调函数，可在页面初始化完成后通知 Native，再由 Native 发起调用。
 
-    >捕获错误的目的在于避免浏览器以默认方式处理它们；而抛出错误的目的在于提供错误发生具体原因的消息。
+    >抛错时说明失败原因，捕获后按业务需要恢复、提示或上报。
 
     - 压缩后的 JS 用 SourceMap 定位到源码行。可限制只有指定 IP 能访问 SourceMap。
     - 尽量避免~~静默错误~~（`try-catch`的`catch`没有任何处理，也没有任何提示）
@@ -2479,31 +2478,29 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         `catch` 里要么补救，要么把错误暴露出来（打印、上报或重新抛出），别悄悄吞掉。
 
 ### 预加载
-预加载，但不影响页面渲染，等待相关资源真正需要被使用时直接使用已预加载的资源 或 更快速的建立连接。
+浏览器可以提前解析域名、建立连接或下载资源。预加载也会占用带宽，优先给当前页很快要用、但浏览器发现得晚的资源。
 
 1. `<link>`预加载
 
-    1. `<link rel="preload" href="资源">`
+    1. `<link rel="preload" href="./cover.webp" as="image">`
 
-        >高优先级、页面渲染前。
+        `as` 指明用途，浏览器据此设置请求方式和优先级。预加载只取资源，仍需用 `<img>` 等实际使用。两次请求的 URL、用途和跨源凭据模式要匹配，才便于复用。
 
-        请求、下载、缓存资源。
-    2. 兼容性较差：
+        >预加载字体还要对齐 CORS 模式，即使同源也要加 `crossorigin`。e.g. `<link rel="preload" href="./text.woff2" as="font" type="font/woff2" crossorigin>`。
+    2. 其他资源提示
 
         1. `<link rel="prefetch" href="资源">`
 
-            >利用浏览器空闲时间去下载或预取用户在不久的将来可能访问的文档。
+            提示浏览器在条件允许时提前获取后续页面可能用到的资源，能否复用还取决于缓存策略。
+        2. ~~`<link rel="prerender" href="页面地址">`~~
 
-            请求、下载、缓存资源。
-        2. `<link rel="prerender"  href="域名">`
-
-            就像在后台打开了一个隐藏的tab，下载域名的所有资源、创建DOM、渲染页面、执行JS等等。
+            已废弃。支持 Speculation Rules 的浏览器可按规则预渲染可能打开的页面。
         3. `<link rel="dns-prefetch" href="域名">`
 
             解析DNS。
         4. `<link rel="preconnect" href="域名">`
 
-            解析DNS，建立TCP握手连接、TLS协议。
+            提前为目标源建立连接，可能包括 DNS 解析和传输层、TLS 握手。
 2. 实现预加载图片
 
     1. JS
@@ -2511,33 +2508,29 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         ```js
         var img = new Image();  // 或document.createElement('img');
 
-        img.src = '图片地址';
-
+        img.onload = function () {
+            console.log('加载成功');
+        };
         img.onerror = function () {
             console.log('加载失败');
         };
-
-        if (img.complete) {
-            console.log('缓存');
-        } else {
-            img.onload = function () {
-                console.log('新加载');
-            };
-        }
+        img.src = '图片地址';
         ```
+
+        >`img.complete` 不能判断是否命中缓存。加载失败、没设置 `src` 等情况下也可能为 `true`。
     2. CSS、HTML
 
         1. `background-image`
 
-            当不触发页面渲染则不会加载，否则加载。
-
-            >如：`display: none;`不会加载；`opacity: 0;`或`visibility: hidden/collapse;`等，会加载。
+            背景图是否请求取决于样式是否生效、元素是否生成布局盒等条件。`display: none` 的元素通常不会请求背景图，`opacity: 0` 或 `visibility: hidden` 的元素仍可能请求。
         2. `<img>`
 
-            无论CSS设置什么，都会加载。
+            普通 `<img>` 即使设置了 `display: none`，也可能发出请求。`loading="lazy"` 等设置会影响加载时机。
 
 ><details>
 ><summary>e.g. 预加载字体、图片、音频、视频，并显示进度条</summary>
+>
+>音视频只等到元数据可用，`preload="auto"` 是给浏览器的提示。这里统计已成功或已失败的资源项数，不能据此判断所有文件都下载完毕。
 >
 >```vue
 ><template>
@@ -2545,7 +2538,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 >    loading:{{ completedNumber }}/{{ resourceNumber }}
 >
 >    <!-- 字体 -->
->    <font>0123456789</font>
+>    <span class="font-sample">0123456789</span>
 >
 >    <!-- 图片 -->
 >    <img
@@ -2553,6 +2546,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 >      :key="img"
 >      :src="img"
 >      @load="loadHandler"
+>      @error="loadHandler"
 >    >
 >
 >    <!-- 音频/视频 （loadeddata、loadedmetadata） -->
@@ -2562,6 +2556,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 >      :src="audio"
 >      preload="auto"
 >      @loadedmetadata="loadHandler"
+>      @error="loadHandler"
 >    />
 >    <video
 >       v-for="video of videoArray"
@@ -2569,6 +2564,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 >       :src="video"
 >       preload="auto"
 >       @loadedmetadata="loadHandler"
+>       @error="loadHandler"
 >     />
 >  </div>
 ></template>
@@ -2609,16 +2605,17 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 >    }
 >  },
 >  mounted () {
->    // 字体 加载完毕
->    document.fonts.ready
->      .finally(() => {
->        this.completedNumber = this.completedNumber + 1
->      })
+>    document.fonts.load('16px "字体族名"', '0123456789')
+>      .catch(error => console.error(error))
+>      .finally(() => { this.completedNumber++ })
 >  },
 >  methods: {
->    // 图片、音频、视频 加载完毕
->    loadHandler () {
->      this.completedNumber = this.completedNumber + 1
+>    // 每个元素只计一次，避免媒体已收到元数据后又报错时重复计数
+>    loadHandler (event) {
+>      const el = event.currentTarget
+>      if (el.dataset.counted) return
+>      el.dataset.counted = "1"
+>      this.completedNumber++
 >    }
 >  }
 >}
@@ -2629,7 +2626,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 >    font-family: "字体族名";
 >    src: url("~@/assets/font/字体族名.woff") format("woff");
 >  }
->  font {
+>  .font-sample {
 >    font-family: 字体族名;
 >    visibility: hidden;
 >  }
@@ -2641,6 +2638,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 ></details>
 
 ### 判断对象、方法是否定义
+>下面的 `typeof` 判断能处理未声明的变量，但不能绕过 `let`、`const` 等声明的暂时性死区。
+
 1. 判断对象方法是否可以执行
 
     ```js
@@ -2694,7 +2693,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         <meta http-equiv="cache-control" content="no-cache">
         <meta http-equiv="expires" content="0">
         ```
-    2. `<html>`的`manifest`应用程序缓存：
+    2. `<html>` 的 `manifest` 应用程序缓存（AppCache，已废弃，现代浏览器可用 Service Worker 配合 Cache API 实现离线缓存）
 
         ```html
         <html manifest=".manifest文件/.appcache文件">
@@ -2706,18 +2705,18 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 ### JS代码风格规范（coding style guide）
 1. 严格模式`use strict`
 
-    可用于全局，也可以用于局部（函数体内）。
+    写在经典脚本或函数体开头。ES 模块和类的主体默认就是严格模式。
 
-    >1. 不推荐在全局作用域中使用，因为当有JS文件合并时，一个文件的全局严格模式会导致整个文件都是严格模式。
+    >1. 拼接多个经典脚本时，若合并后的脚本以 `"use strict"` 开头，后续代码也会在严格模式下执行。写在其他语句后面则可能只是一条字符串表达式。
     >2. 可以用`(function () {'use strict';/* 执行内容 */}());`匿名函数方式使用严格模式。
 2. 全等`===`（不全等`!==`）与等号`==`（不等`!=`）的区别
 
     >[JS比较表](https://dorey.github.io/JavaScript-Equality-Table/)。
 
-    1. 当比较的两个值的类型不同时，`==`和`!=`都会强制[类型转换](#数据类型转换)，再进行转换后值的比较。
-    2. 用`===`和`!==`则不会转换，若类型不同则直接返回`false`。
+    1. `==` 和 `!=` 按[相等比较规则](#数据类型转换)判断，类型不同时可能发生转换。e.g. `0 == false` 为 `true`，`0 == null` 为 `false`。
+    2. `===` 和 `!==` 都不做类型转换。类型不同，前者返回 `false`，后者返回 `true`。
 
-        >`NaN`是唯一不全等于自己的值；`+0`和`-0`全等相等。
+        >`NaN` 是唯一不严格等于自己的值。`+0` 和 `-0` 严格相等。
 
         `Array` 和 TypedArray 的 `indexOf/lastIndexOf`、`switch-case` 都按 `===` 比较，找不到 `NaN`。
 
@@ -2726,7 +2725,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     - `Object.is(NaN, NaN)` 为 `true`，`Object.is(+0, -0)` 为 `false`。
 
     >1. 建议：都用`===`或`!==`进行比较。
-    >2. `>=`等价于：`== || >`；`<=`等价于：`== || <`。
+    >2. `>=`、`<=` 不能拆成 `>`、`<` 和 `==` 的组合。e.g. `null >= 0` 为 `true`，`null > 0 || null == 0` 却为 `false`。
 3. 三元运算符应当仅仅用在条件赋值语句中，而不要作为`if`语句的替代：
 
     1. `var a = condition ? '1' : '2';`
@@ -2761,13 +2760,13 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         >```
         ></details>
     6. 对象的属性、方法，与变量、方法命名规则相同。
-    7. 若属性、变量、方法在表示其是私有的，可在开头加一个下划线`_`作为区分。
+    7. 开头的下划线 `_` 只是私有命名约定。要限制类外访问，可用 `#` 声明私有字段或方法。
 5. 使用字面量替代构造函数（普通函数）的[数据创建方式](../前端内容/基础知识.md#数据创建方式)
 
     >好处：
     >1. 代码更少。
-    >2. 不需要构造函数的「作用域解析」（scope resolution），提高性能。
-    >3. 构造函数可以接收参数，返回的实例不可控、易混淆；字面量简单不出错。
+    >2. 避免混淆不同参数的含义。e.g. `new Array(3)` 创建长度为 3 的稀疏数组，`[3]` 只有一项。
+    >3. `new String('a')` 得到包装对象，`'a'` 是字符串原始值。
 
     1. 对象
 
@@ -2776,7 +2775,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         ```js
         /* 不提倡的构造函数写法 */
         var a1 = new Object();
-        a.attr1 = '...';
+        a1.attr1 = '...';
         var a2 = new Object({attr1: '...'});
 
 
@@ -2842,13 +2841,13 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
          * @param [param4 = 'default'] - 可选参数拥有默认值
          * @param {Object} param5 - 对象
          * @param {Object|String|Boolean|Function|Array} param5.param5_1 - 对象的属性描述
-         * @param {...Number} param6 - 可重复使用参数（不好理解）
+         * @param {...Number} param6 - 剩余的数值参数
          * @returns {Object|Undefined} result - 参数描述
          */
-        function func(param1, param2, param3, param4, param5, param6) {
+        function func(param1, param2, param3, param4, param5, ...param6) {
             // param5.param5_1
 
-            return result;
+            return { param1, param2, param3, param4, param5, param6 };
         }
         ```
 
@@ -2867,13 +2866,13 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     8. 所有变量声明都放在函数的头部。
     9. 所有函数都在使用之前定义。
     10. 避免使用全局变量；*若不得不使用，则用大写字母表示变量名。*
-    11. 不要使用`new`命令，改用`Object.create()`命令。
+    11. 只需指定原型可用 `Object.create()`，还要执行构造函数初始化实例时用 `new`。
     12. 构造函数的函数名，采用首字母大写；其他函数名，一律首字母小写。
     13. 不要使用自增（`++`）和自减（`--`）运算符，用`+= 1`和`-= 1`替代。
     14. 不省略大括号。
 8. JS编码规范
 
-    绝大部分同意[fex-team:tyleguide](https://github.com/fex-team/styleguide/blob/master/javascript.md#javascript编码规范)。
+    绝大部分同意[fex-team:styleguide](https://github.com/fex-team/styleguide/blob/master/javascript.md#javascript编码规范)。
 
     >可以设置为IDEs的**Reformat Code**的排版样式。
 9. 用户体验
@@ -2894,7 +2893,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     2. 渐进增强：先完成基本通用功能，再追加额外功能。
     3. 向后兼容：确保老版本浏览器基本可用，使之虽不能支持某些功能，但仍能基本访问。
 
-        1. 能力检测：`if(func){func();}`（最适当方式）。
+        1. 能力检测：`if (typeof func === 'function') { func(); }`。
         2. 怪癖检测：`try-catch`。
         3. 浏览器嗅探技术（用户代理`navigator.userAgent`检测）。
     4. 资源分离：把样式表、脚本分离出HTML。
@@ -2927,7 +2926,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         ```js
         (function (win) {
-            'use strict';   // 严格模式可以避免创建全局变量
+            'use strict';   // 严格模式可以避免给未声明的名字赋值时意外创建全局属性
 
             var doc = win.document;
             /* 代码 */
@@ -2985,8 +2984,6 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     delete function () {}()
     typeof function () {}()
     void function () {}()
-    new function () {}()
-    new function () {}
 
     var f = function () {}()
 
@@ -2994,21 +2991,23 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     1 ^ function () {}()
     1 > function () {}()
     ```
-2. 传值进自执行匿名函数可以避免闭包导致无法记录变量值的问题
+    >`new function () {}()` 是构造调用，创建并返回实例，和这里的普通函数调用含义不同。
+
+2. 把 `i` 传给立即调用的函数，每次创建一个独立的形参，回调就能记住这一轮的值。
 
     ><details>
     ><summary>e.g.</summary>
     >
     >```js
     >for (var i = 0; i < 3; i++) {
-    >    // 不用匿名函数
+    >    // 所有回调共享同一个 i
     >    setTimeout(function () {
     >        console.log(i);         // => 3 => 3 => 3（闭包作用：每个结果都同一个值）
     >    }, 0);
     >}
     >
     >for (var i = 0; i < 3; i++) {
-    >    // 匿名函数
+    >    // 每次立即调用都创建一个新的形参 para
     >    (function (para) {
     >        setTimeout(function () {
     >            console.log(para);  // => 0 => 1 => 2（结果是传入进匿名函数的参数）
@@ -3017,17 +3016,17 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     >}
     >```
     ></details>
-3. 可以添加函数名：`(function 内部名字 () { console.log(内部名字); 错误 }())`
+3. 可以添加函数名：`(function 内部名字 () { console.log(内部名字); }())`
 
-    1. 用于在执行栈中标记匿名函数的函数名
-    2. 可以在匿名函数内部引用匿名函数本身
+    1. 方便从调用栈里识别这个函数。
+    2. 可以在函数内部按名字引用自身。
 
 - 前端模块化的实现方案之一
 
 ### Tips
-1. `var a = b = c = 1;/* b、c没有var的声明。等价于：var a = 1; b = 1; c = 1; */`
+1. `var a = b = c = 1;` 只声明了 `a`。
 
-    第二个以后的变量表示没有~~var~~的赋值。
+    赋值从右向左，先给 `c` 赋值，再给 `b`，最后给 `a`。若 `b`、`c` 未声明，非严格模式下通常会创建全局属性，严格模式下会报错。要声明三个局部变量，可写 `var a = 1, b = 1, c = 1;`。
 2. `var a = a || {};`执行顺序：
 
     <details>
@@ -3037,14 +3036,14 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     /* 不是传参情况 */
     var a;
 
-    if (a === 0 || a === "" || a === false || a === null || a === undefined) {
+    if (!a) { // 也包含 NaN、0n 等假值
         a = {};
     }
 
 
     /* 传参情况 */
     function func(b) {
-        if (b === 0 || b === "" || b === false || b === null || b === undefined) {
+        if (!b) {
             b = {};
         }
     }
@@ -3058,8 +3057,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     ><details>
     ><summary>变量未声明，<code>var a = b || {};</code> 和 <code>if (c) {}</code> 仍会报 <code>ReferenceError</code>。可先用 <code>typeof</code> 检查。</summary>
     >
-    >1. `var a = typeof b !== 'undefined' && b !== null ? b : {};`
-    >2. `if (typeof c !== 'undefined' && c !== null) {}`
+    >1. `var a = (typeof b !== 'undefined' && b) || {};`
+    >2. `if (typeof c !== 'undefined' && c) {}`
     ></details>
 3. `if`、`while`之类的判断语句中用赋值操作：
 
@@ -3078,7 +3077,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         }
 
         obj.func();     // obj
-        (0, obj.func)() // window
+        (0, obj.func)() // 浏览器非严格模式下是 window，严格模式下是 undefined
         // 返回最后一个操作对象的值，返回一个方法
         ```
     2. `if(var a = 1, b = 2, c = 3, false){/* 不执行 */}`（已语法报错）：
@@ -3100,9 +3099,9 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     >在DOM中随意添加一个属性，`此属性 in 此DOM`永远为真，不可以判断是否此DOM存在此属性（或方法）。
 7. `eval`（尽量不用`eval`）
 
-    1. `eval`直接执行`function`声明无效，必须用引号把`function`声明包裹起来才有效：
+    1. `eval` 只把字符串原始值当代码解析，其他值原样返回。
 
-        >`eval`的参数是字符串。
+        >下面第一行传入函数对象，第二行传入包含函数声明的字符串。
 
         ```js
         eval(function a() {});   // function a() {}（但没有声明）
@@ -3121,7 +3120,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 9. 获取CSS的样式：
 
     1. `dom.style`：仅`style`内嵌样式。
-    2. `window.getComputedStyle(dom[, 伪元素字符串])`：所有样式计算后的最终值。
+    2. `window.getComputedStyle(dom[, 伪元素字符串])` 返回实时、只读的样式对象。读取的是解析值（resolved value），部分布局属性会给出实际使用值。
 
         >`window.getComputedStyle(dom[, 伪元素字符串])`获取的是只读对象，不允许任何方式设置（包括 ~~`setProperty`~~）。
 10. 设置CSS的`style`内嵌样式：
@@ -3131,39 +3130,32 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         1. 添加：`dom.style.cssText += '; 样式: 属性; 样式: 属性'`
         2. 替换：`dom.style.cssText = '样式: 属性; 样式: 属性'`
 
-        >若赋值错误，则去除无效样式、保留有效的赋值内容。若有相同CSS属性名，则后面的覆盖前面。
+        >若赋值错误，则去除无效样式、保留有效的赋值内容。同名属性的重要性相同时，后面的有效声明覆盖前面的。
     2. 添加某个`style`内嵌样式属性：`dom.style.某属性名 = '值'`或`dom.style.setProperty('某属性名','值')`。
     3. 删除某个`style`内嵌样式属性：`dom.style.某属性名 = ''`或`dom.style.setProperty('某属性名','')`或`dom.style.removeProperty('某属性名')`。
 
     >若赋值错误，则保持赋值前的值。
-11. 文档或一个子资源正在被卸载（关闭、刷新）时先触发`beforeunload`、再触发`unload`：
+11. 页面离开、关闭或刷新时
 
-    >关闭前异步发送数据：`navigator.sendBeacon(地址, 数据)`（`XMLHttpRequest`：异步会被忽略、同步影响体验）。
+    >上报少量统计数据可监听 `document` 的 `visibilitychange`。当 `document.visibilityState === 'hidden'` 时调用 `navigator.sendBeacon(地址, 数据)`。切换标签页也会触发，注意去重。返回 `true` 只表示已排队。
 
-    1. `beforeunload`(可取消默认行为)
+    1. `beforeunload`
 
-        1. PC：若事件处理程序返回为`真`，则试图弹出对话框让用户选择是否继续操作。
-        2. Android：可以执行事件函数但不会弹出对话框。
-        3. iOS：无效。
+        有未保存的修改时再注册，保存后解绑。页面发生过用户交互，浏览器才可能显示离开确认框，文案由浏览器决定。移动端切后台后被系统关闭，事件可能根本不触发。
 
         ```js
-        window.onbeforeunload = function (e) {
-          // do sth.
-
-          var msg = needConfirm ? '信息' : '';
-
-          (e || window.event).returnValue = msg;
-
-          return msg;
-        };
+        function confirmLeave(e) {
+          e.preventDefault();
+          e.returnValue = true; // 兼容旧浏览器
+        }
+        // 有未保存的修改时
+        window.addEventListener('beforeunload', confirmLeave);
+        // 保存成功后再执行 window.removeEventListener('beforeunload', confirmLeave);
         ```
     2. `unload`
 
-        1. 所有资源仍存在（图片、iframe等）
-        2. 对于终端用户所有资源均不可见
-        3. 界面交互无效（`window.open`、`alert`、`confirm`等）
-        4. 错误不会停止卸载文档的过程
-12. 页面的id值会动态地成为`window`的属性（全局变量），值为这个id所在的Element，除非`window`已存在这个属性名。
+        已废弃，页面进入往返缓存或进程被关闭时可能不触发。需要处理页面离开可监听 `pagehide`，关键数据要在使用过程中及时保存。
+12. 有 `id` 的 HTML 元素可能通过 `window[id]` 访问。遇到重名、内置属性或同名窗口时，结果未必是预期元素，建议用 `document.getElementById(id)`。
 
     ><details>
     ><summary>e.g.</summary>
@@ -3176,27 +3168,34 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     ></script>
     >```
     ></details>
-13. （非打开新窗口的、非`history.pushState/replaceState`改变路由的）页面后退
+13. 页面后退
 
-    `if (document.referrer !== '') { history.back() } else { /* 后退到底的其他行为 */ }`
+    `history.back()` 尝试回到上一条历史记录，没有上一条就不动。`document.referrer` 不能判断能否后退。
 
     >1. 若是新打开的窗口（`target="_blank"`），则会出现`document.referrer`有值，但`history.back()`已后退到底。
     >2. 若是`history.pushState/replaceState`改变路由，则不改变`document.referrer`（可能初始`document.referrer === ''`）。
-    >3. 重新请求当前页面链接（如：`location.reload()`、或点击`<a href="当前页面链接">`），会导致`document.referrer === '当前页面链接'`。
-14. 使用`encodeURIComponent/decodeURIComponent`仅处理URI中的query属性名和属性值；使用`encodeURI/decodeURI`处理整个URI；不要使用 ~~`escape/unescape`~~（已废弃）
+    >3. 来源策略可能省略来源，哪怕当前窗口有上一条记录，`document.referrer` 也可能是空字符串。
+14. `encodeURIComponent/decodeURIComponent` 处理 URI 的单个组成部分，如查询参数的键或值。`encodeURI/decodeURI` 用于完整 URI，会保留有特殊用途的分隔符。~~`escape/unescape`~~ 已废弃。
 
     1. `encodeURIComponent`
 
-        转义除了以下字符之外的所有字符：`字母` `数字` `(` `)` `.` `!` `~` `*` `'` `-` `_`
+        转义除了以下字符之外的所有字符：`英文字母` `0~9` `(` `)` `.` `!` `~` `*` `'` `-` `_`
     2. `encodeURI`
 
-        转义除了以下字符之外的所有字符：`字母` `数字` `(` `)` `.` `!` `~` `*` `'` `-` `_` `;` `,` `/` `?` `:` `@` `&` `=` `+` `$` `#`
+        转义除了以下字符之外的所有字符：`英文字母` `0~9` `(` `)` `.` `!` `~` `*` `'` `-` `_` `;` `,` `/` `?` `:` `@` `&` `=` `+` `$` `#`
 15. URL携带JSON数据：
 
-    search某key的值为`encodeURIComponent(JSON.stringify(JSON数据))`，获取某key值后`JSON.parse(decodeURIComponent(前面的值))`。
+    手动拼接查询参数时，值用 `encodeURIComponent(JSON.stringify(数据))`，取出原始参数值后再解码、解析。用 `URLSearchParams` 时它已负责编码和解码，不要重复处理。
+
+    ```js
+    const params = new URLSearchParams();
+    params.set("data", JSON.stringify({ text: "a+b & c" }));
+    const data = JSON.parse(new URLSearchParams(params.toString()).get("data"));
+    console.log(data.text); // a+b & c
+    ```
 
     >浏览器会规范化 URL。e.g. 路径里的中文转成 UTF-8 字节再做百分号编码（RFC 3986）。请求和 `window.location.href` 用的是编码后的地址，`decodeURI(window.location.href)` 未必能还原原始输入。
-16. 当一个`<script>`被执行时，在它之前的标签可以访问，但在它之后的标签无法访问（还不存在、未被解析到）
+16. 解析 HTML 时遇到阻塞解析的经典脚本，脚本能访问前面已解析的标签，后面的还没创建。带 `defer` 的外部经典脚本和默认的模块脚本在文档解析后执行，`async` 脚本则要看加载时机。
 
     ```html
     <!-- document、document.documentElement、document.head 出现 -->
@@ -3210,10 +3209,10 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 17. 判断浏览器标签是否在激活状态
 
     1. `document.hidden`：当前文档是否被隐藏
-    2. `document.visibilityState`：当前文档的可见情况（`'visible'`、`'hidden'`、`'prerender'`、`'unloaded'`）
+    2. `document.visibilityState` 表示当前文档的可见状态（`'visible'` 或 `'hidden'`）。
     3. `document`的`visibilitychange`事件：当前文档切换**隐藏/显示**时触发
 
-        >`window`的`focus/blur`事件：当前文档**获得焦点/失去焦点**时触发（并不意味着被浏览器标签是否被隐藏）
+        >`window` 的 `focus/blur` 事件表示窗口获得或失去焦点。切到并排的另一个窗口时，页面仍可能可见。
     4. `document.hasFocus()`：当前文档是否获得焦点
 18. 处理多次引入同个全局对象的冲突
 
@@ -3317,10 +3316,10 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     同一个APP的Android、iOS效果可能不一致，不同APP实现效果更可能不一致。
 24. 获取页面内静态资源数量：
 
-    1. [`performance.getEntriesByType("resource")`](https://developer.mozilla.org/en-US/docs/Web/API/Performance/getEntriesByType)获得所有静态资源的`PerformanceResourceTiming`实例
+    1. [`performance.getEntriesByType("resource")`](https://developer.mozilla.org/en-US/docs/Web/API/Performance/getEntriesByType)取得性能时间线里现有的 `PerformanceResourceTiming` 记录。还可能包含 Fetch、XHR 等请求，且缓冲区有容量限制
 
-        - 根据每个`PerformanceResourceTiming`实例若干属性判断加载成功/加载失败。
-    2. `document.querySelectorAll`请求`<link>`、`<script>`、`<img>`等标签，查看资源DOM数量
+        - 跨源限制和缓存会影响可见字段，不能只凭传输大小判断成败。
+    2. `document.querySelectorAll` 查询 `<link>`、`<script>`、`<img>` 等元素，只能统计当前 DOM 里的标签数。
 
         - 若资源的`load`/`error`事件触发则加载完成/加载失败。
 
@@ -3377,7 +3376,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         </details>
     3. IE事件处理程序（冒泡）
 
-        `dom.attachEvent('onclick', funcIe);`（可监听多个，按绑定顺序的逆序触发；需参数完全对应才能解绑定；无法解绑匿名函数）
+        `dom.attachEvent('onclick', funcIe);`（旧 IE 可监听多个，不要依赖调用顺序。解绑时要传回同一个函数引用。）
 
         <details>
         <summary>移除绑定事件</summary>
@@ -3435,11 +3434,11 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         >
         >1. 处理**handle**（传入方法不改变）
         >
-        >    `function () {funcIe.apply(dom, arguments);}`（无法解绑）。
+        >    `var handler = function () { return funcIe.apply(dom, arguments); };`，绑定和解绑都传 `handler`。
         >2. 修改`funcIe`
         >
         >    1. `funcIe.bind(dom)`（需要`bind`的[polyfill](../JS方法积累/废弃代码/README.md#原生jsfunctionprototypebind的polyfill)）。
-        >    2. 使用`window.event`定义~~this~~
+        >    2. 如果只需要事件目标，可从事件对象里取。发生冒泡时，事件目标和绑定监听器的元素可能不同。
         >
         >        ```js
         >        function funcIe(e) {
@@ -3467,10 +3466,10 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         ```js
         // 监听自定义事件
-        dom.addEventListener('事件名', function (e) {...}, false) // e.bubbles/cancelable/composed/detail
+        dom.addEventListener('事件名', function (e) { console.log(e.detail); }, false)
 
         // 创建自定义事件
-        var event = new CustomEvent('事件名'[, 参数对象]) // 参数对象：bubbles、cancelable、composed、detail（自定义数据）
+        var event = new CustomEvent('事件名', { bubbles: true, detail: { id: 1 } }) // bubbles、cancelable、composed 默认为 false
 
         // 触发
         dom.dispatchEvent(event)
@@ -3483,10 +3482,10 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         >
         >```js
         >// 监听自定义事件
-        >dom.addEventListener('事件名', function (e) {...}, false) // e.bubbles/cancelable/composed
+        >dom.addEventListener('事件名', function (e) { console.log(e.type); }, false)
         >
         >// 创建自定义事件
-        >var event = new Event('事件名'[, 参数对象])    // 参数对象：bubbles、cancelable、composed。无法传递自定义数据
+        >var event = new Event('事件名', { bubbles: true }) // 也可以设置 cancelable、composed，没有 CustomEvent 的 detail 参数
         >
         >// 触发
         >dom.dispatchEvent(event)
@@ -3504,7 +3503,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     1. 捕获（capture）：
 
-        从外层元素到目标元素的过程，
+        从外层向目标元素传递。
     2. 冒泡（bubbling）：
 
         >事件的 `bubbles` 表示是否冒泡。可查 [DOM-Level-3-Events](https://www.w3.org/TR/DOM-Level-3-Events/) 和 [media相关事件](https://html.spec.whatwg.org/multipage/media.html#mediaevents)。
@@ -3518,7 +3517,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     2. 处于目标
 
         1. 目标上先调用捕获监听器，再调用非捕获监听器；每组按注册顺序执行。
-        2. 可设置不再冒泡（、不再捕获） 或 不执行浏览器默认行为。
+        2. `stopPropagation()` 阻止继续传播，`stopImmediatePropagation()` 还会阻止后续监听器。要取消默认行为，事件必须可取消，并且在非 `passive` 监听器中调用 `preventDefault()`。
         3. 建议仅在**需要在事件到达目标之前截获它的情况**才设置捕获的事件处理程序。
 
         >两组监听器在目标上读取的 `event.eventPhase` 都是 `Event.AT_TARGET`。[DOM 规范](https://dom.spec.whatwg.org/#concept-event-dispatch)
@@ -3529,8 +3528,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 ### WAP端相关
 1. WAP端点透bug
 
-    >1. PC端没有 ~~`touch`~~ 事件。
-    >2. WAP端有`touchstart`、`touchmove`、`touchend`、`touchcancel`等`touch`事件。
+    >1. 是否有触摸事件取决于设备和浏览器。带触摸屏的电脑也可能触发。
+    >2. 触摸事件包括 `touchstart`、`touchmove`、`touchend`、`touchcancel` 等。
     >3. Zepto用`touch`一系列事件封装成`tap`事件。
 
     1. 点透现象：
@@ -3543,21 +3542,14 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         触摸顺序一般是 `touchstart` → `touchmove`（有移动时）→ `touchend` → `click`。Zepto 的 `tap` 在触摸结束后触发，比延迟的 `click` 早。
     3. 解决方法：
 
-        1. 使用[fastclick.js](https://github.com/ftlabs/fastclick)消除`click`的延时（最佳方式）
-
-            用`click`替代全部`tap`事件，这样PC端和WAP端都可以一致用`click`事件且不会出现WAP端点透bug。
-
-            >fastclick.js 在 `touchend` 时立即模拟 `click`，再阻止浏览器稍后发出的真实 `click`。
-        2. 禁用缩放，设置`<meta name="viewport" content="initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">`。
-        3. 布局viewport小于等于可视viewport则浏览器禁用双击缩放，设置`<meta name="viewport" content="width=device-width, initial-scale=1.0">`。
-        4. CSS属性`touch-action: manipulation;`仅允许在元素上进行触屏操作的平移、缩放，忽略~~双击~~。
-        5. 使用缓动动画，过度300ms延迟。
-        6. 中间增加一层接受这个点透事件，然后去除此层。
-        7. [模拟点击事件](../JS方法积累/实用方法/README.md#原生js触摸屏模拟点击事件消除延时300毫秒后才触发click事件使点击事件提前触发)替代`click`。
+        1. 普通按钮和链接优先用 `click`。避免在同一操作上同时处理 `tap`、`touchend` 和 `click`，导致一次触摸处理多次。
+        2. 设置 `<meta name="viewport" content="width=device-width, initial-scale=1.0">`。现代移动浏览器在适配屏幕宽度的页面上通常无需等待双击。保留用户缩放能力。
+        3. 在需要的控件上用 `touch-action: manipulation` 允许平移和双指缩放，禁用双击缩放。
+        4. 旧项目可能使用 [fastclick.js](https://github.com/ftlabs/fastclick) 或[模拟点击事件](../JS方法积累/实用方法/README.md#原生js触摸屏模拟点击事件消除延时300毫秒后才触发click事件使点击事件提前触发)，在 `touchend` 时模拟 `click`，再阻止稍后的真实点击。新项目先确认目标浏览器是否仍有延迟。
 2. WAP端使用`:active`
 
     1. Android系统的浏览器大部分直接使用CSS伪类即可。
-    2. iOS系统的浏览器要添加：`document.body.addEventListener('touchstart', function () {}, true);`。
+    2. 旧版 iOS Safari 的兼容写法是 `document.body.addEventListener('touchstart', function () {}, true);`。
     3. <details>
 
         <summary><del>JS添加类的方法模拟</del></summary>
@@ -3580,7 +3572,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         ```
         </details>
 
-    - 添加`document.body.addEventListener('touchstart', function () {}, true);`即可满足大部分浏览器使用伪类。
+    - 先在目标浏览器测试 `:active`，确认有问题再加兼容处理。
 3. WAP端播放
 
     >大部分`<video>`、`<audio>`同理。
@@ -3598,8 +3590,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
             >e.g. `dom.currentTime = 10 // currentTime先被设置为10；若开始播放，则倒退至9.n开始播放`
         2. 开始播放
 
-            1. `play`事件：初次播放、暂停后恢复。
-            2. `playing`事件：初次播放、暂停后恢复、结束后自动开始（`loop`属性模式）。
+            1. `play` 事件在 `paused` 从 `true` 变为 `false` 时触发，此时可能还在等数据。
+            2. `playing` 事件表示实际开始或恢复播放，包括缓冲结束后继续播放。
         3. 暂停播放
 
             `pause`事件
@@ -3609,7 +3601,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
             （非`loop`属性模式下的）`ended`事件（伴随`pause`事件）。
 
-        - 建议只用`timeupdate`、`ended`、`pause`事件处理需求。
+        - 判断播放状态用 `playing`、`pause` 等事件。`timeupdate` 也可能因拖动进度条而触发。
 
         >各机型/浏览器对视频事件、API的处理不同，甚至某些Android机型会要求：只有触发在视频区域内的事件才可执行视频的API。
     2. 自动播放
@@ -3617,28 +3609,30 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         1. JS代码模拟
 
             ```html
-            <video id="j-video">
-              您的浏览器不支持 video 标签
-            </video>
+            <video id="j-video" src="视频地址" playsinline controls></video>
+            <button id="j-play" hidden>点击播放</button>
 
             <script>
-              var video = document.getElementById('j-video')
+              const video = document.getElementById('j-video')
+              const button = document.getElementById('j-play')
 
-              document.addEventListener('DOMContentLoaded', function () {
-                video.setAttribute('src', '视频地址')   // 替代preload="none"
-                video.play()
-              }, false)
-
-              // 根据需求选用
-              window.ontouchstart = function () {
-                video.play()
-                window.ontouchstart = null
+              async function playVideo() {
+                try {
+                  await video.play()
+                  button.hidden = true
+                } catch (error) {
+                  button.hidden = false
+                  if (error.name !== 'NotAllowedError') console.error(error)
+                }
               }
+
+              button.addEventListener('click', playVideo)
+              playVideo()
             </script>
             ```
-        2. ~~`autoplay`~~ 属性模式
+        2. `autoplay` 属性模式
 
-            >兼容性差。
+            >`<video autoplay muted playsinline controls>` 可尝试静音内联播放。浏览器可能阻止自动播放，保留控件方便用户手动播放。
     3. 循环播放
 
         1. JS代码模拟
@@ -3774,13 +3768,13 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
                 1. 无法改变全屏播放方向以及控件内容
 
-                    DOM属性`x5-video-orientation="landscape或portraint"`、`x5-video-player-fullscreen="true"`无法解决。
+                    DOM属性`x5-video-orientation="landscape或portrait"`、`x5-video-player-fullscreen="true"`无法解决。
                 2. 有些浏览器在全屏模式中，不触发任何video事件
 
                     >无法自定义loading。
             3. 关闭`controls`模式，部分浏览器依然出现播放按钮
             4. 无法控制内联模式类型（内联模式/在底部的全屏内联模式）
-        2. Android机型播放了`<video>`，会把视频的层级放到最高，暂时没有直接解决方法。
+        2. 部分旧版 Android 浏览器会把视频放在独立图层上，页面元素可能无法覆盖它。
         3. 打开全屏会触发window的`scroll`事件。
 
             横竖屏切换时，屏幕宽高可能已对调，`getBoundingClientRect` 读到的却还是原位置。
@@ -3788,7 +3782,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
 ---
 ## DOM操作
->以纵轴为例。
+>以纵轴、标准模式下的普通块元素为例。横轴见[原生JS宽高](./原生JS宽高.md)。
 
 >[pretext](https://github.com/chenglou/pretext) 不读 DOM 就能估算长文本折行后的尺寸，避免为测量触发重排（Reflow）。
 
@@ -3797,16 +3791,18 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
     1. 节点高度：
 
-        1. height+padding：
+        1. 内容区和内边距，不含边框和占位的水平滚动条。
 
             `dom.clientHeight`
 
             >jQuery：`$dom.innerHeight()`
-        2. height+padding+border：
+        2. 布局边框盒，包括内边距、边框和占位的水平滚动条。
 
-            `dom.offsetHeight`（元素的像素高度，包含该元素的垂直内边距和边框，且是一个整数。理解为一个设置的高度）
+            `dom.offsetHeight`（忽略 `transform`。需要变换后外接矩形的高度时用 `dom.getBoundingClientRect().height`。）
 
             >jQuery：`$dom.outerHeight()`
+
+        >`clientHeight` 和 `offsetHeight` 返回整数，jQuery 的 `innerHeight()` 和 `outerHeight()` 可能返回小数。
     2. 节点内容高度：
 
         `dom.scrollHeight`（元素内容高度的度量，包括由于溢出导致的视图中不可见内容。）
@@ -3819,29 +3815,28 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         `dom.getBoundingClientRect().top`
 
-        >jQuery：`$dom.offset().top + document.documentElement.clientTop - $(window).scrollTop()`
+        >jQuery：`$dom.offset().top - $(window).scrollTop()`
 
-        >`document.documentElement.clientTop`：`<html>`的`border-top-width`数值。
-    5. 节点顶部相对文档顶部距离（不包括~~文档的border~~）：
+    5. 节点顶部相对文档顶部的距离
 
-        `dom.getBoundingClientRect().top + (document.body.scrollTop || document.documentElement.scrollTop) - document.documentElement.clientTop`
+        `dom.getBoundingClientRect().top + window.scrollY`
 
         >jQuery：`$dom.offset().top`
 2. 文档和视口
 
     1. 视口高度：
 
-        `window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight`
+        `document.documentElement.clientHeight` 不含水平滚动条，`window.innerHeight` 包含水平滚动条。
 
         >jQuery：`$(window).height()`
     2. 文档内容高度：
 
-        `document.body.scrollHeight`
+        `document.scrollingElement.scrollHeight`（标准模式下 `document.scrollingElement` 是 `document.documentElement`。）
 
         >jQuery：`$(document).height()`
     3. 文档滚动高度：
 
-        `document.body.scrollTop || document.documentElement.scrollTop`
+        `window.scrollY` 或 `document.scrollingElement.scrollTop`
 
         >jQuery：`$(window).scrollTop()`
 
@@ -3854,7 +3849,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     ><details>
     ><summary>视口高度</summary>
     >
-    >`window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight`
+    >`document.documentElement.clientHeight`
     ></details>
 
     1. 节点**顶部**在**视口底部**以上
@@ -3876,8 +3871,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
         ```js
         function isInViewport(dom) {
-          const viewPortHeight = window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight;
-          const viewPortWidth = window.innerWidth || document.documentElement.clientWidth || document.body.clientWidth;
+          const viewPortHeight = document.documentElement.clientHeight;
+          const viewPortWidth = document.documentElement.clientWidth;
 
           const rect = dom.getBoundingClientRect()
           const { top, bottom, left, right, width, height } = rect;
@@ -3910,14 +3905,14 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 1. 距离文档顶部、左边距离
 
     ```js
-    // 获取距离顶部距离（对fixed处理：当做是浏览器无滚动时的距离）
+    // 沿 offsetParent 累加布局位置。假设没有嵌套滚动、变换或特殊定位
     function getToTop(dom) {
       let realTop = dom.offsetTop;
       let realLeft = dom.offsetLeft;
       let parent = dom.offsetParent;
       while (parent !== null) {
-        realTop += parent.offsetTop;
-        realLeft += parent.offsetLeft;
+        realTop += parent.offsetTop + parent.clientTop;
+        realLeft += parent.offsetLeft + parent.clientLeft;
         parent = parent.offsetParent;
       }
 
@@ -3941,8 +3936,8 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     ```js
     // 获取距离顶部距离（对fixed处理：加上浏览器滚动距离，就好像fixed内容跟随视口滚动、与视口距离相对不变化）
     function getToTop(dom) {
-      const scrollTop = document.body.scrollTop || document.documentElement.scrollTop;
-      const scrollLeft = document.body.scrollLeft || document.documentElement.scrollLeft;
+      const scrollTop = window.scrollY;
+      const scrollLeft = window.scrollX;
 
       const rect = dom.getBoundingClientRect();
       const { top, bottom, left, right } = rect;
@@ -3956,12 +3951,14 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     }
     ```
     </details>
-2. DOM节点是否在首屏内
+2. DOM 节点是否在首屏内
+
+    以下按当前布局推算页面未滚动时的情况。遇到固定定位、懒加载导致的布局变化等，最好在首屏实际展示时记录位置。
 
     ```js
     function isFirstScreen(dom) {
-      const viewPortHeight = window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight;
-      const viewPortWidth = window.innerWidth || document.documentElement.clientWidth || document.body.clientWidth;
+      const viewPortHeight = document.documentElement.clientHeight;
+      const viewPortWidth = document.documentElement.clientWidth;
 
       const { top, bottom, left, right } = getToTop(dom);
 
@@ -3994,18 +3991,18 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     >
     >1. 视口高度:
     >
-    >    `window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight`
+    >    `document.documentElement.clientHeight`
     >2. 文档滚动高度：
     >
-    >    `document.body.scrollTop || document.documentElement.scrollTop`
+    >    `window.scrollY`
     >3. 文档内容高度：
     >
-    >    `document.body.scrollHeight`
+    >    `document.scrollingElement.scrollHeight`
     ></details>
 
     1. 滚动到底部：
 
-        `视口高度 + 文档滚动高度 >= 文档内容高度`
+        `文档内容高度 - 视口高度 - 文档滚动高度 <= 1`（同样预留 1 CSS 像素容差）
     2. 滚动到顶部：
 
         `文档滚动高度 === 0`
@@ -4017,20 +4014,20 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     2. `dom或window.scroll/scrollTo(横轴坐标, 纵轴坐标)` 或 `dom或window.scroll/scrollTo({ left: 横轴坐标, top: 纵轴坐标, behavior: 'smooth'或'auto' })`
 
         >`dom或window.scrollBy(相对横轴坐标, 相对纵轴坐标)` 或 `dom或window.scrollBy({ left: 相对横轴坐标, top: 相对纵轴坐标, behavior: 'smooth'或'auto' })`
-2. 不支持过渡效果、会瞬间定位：
+2. 其他滚动写法
 
-    1. `window.location.href = #锚点`
+    1. `window.location.hash = '#锚点'`
     2. `dom.scrollTop = 纵轴坐标`
 
         >`dom.scrollLeft = 横轴坐标`
 
         - 整个文档滚动：
 
-            `document.body.scrollTop = document.documentElement.scrollTop = 纵轴坐标`
+            `document.scrollingElement.scrollTop = 纵轴坐标`
 
-            >`document.body.scrollLeft = document.documentElement.scrollLeft = 横轴坐标`
+            >`document.scrollingElement.scrollLeft = 横轴坐标`
 
-- dom设置CSS样式`scroll-behavior: smooth;`会强制上面所有滚动效果在dom上都是动画过渡效果（smooth）。
+- `behavior: 'auto'` 取决于滚动容器的 `scroll-behavior` 样式。明确指定 `'smooth'` 请求平滑滚动，指定 `'instant'` 立即定位。页面视口的 `scroll-behavior` 写在根元素上，浏览器可以忽略此样式。
 
 ### DOM相对位置
 1. DOM点击事件的定位（原生JS）
@@ -4051,15 +4048,15 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         4. `offsetX/Y`
 
             距离目标元素自身填充边界。
-        5. `movementX/Y`（ie、Safari不支持）
+        5. `movementX/Y`
 
-            （仅针对`mousemove`事件）相对于上一帧鼠标移动距离。
+            当前 `mousemove` 相对上一次 `mousemove` 的位移。各浏览器的单位可能不同，也可以用两次 `clientX/Y` 相减。
         6. `x/y`
 
             等价于：`clientX/Y`。
     2. WAP端`TouchEvent`
 
-        `e.touches[0].`（`e`为传入事件处理程序的第一个参数）：
+        `e.touches[0]` 取仍在屏幕上的触点。`touchend` 时最后一根手指已经抬起，`touches` 可能为空，改从 `e.changedTouches` 取本次离开的触点。以下属性都在触点对象上。
 
         1. `pageX/Y`
         2. `clientX/Y`
@@ -4073,7 +4070,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
         返回：相对于文档的距离（可以设置）。
     2. `$dom.position()`
 
-        返回：相对于**距离该元素最近（就近原则）的且被定位过的祖先元素**的距离。
+        返回元素外边距盒相对 `offsetParent` 内边距盒的位置。
     3. `$dom.offsetParent()`
 
         返回：相对于**距离该元素最近（就近原则）的且被定位过的祖先元素**的jQuery对象。
@@ -4173,15 +4170,13 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 
       // ②
       // 获取：HTML上属性的值
-      // 设置：若没有使用①设置值，则可以控制①结果、可以改变页面上显示效果；
-      //    若使用①设置过，则仅设置HTML上属性的值、不会真的改变显示效果
-      $dom.attr('checked'); // 设置 $dom.attr('checked', true/false);
+      // 设置：改变默认选中状态。用户操作或给 dom.checked 赋值后，当前状态可能与默认状态不同
+      $dom.attr('checked'); // 设置用 $dom.attr('checked', 'checked')，移除用 $dom.removeAttr('checked')
 
       // ③
       // 获取：HTML上属性的值
-      // 设置：若没有使用①设置值，则可以仅把关闭设置为打开、无法把打开设置为关闭（removeAttribute可以关闭）；
-      //    若使用①设置过，则仅设置HTML上属性的值、不会真的改变显示效果
-      dom.getAttribute('checked'); // 设置 dom.setAttribute('checked', 值)；去除 dom.removeAttribute('checked')
+      // 布尔属性只看是否存在，setAttribute('checked', false) 仍会写入属性
+      dom.getAttribute('checked'); // 移除用 dom.removeAttribute('checked')
     </script>
     ```
 
@@ -4229,7 +4224,7 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
     1. **绑定时看父节点**。`on` 只给当时选中的 `eventHandler` 绑定事件。后来改它的类名不影响绑定，新加的同类父节点也不会自动绑定。
     2. **冒泡时看子节点**。jQuery 从 `target` 往绑定节点找，途中匹配 `selector` 的就执行 `func`。新加的子节点也能匹配。
     3. 尽量绑在近一点的稳定父节点上。绑到 `$(document)` 路径长，每次要检查更多节点。
-5. 判断是否加载成功，不成功则加载其他文件地址
+5. 旧项目会在主脚本加载失败时用 `document.write` 引入备用地址。此写法依赖 HTML 仍在解析，页面加载完后调用可能清空页面。新代码可监听脚本的 `error` 事件再动态插入备用脚本。
 
     ```html
     <script>
@@ -4239,22 +4234,20 @@ fixme: chrome如何查内存和内存泄漏，Node.js如何查隐蔽的内存泄
 6. `$dom.focus()`
 
     1. 直接调用，光标停留在文本开头或上一次光标停留的地方（Windows和macOS或不同浏览器效果不同）。
-    2. 先清空文本再`focus`然后再添加文本，光标停留在文本结尾。
+    2. 文本输入框聚焦后，可用 `dom.setSelectionRange(dom.value.length, dom.value.length)` 把光标移到末尾。
 
     [CodePen demo](https://codepen.io/realgeoffrey/pen/pMNqqV)
 7. `$dom.data()` 从 HTML 的 `data-*` 读值并缓存。之后改 HTML 不会同步更新缓存，用 `.data()` 写缓存也不改 HTML。
 
-    `$dom.removeData()`删除绑定的数据后，再使用`$dom.data()`则重新获取HTML上的值或设置到jQuery内部。
+    `$dom.removeData('key')` 只删缓存。再次调用 `$dom.data('key')` 会尝试读取 HTML 上的 `data-key`，不带参数的 `$dom.data()` 则不会重新扫描所有 `data-*`。
 
     >因为`<object>`、`<embed>`、`<applet>`不能绑定数据，所以它们不能使用`.data()`。
 8. jQuery操作CSS样式：
 
-    1. 设置大部分CSS样式时，不写单位默认：`px`；对于`px`单位的样式可以设置相对值`'+=数字'`或`'-=数字'`：
+    1. 给 `.css()` 传数字时，jQuery 4.0 起只为部分长度属性自动补 `px`。需要单位时直接写全，如 `.css('width', '20px')`，也可写 `.css('width', '+=10px')`。
 
-        `.css()`、`.width()`、`.height()`、`.animate()`。
-
-        >`jQuery.cssNumber`保存着没有默认单位的属性名，可设置为`false`尝试添加默认单位。
-    2. 获得样式时，都是换算成`px`（若可以换算）。
+        >旧版用 `jQuery.cssNumber` 标记不自动补 `px` 的属性，这个接口在 jQuery 4.0 已移除。
+    2. 读取样式时注意返回值类型。
 
         >1. `.height/innerHeight/outerHeight()`返回`数字`。
         >2. `.css('height')`返回带`px`的`字符串`。

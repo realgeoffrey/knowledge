@@ -10,6 +10,8 @@
 
 e.g. `offsetWidth` 为 220，两边边框各 2，右侧滚动条占 16，则 `clientWidth = 220 - 2 × 2 - 16 = 200`。
 
+这三个属性都返回整数。若要看元素经过 `transform` 后的外接矩形宽度，取 `getBoundingClientRect().width`，结果可以带小数。e.g. 宽度为 220 的盒子单独做 `scale(0.5)`，`offsetWidth` 仍是 220，外接矩形宽度是 110。
+
 - `clientLeft` 通常是左边框宽度。滚动条在左侧且占位时，还要加上它的宽度。
 - `offsetLeft` 从 `offsetParent` 的左内边距边缘量到元素第一个布局盒的左边框外缘，忽略 CSS 变换。`body` 和没有布局盒的元素返回 0。其他元素没有 `offsetParent` 时，从初始包含块的原点量。
 - `scrollLeft` 可读写。常见的从左往右布局，右滚时增大。从右往左布局，左滚时可能为负。

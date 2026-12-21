@@ -51,11 +51,11 @@
 >更详细的数据结构与算法：[javascript-algorithms](https://github.com/trekhleb/javascript-algorithms)。
 
 ## 数据结构（data structures）
-计算机中存储、组织数据的方式；意味着接口或封装（一个数据结构可被视为两个函数之间的接口）。
+数据结构是计算机中存储、组织数据的方式。同一组数据，组织方式不同，查找、插入和删除的代价也就不同。
 
 1. `程序 = 数据结构 + 算法`：数据结构是为解决特定情况下的问题而设计的存储数据方式，算法是操作该数据结构的方法。
-2. 系统架构的关键因素是数据结构而非~~算法~~：选择正确的数据结构可以提高算法的效率；选择最适合的数据结构，决定了程序设计的困难程度与最终成果的质量、表现。
-3. 所有数据结构都是基于 **数组**、**链表** 或二者的组合实现的。
+2. 选数据结构要看最常做什么操作。e.g. 频繁按下标取值，用数组方便。要在已知节点后反复插入，单链表只需改动几个指针。
+3. **数组**、**链表** 是两种常见的基础结构。e.g. 栈和队列都可以用它们来实现。
 4. 基本数据类型 与 数据结构 之间有什么联系与区别呢？
 
     同样一排数据，用数组存，靠下标找下一个。用链表存，顺着指针找下一个。**数据结构**讲的是数据怎么组织、怎么存，存数字还是字符都行。
@@ -63,40 +63,44 @@
     换句话说，基本数据类型提供了数据的“内容类型”，而数据结构提供了数据的“组织方式”。
 
 ### 数组（array）
-必须在使用前预先请求固定、连续空间存储（访问元素非常高效，插入或删除元素效率低下），不能再改变空间大小（数据溢出问题）。
+这里先看定长数组。它用一块连续的空间存放等长元素，按下标就能算出元素的位置。若要在中间插入或删除元素，又要保持原有顺序，通常得移动后面的元素。
+
+>JS 的普通 `Array` 长度可变，还可以有空位，语言本身没有规定它在内存里必须连续存放。
 
 - 列表（list）
 
-    一种被称为 动态数组（dynamic array）的数据结构，即长度可变的数组。基于数组实现，继承了数组的优点，并且可以在程序运行过程中动态扩容。可以自由添加元素，而无需担心超过容量限制。
+    列表是一串有先后顺序的元素，可以用链表实现，也可以用**动态数组**（dynamic array）实现。后者怎么做到长度可变呢？
 
     1. 初始容量：选取一个合理的数组初始容量。
     2. 数量记录：声明一个变量记录列表当前元素数量，并随着元素插入和删除实时更新。根据此变量，可以定位列表尾部，以及判断是否需要扩容。
-    3. 扩容机制：插入元素时可能超出列表容量，此时需要扩容列表。扩容方法是根据扩容倍数创建一个更大的数组，并将当前数组的所有元素依次移动至新数组。比如每次扩容2倍。
+    3. 扩容机制：数组满了，再申请一个更大的数组，把原来的元素依次搬过去。e.g. 每次容量翻倍，扩容那一次要搬 $O(n)$ 个元素，连续在末尾追加时，每次均摊 $O(1)$。
 
-    - 副作用：初始容量和扩容机制 导致部分内容空间浪费。
+    - 副作用：预留的容量暂时用不上，会多占一部分空间。
 
->数组、链表 对比：
+>定长数组和单链表对比。下面按最坏情况算，数组插入时假设还有空位，链表插入、删除时假设已知前驱节点。若先按下标找前驱，链表还要花 $O(N)$ 时间。
 >
 >|              | 数组                  | 链表        |
 >| ------------ | -------------------- | ---------- |
->| 存储方式     | 连续内存空间              | 离散内存空间 |
+>| 存储方式     | 连续内存空间              | 无需连续     |
 >| 数据结构长度  | 长度不可变               | 长度可变     |
->| 内存使用率    | 占用内存少、缓存局部性好   | 占用内存多   |
+>| 空间开销     | 缓存局部性通常较好         | 每个节点还要存指针 |
 >| 优势操作     | 随机访问                 | 插入、删除   |
->| 访问元素     | $O(1)$                 | $O(N)$     |
->| 添加元素     | $O(N)$                 | $O(1)$     |
->| 删除元素     | $O(N)$                 | $O(1)$     |
+>| 按下标访问     | $O(1)$                 | $O(N)$     |
+>| 保序插入     | $O(N)$                 | $O(1)$     |
+>| 保序删除     | $O(N)$                 | $O(1)$     |
 
 ### 链表（linked list）
 从头节点（head）出发，顺着指针一个个找。单链表的每个节点存数据和指向下一个节点的指针，尾节点指向 `null`。
 
->离散空间存储，不会按线性的顺序存储数据，而是在每一个节点里存到下一个节点的指针。
+>节点在内存中不必相邻，靠指针把它们串起来。
 >
->1. 优点：使用链表结构可以克服数组链表需要预先知道数据大小的缺点，链表结构可以充分利用计算机内存空间，实现灵活的内存动态管理。
->2. 缺点：链表访问节点效率低，失去了数组随机读取的优点；链表空间开销较大，增加了结点的指针域。
+>1. 优点：可以按需申请节点，插入、删除时不必搬动后面的一串元素。
+>2. 缺点：按下标访问时得从头走，每个节点还要占用额外的空间存指针。
 
 <details>
-<summary>JS定义：链表</summary>
+<summary>TypeScript 定义：链表</summary>
+
+以下示例分开看，栈和普通队列用的是第一个 `ListNode`。
 
 ```ts
 /* 链表节点类 */
@@ -129,7 +133,7 @@ class ListNode {
 后进先出（LIFO，Last In First Out）：仅允许在顶端进行插入数据、删除数据。
 
 <details>
-<summary>JS定义：栈</summary>
+<summary>TypeScript 定义：栈</summary>
 
 ```ts
 /* 基于链表实现的栈 */
@@ -224,7 +228,7 @@ class ArrayStack {
 
     /* 返回 Array */
     toArray() {
-        return this.stack;
+        return this.stack.slice();
     }
 }
 ```
@@ -234,7 +238,7 @@ class ArrayStack {
 先进先出（FIFO，First In First Out）：仅允许在后端进行插入数据，在前端进行删除数据。
 
 <details>
-<summary>JS定义：队列</summary>
+<summary>TypeScript 定义：队列</summary>
 
 ```ts
 /* 基于链表实现的队列 */
@@ -266,8 +270,8 @@ class LinkedListQueue {
         if (!this.front) {
             this.front = node;
             this.rear = node;
-            // 如果队列不为空，则将该节点添加到尾节点后
         } else {
+            // 队列非空，将该节点添加到尾节点后
             this.rear!.next = node;
             this.rear = node;
         }
@@ -280,6 +284,7 @@ class LinkedListQueue {
         if (!this.front) throw new Error('队列为空');
         // 删除头节点
         this.front = this.front.next;
+        if (!this.front) this.rear = null; // 最后一个节点出队
         this.queSize--;
         return num;
     }
@@ -377,13 +382,13 @@ class ArrayQueue {
     允许在头部和尾部执行元素的添加或删除操作。
 
     <details>
-    <summary>JS定义：双向队列</summary>
+    <summary>TypeScript 定义：双向队列</summary>
 
     ```ts
     /* 双向链表节点 */
     class ListNode {
-        prev: ListNode; // 前驱节点引用 (指针)
-        next: ListNode; // 后继节点引用 (指针)
+        prev: ListNode | null; // 前驱节点引用 (指针)
+        next: ListNode | null; // 后继节点引用 (指针)
         val: number; // 节点值
 
         constructor(val: number) {
@@ -395,8 +400,8 @@ class ArrayQueue {
 
     /* 基于双向链表实现的双向队列 */
     class LinkedListDeque {
-        private front: ListNode; // 头节点 front
-        private rear: ListNode; // 尾节点 rear
+        private front: ListNode | null; // 头节点 front
+        private rear: ListNode | null; // 尾节点 rear
         private queSize: number; // 双向队列的长度
 
         constructor() {
@@ -409,7 +414,7 @@ class ArrayQueue {
         pushLast(val: number): void {
             const node: ListNode = new ListNode(val);
             // 若链表为空，则令 front, rear 都指向 node
-            if (this.queSize === 0) {
+            if (!this.rear) {
                 this.front = node;
                 this.rear = node;
             } else {
@@ -425,7 +430,7 @@ class ArrayQueue {
         pushFirst(val: number): void {
             const node: ListNode = new ListNode(val);
             // 若链表为空，则令 front, rear 都指向 node
-            if (this.queSize === 0) {
+            if (!this.front) {
                 this.front = node;
                 this.rear = node;
             } else {
@@ -438,16 +443,18 @@ class ArrayQueue {
         }
 
         /* 队尾出队操作 */
-        popLast(): number {
-            if (this.queSize === 0) {
+        popLast(): number | null {
+            if (!this.rear) {
                 return null;
             }
             const value: number = this.rear.val; // 存储尾节点值
             // 删除尾节点
-            let temp: ListNode = this.rear.prev;
+            const temp = this.rear.prev;
             if (temp !== null) {
                 temp.next = null;
                 this.rear.prev = null;
+            } else {
+                this.front = null; // 删掉的是唯一的节点
             }
             this.rear = temp; // 更新尾节点
             this.queSize--;
@@ -455,16 +462,18 @@ class ArrayQueue {
         }
 
         /* 队首出队操作 */
-        popFirst(): number {
-            if (this.queSize === 0) {
+        popFirst(): number | null {
+            if (!this.front) {
                 return null;
             }
-            const value: number = this.front.val; // 存储尾节点值
+            const value: number = this.front.val; // 存储头节点值
             // 删除头节点
-            let temp: ListNode = this.front.next;
+            const temp = this.front.next;
             if (temp !== null) {
                 temp.prev = null;
                 this.front.next = null;
+            } else {
+                this.rear = null; // 删掉的是唯一的节点
             }
             this.front = temp; // 更新头节点
             this.queSize--;
@@ -472,13 +481,13 @@ class ArrayQueue {
         }
 
         /* 访问队尾元素 */
-        peekLast(): number {
-            return this.queSize === 0 ? null : this.rear.val;
+        peekLast(): number | null {
+            return this.rear?.val ?? null;
         }
 
         /* 访问队首元素 */
-        peekFirst(): number {
-            return this.queSize === 0 ? null : this.front.val;
+        peekFirst(): number | null {
+            return this.front?.val ?? null;
         }
 
         /* 获取双向队列的长度 */
@@ -494,7 +503,7 @@ class ArrayQueue {
         /* 打印双向队列 */
         print(): void {
             const arr: number[] = [];
-            let temp: ListNode = this.front;
+            let temp = this.front;
             while (temp !== null) {
                 arr.push(temp.val);
                 temp = temp.next;
@@ -612,16 +621,16 @@ class ArrayQueue {
     </details>
 
 ### 散列表（hash、哈希表）
-根据键（key）直接访问在内存存储位置。通过计算一个关于键-值的函数（哈希函数），将所需查询的数据映射到表（哈希表）中一个位置来访问记录，不需比较便可直接取得所查记录。
+给一个键（key），先用哈希函数算出它落在哪个桶（bucket）里，再在桶里核对键，取出对应的值（value）。
 
 >构建哈希表，用空间换时间。
 
-- 两个不同的key可能在经过哈希函数后得到相同的索引，导致查询结果出错，这种现象被称为哈希冲突。
+- 两个不同的键落在同一个桶里，叫作哈希冲突。e.g. 用 `key % 100` 算下标，`1` 和 `101` 都落在 1 号桶。
 
-    缓解哈希冲突的方法主要有：扩容哈希表、优化哈希函数（如：链式地址、开放寻址）。
+    扩容、改进哈希函数可以减少冲突。遇到冲突，可以把同一个桶里的键值对串起来（链式地址），也可以按约定继续找别的空位（开放寻址）。下面用数组存放同一个桶里的键值对。
 
 <details>
-<summary>JS定义：散列表</summary>
+<summary>TypeScript 定义：散列表</summary>
 
 ```ts
 /* 键值对 Number -> String */
@@ -637,81 +646,71 @@ class Pair {
 
 /* 基于数组简易实现的哈希表 */
 class ArrayHashMap {
-  private readonly buckets: (Pair | null)[];
+  private readonly buckets: Pair[][];
 
   constructor() {
     // 初始化数组，包含 100 个桶
-    this.buckets = new Array(100).fill(null);
+    this.buckets = Array.from({ length: 100 }, () => []); // 每个桶各用一个数组
   }
 
   /* 哈希函数 */
   private hashFunc(key: number): number {
-    return key % 100;
+    if (!Number.isSafeInteger(key)) throw new TypeError('本例只接受安全整数键');
+    const n = this.buckets.length;
+    return ((key % n) + n) % n; // 负数键也映射到 [0, n)
   }
 
   /* 查询操作 */
   public get(key: number): string | null {
-    let index = this.hashFunc(key);
-    let pair = this.buckets[index];
-    if (pair === null) return null;
-    return pair.val;
+    const bucket = this.buckets[this.hashFunc(key)];
+    const pair = bucket.find(item => item.key === key);
+    return pair?.val ?? null;
   }
 
   /* 添加操作 */
   public set(key: number, val: string) {
-    let index = this.hashFunc(key);
-    this.buckets[index] = new Pair(key, val);
+    const bucket = this.buckets[this.hashFunc(key)];
+    const pair = bucket.find(item => item.key === key);
+    if (pair) pair.val = val;
+    else bucket.push(new Pair(key, val));
   }
 
   /* 删除操作 */
   public delete(key: number) {
-    let index = this.hashFunc(key);
-    // 置为 null ，代表删除
-    this.buckets[index] = null;
+    const bucket = this.buckets[this.hashFunc(key)];
+    const index = bucket.findIndex(item => item.key === key);
+    if (index !== -1) bucket.splice(index, 1);
   }
 
   /* 获取所有键值对 */
-  public entries(): (Pair | null)[] {
-    let arr: (Pair | null)[] = [];
-    for (let i = 0; i < this.buckets.length; i++) {
-      if (this.buckets[i]) {
-        arr.push(this.buckets[i]);
-      }
-    }
-    return arr;
+  public entries(): Pair[] {
+    return this.buckets.flat();
   }
 
   /* 获取所有键 */
-  public keys(): (number | undefined)[] {
-    let arr: (number | undefined)[] = [];
-    for (let i = 0; i < this.buckets.length; i++) {
-      if (this.buckets[i]) {
-        arr.push(this.buckets[i]?.key);
-      }
-    }
-    return arr;
+  public keys(): number[] {
+    return this.entries().map(pair => pair.key);
   }
 
   /* 获取所有值 */
-  public values(): (string | undefined)[] {
-    let arr: (string | undefined)[] = [];
-    for (let i = 0; i < this.buckets.length; i++) {
-      if (this.buckets[i]) {
-        arr.push(this.buckets[i]?.val);
-      }
-    }
-    return arr;
+  public values(): string[] {
+    return this.entries().map(pair => pair.val);
   }
 
   /* 打印哈希表 */
   public print() {
     let pairSet = this.entries();
     for (const pair of pairSet) {
-      if (!pair) continue;
       console.info(pair.key, '->', pair.val);
     }
   }
 }
+
+const table = new ArrayHashMap();
+table.set(1, 'a');
+table.set(101, 'b');
+table.delete(1);
+console.assert(table.get(1) === null && table.get(101) === 'b');
 ```
 </details>
 
@@ -723,7 +722,7 @@ class ArrayHashMap {
     1. 每个节点有零个或多个子节点。
     2. 没有父节点的节点称为根节点。
     3. 每一个非根节点有且只有一个父节点。
-    4. 每个节点可以分为多个不相交的子树。
+    4. 以同一节点的各个子节点为根，可以得到若干棵互不相交的子树。
 
 >在树结构、链表结构等：节点 === 结点 === Node。
 
@@ -732,7 +731,7 @@ class ArrayHashMap {
     每个节点最多只有两个分支（即不存在分支度大于2的节点）的树结构。
 
     <details>
-    <summary>JS定义：二叉树</summary>
+    <summary>TypeScript 定义：二叉树</summary>
 
     ```ts
     /* 二叉树节点类 */
@@ -760,18 +759,18 @@ class ArrayHashMap {
         ![complete-binary-tree.png](./images/complete-binary-tree.png)
     3. 二叉搜索树（Binary Search Tree，BST）
 
-        >前面介绍的树，都没有数值的，而二叉搜索树是有数值的了，二叉搜索树是一个有序树。
+        >前面说的满、完全，指的是树的形状。二叉搜索树还规定了键的大小关系。这里先假设键不重复。
 
         1. 若它的左子树不空，则左子树上**所有**结点的值均小于它的根结点的值；
         2. 若它的右子树不空，则右子树上**所有**结点的值均大于它的根结点的值；
         3. 它的左、右子树也分别为二叉搜索树
 
-        深度优先中序遍历，得到数值结果会是一个递增数组。
+        中序遍历得到递增序列。若允许重复键，还得约定相等时怎么存，遍历结果可以有相邻的相等项。
 
         ![binary-search-tree.png](./images/binary-search-tree.png)
-    4. 平衡二叉搜索树（AVL、Adelson-Velsky and Landis、平衡二叉树）
+    4. 平衡二叉搜索树（以 AVL 树为例，Adelson-Velsky and Landis）
 
-        它是一棵空树或它的左右两个子树的高度差的绝对值不超过1，并且左右两个子树都是一棵平衡二叉搜索树。
+        AVL 树要求每个节点的左右子树高度差的绝对值都不超过 1。红黑树也属于平衡二叉搜索树，有另一套平衡规则。
 
         ![balanced-binary-search-tree.png](./images/balanced-binary-search-tree.png)
 
@@ -789,15 +788,15 @@ class ArrayHashMap {
 
     1. 结点里多个关键字，**从小到大**排好；关键字把子树切成若干区间（和 BST「左小右大」同一思路，只是路更多）。
     2. 所有叶在同一层 → 天然平衡，不用像 AVL 那样靠旋转。
-    3. 结点满了就**分裂**成两个，并把中间关键字上提；太空则**合并**。增删靠这两招维持平衡。
+    3. 插入时，结点放不下就**分裂**，把中间关键字上提。删除后关键字太少，可以通过父结点向相邻兄弟借，借不到再**合并**。
     4. B树里：内部结点也可以存「真数据」。查到某个关键字，可能在半路就命中，不必一定走到叶。
 
 3. B+树（B+ tree）
 
-    >B树的变体，**MySQL InnoDB 等数据库索引默认就是它**。记三个差别就够用：
+    >B树的变体。以 MySQL InnoDB 常用的聚簇索引、二级索引为例，记三个差别就够用。
 
-    1. **数据只在最底层的叶结点**；上面各层只存关键字当「路标」（告诉你往哪边走）。
-    2. 因此查找**总要走到叶**（上面看到的关键字往往只是副本/分隔值，不是完整记录）。
+    1. **索引记录存放在叶结点**。内部结点存分隔键和子结点指针，像「路标」一样指明往哪边走。
+    2. 沿树找记录要走到叶结点。InnoDB 的聚簇索引叶结点存行数据，二级索引叶结点存索引列和主键值。如果还要读别的列，就得拿主键再去查聚簇索引（回表）。
     3. 叶结点之间用**链表**按顺序串起来 → `WHERE id BETWEEN a AND b` 这类范围查询：先定位到起点，再顺着链表扫，不必反复从根往下找。
 
     ```
@@ -808,7 +807,7 @@ class ArrayHashMap {
 
     | 对比 | B树 | B+树 |
     | --- | --- | --- |
-    | 完整数据在哪 | 内部或叶都可能有 | **只有叶** |
+    | 记录存在哪 | 内部或叶都可能有 | **只有叶** |
     | 范围查询 | 在树上中序走 | **叶链表**顺序扫 |
     | 内部结点 | 还要塞数据，能分的路相对少 | 只塞路标，同样一块磁盘能分更多路、树更矮 |
     | 常见用途 | 部分文件系统 | 关系库索引（等值 + 范围） |
@@ -840,29 +839,20 @@ class ArrayHashMap {
         从上到下（从**根节点**到子树）、从左子树到右子树。
 2. 搜索
 
-    1. 深度优先搜索（depth-first search，DFS）：沿着树的深度遍历树的节点，尽可能深的搜索树的分支
+    1. 深度优先搜索（depth-first search，DFS）沿一条分支尽量往深处找。以二叉树的先序遍历为例。
 
-        1. 首先将根节点放入**栈**中。
-        2. 从栈中取出第一个节点，并检验它是否为目标。
+        1. 树非空时，将根节点放入**栈**中。
+        2. 弹出栈顶节点，若找到目标，返回结果。
+        3. 先压入右子节点，再压入左子节点，空节点跳过。栈后进先出，所以下次先检查左边。
+        4. 重复步骤 2、3，直到找到目标或栈为空。栈空仍未找到，就返回「找不到目标」。
+    2. 广度优先搜索（breadth-first search，BFS，宽度优先搜索，横向优先搜索）从根节点开始，逐层往下找。
 
-            1. 若找到目标，则结束搜寻并回传结果；
-            2. 否则将它某一个尚未检验过的直接子节点加入栈中。
-        3. 重复步骤2。
-        4. 若不存在未检测过的直接子节点。
+        1. 树非空时，将根节点放入**队列**中。
+        2. 取出队首节点，若找到目标，返回结果。
+        3. 将它非空的子节点从左到右依次入队。
+        4. 重复步骤 2、3，直到找到目标或队列为空。队列空仍未找到，就返回「找不到目标」。
 
-            1. 将上一级节点加入栈中。
-            2. 重复步骤2。
-        5. 重复步骤4。
-        6. 若栈为空，则表示整张图都检查过了——亦即图中没有欲搜寻的目标。结束搜寻并回传「找不到目标」。
-    2. 广度优先搜索（breadth-first search，BFS，宽度优先搜索，横向优先搜索）：从根节点开始，沿着树的宽度遍历树的节点
-
-        1. 首先将根节点放入**队列**中。
-        2. 从队列中取出第一个节点，并检验它是否为目标。
-
-            1. 若找到目标，则结束搜索并回传结果；
-            2. 否则将它所有尚未检验过的直接子节点加入队列中。
-        3. 重复步骤2。
-        4. 若队列为空，表示整张图都检查过了——亦即图中没有欲搜索的目标。结束搜索并回传「找不到目标」。
+    >二叉树有 $n$ 个节点、高度为 $h$ 层、最宽一层有 $w$ 个节点。两种搜索最坏都要访问 $n$ 个节点。上面的 DFS 栈最多占 $O(h)$ 空间，BFS 队列最多占 $O(w)$ 空间。
 
 ><details>
 ><summary>e.g.</summary>
@@ -894,23 +884,23 @@ class ArrayHashMap {
 ></details>
 
 ### 堆（heap）
-堆是一种满足特定条件的完全二叉树：
+这里说的是二叉堆，满足两个条件。
 
-1. 总是一棵完全二叉树（complete binary tree，只有最底层的节点未被填满，且最底层节点尽量靠左填充）
+1. 是一棵完全二叉树。只有最底层的节点可能没填满，且从左往右依次填充。
 
     在数组起始位置为0的情形中：
 
     1. `父节点i`的左子节点在位置`2*i+1`
     2. `父节点i`的右子节点在位置`2*i+2`
-    3. `子节点i`的父节点在位置`Math.floor((i-1)/2)`
-2. 任意节点小于（或大于）它的所有后裔，最小元（或最大元）在堆的根上
+    3. 非根节点 `i` 的父节点在位置`Math.floor((i-1)/2)`
+2. 任意节点的值都小于等于（或大于等于）它的所有后裔，最小值（或最大值）在堆顶。兄弟节点之间没有大小要求。
 
     1. 小顶堆（min heap、最小堆、小根堆）：任意节点的值≤其子节点的值，根节点最小
 
-        针对`{k1, k2, ...ki, ...kn}`n个项，当且仅当满足则为小顶堆：`ki <= k2i+1 且 ki <= k2i+2`（`i < n/2`）。
+        对下标从 0 开始的数组 `k`，只检查存在的子节点。若有左子节点，则 `k[i] <= k[2*i+1]`，若有右子节点，则 `k[i] <= k[2*i+2]`。
     2. 大顶堆（max heap、最大堆、大根堆）：任意节点的值≥其子节点的值，根节点最大
 
-        针对`{k1, k2, ...ki, ...kn}`n个项，当且仅当满足则为：大顶堆`ki >= k2i+1 且 ki >= k2i+2`（`i < n/2`）。
+        同理，对每个存在的子节点，分别有 `k[i] >= k[2*i+1]`、`k[i] >= k[2*i+2]`。
 
 #### 堆的创建
 ```js
@@ -927,7 +917,7 @@ function createMaxHeapify(arr) {
   }
 
   /**
-   * （前提：子节点已经是最大堆）使父节点为最大堆，使得父节点以下的子节点（所有后裔）永远小于各自的父节点
+   * 左右子树已经是大顶堆。从当前节点往下调整，使它也不小于自己的子节点。
    * @param {Number} dadIndex 父节点索引
    * @param {Number} endIndex 调整到的最末尾索引
    */
@@ -944,9 +934,9 @@ function createMaxHeapify(arr) {
         sonIndex += 1; // 父节点的右子节点位置
       }
 
-      if (arr[dadIndex] <= arr[sonIndex]) {
-        _swap(dadIndex, sonIndex); // 保证父节点大于子节点
-        _maxHeapify(sonIndex, endIndex); // 因为子节点变化，所以递归一遍原本是最大堆的子节点
+      if (arr[dadIndex] < arr[sonIndex]) {
+        _swap(dadIndex, sonIndex); // 保证父节点不小于子节点
+        _maxHeapify(sonIndex, endIndex); // 原父节点下移后，继续调整这棵子树
       }
     }
   }
@@ -964,7 +954,11 @@ function createMaxHeapify(arr) {
 ```
 
 ### 图（graph）
-表示物件与物件之间的关系的方法，由一些小圆点（顶点、vertex）和连结这些圆点的线（边、edge）组成。
+用顶点（vertex）表示对象，边（edge）表示对象之间的关系。e.g. 把城市看作顶点，单行道就是有向边，路程可以作为边的权重。
+
+- 设有 $V$ 个顶点、$E$ 条边。邻接矩阵用 $O(V^2)$ 空间，查两点间有没有边只需 $O(1)$。邻接表用 $O(V+E)$ 空间，适合逐个找邻居。
+- 用邻接表做 BFS 或 DFS，要标记访问过的顶点，避免绕圈。遍历整张图的时间复杂度是 $O(V+E)$。若从一个起点出发，只能走到可达的顶点，剩下的要另选起点。
+- 无权图里，BFS 第一次到达某个顶点时，走过的边数最少。若边权不同，边数最少的路未必最短。
 
 >其他数据结构：张量（Tensor），标量、向量、矩阵
 
@@ -975,35 +969,35 @@ function createMaxHeapify(arr) {
 ### 算法效率评估（算法复杂度：时间、空间）
 1. 时间复杂度（Time Complexity）
 
-    渐进时间复杂度，表示算法的执行时间与数据规模之间的增长关系，反应的只是一个趋势，不是统计算法运行时间。
+    时间复杂度反映基本操作次数随输入规模增大的变化趋势。$O$ 给出的是渐进上界，比较时还要分清最好、平均和最坏情况。
 
-    1. 设输入数据大小为n ，常见的时间复杂度类型包括（按照从低到高的顺序排列）：
+    1. 设输入规模为 $n$，常见的增长速度从低到高排列如下。
 
         $O(1)$常数阶 < $O(log n)$对数阶 < $O(n)$线性阶 < $O(n * log n)$线性对数阶 < $O(n^2)$平方阶 < $O(n^3)$立方阶 < $O(2^n)$指数阶 < $O(n!)$阶乘阶
     2. <details>
 
         <summary>时间复杂度举例</summary>
 
-        1. 二分搜索，或每次只递归一次、规模减半且本层工作为 O(1) 的函数 的时间复杂度： $O(log n)$。
+        1. 二分搜索每次把范围减半，只搜索其中一半，本轮只做 $O(1)$ 的工作，时间复杂度为 $O(\log n)$。
 
-            原因：[为什么说二分查找的时间复杂度是O(logn](https://github.com/JasonGaoH/KnowledgeSummary/blob/master/docs/Algorithm/为什么说二分查找的时间复杂度是O(logn).md)。
+            原因：[为什么说二分查找的时间复杂度是O(logn)](https://github.com/JasonGaoH/KnowledgeSummary/blob/master/docs/Algorithm/为什么说二分查找的时间复杂度是O(logn).md)。
 
             e.g. `function logRecur(n) { if (n <= 1) return 0; return logRecur(n / 2) + 1; }`
-        2. 嵌套循环中，两层循环的时间复杂度分别为 $O(log n)$和 $O(n)$的函数： $O(n * log n)$
+        2. 外层循环执行 $O(\log n)$ 次，每次内层都执行 $O(n)$ 次常数操作，总时间复杂度为 $O(n\log n)$。
 
-            主流排序算法，如：快速排序、归并排序、堆排序等。
+            归并排序、堆排序的最坏时间复杂度，快速排序的平均时间复杂度，都属于这一类。
         3. 每层分出两个规模为 n-1 的子问题，且本层工作为 O(1) 的递归函数的时间复杂度： $O(2^n)$。
 
-            e.g. `function expRecur(n) { if (n == 1) return 1; return expRecur(n - 1) + expRecur(n - 1) + 1; }`
+            e.g. `function expRecur(n) { if (n <= 1) return 1; return expRecur(n - 1) + expRecur(n - 1) + 1; }`
         4. 规模为 n 时递归调用 n 次，每次规模减少 1： $O(n!)$
 
             e.g. `function factorialRecur(n) { if (n == 0) return 1; let count = 0; for (let i = 0; i < n; i++) { count += factorialRecur(n - 1); } return count; }`
         </details>
 2. 空间复杂度（Space Complexity）
 
-    >程序运行时占用内存的大小，而不是~~可执行文件的大小~~。
+    >看运行时需要多少内存，不看可执行文件有多大。
 
-    渐进空间复杂度，用来表示算法的存储空间与数据规模之间的增长关系，反应的只是一个趋势，不是统计算法运行空间。
+    空间复杂度反映占用空间的峰值如何随输入规模增长。算额外空间时，记得把递归调用栈也算进去。e.g. 上面的 `expRecur` 调用次数呈指数增长，但左右两次递归依次执行，栈深只有 $O(n)$。
 
 ### 分治（divide and conquer）
 1. 通常基于递归实现，包括“分”和“治”两个步骤：
@@ -1016,10 +1010,10 @@ function createMaxHeapify(arr) {
     2. 子问题是**独立**的：子问题之间是没有交集的，互相没有依赖，可以被独立解决；
     3. 子问题的解可以被**合并**：原问题的解通过合并子问题的解得来。
 
-- 提升效率原因：
+- 分治一定更快吗？
 
-    1. 算法操作次数减少
-    2. 子问题能并行操作
+    1. 得看划分、合并的开销和子问题的规模。e.g. 归并排序每层合并共花 $O(n)$，一共约 $\log_2 n$ 层。
+    2. 互相独立的子问题还可以并行求解。
 
 ### 回溯（backtracking）
 先选一个，接着往下试。走不通就撤销上一步，换一个再试。找到一个解就停，还是把所有解找完，看题目要求。
@@ -1036,7 +1030,7 @@ function createMaxHeapify(arr) {
 
 >递归树里，同一个子问题可能出现很多次。第一次算完就记下来，下次直接取，这叫记忆化搜索。
 
-1. 特性（需要满足）：
+1. 以求最优解为例，通常关注以下几点。
 
     1. 重叠子问题
     2. 最优子结构
@@ -1074,7 +1068,7 @@ function createMaxHeapify(arr) {
         确定如何在每一步中做出贪心选择。这个策略能够在每一步减小问题的规模，并最终能解决整个问题。
     3. 正确性证明
 
-        >如若没有头绪，我们通常会选择面向测试用例进行 Debug ，一步步修改与验证贪心策略。
+        >先用小例子找反例。e.g. 硬币面值为 `1、3、4`，要凑 `6`，每次选能拿的最大面值会得到 `4+1+1`，实际 `3+3` 只要两枚。测试能帮我们排除错误策略，不能代替证明。
 
         通常需要证明问题具有贪心选择性质和最优子结构。这个步骤可能需要使用到数学证明，例如归纳法或反证法等。
 
@@ -1098,19 +1092,17 @@ function createMaxHeapify(arr) {
 
     「稳定排序」在完成排序后，相等元素在数组中的相对顺序不发生改变。
 
-    >若一个排序算法是稳定的，则当有两个相等键值的纪录R和S，且在原本的列表中R出现在S之前，在排序过的列表中R也将会是在S之前。
+    >e.g. 按成绩排序，小王和小李都是 90 分。若原来小王在前，稳定排序后小王仍然在前。
 3. 比较排序/非比较排序：
 
     1. 「基于比较的排序」依赖于比较运算符（`<`、`=`、`>`）来判断元素的相对顺序，从而排序整个数组，对任意输入正确排序时，最坏情况下的比较次数下界为 $\Omega(n\log n)$。
-    2. 「非比较排序」不使用~~比较运算符~~，时间复杂度可达 $O(n)$，但其*通用性*相对较差。
+    2. 「非比较排序」利用键的取值范围、数位等信息确定顺序。满足相应条件时，时间复杂度可达 $O(n)$。找最大值、最小值时仍可能用到比较运算。
 4. 自适应排序/非自适应排序：
 
-    「自适应排序」的时间复杂度会受输入数据的影响，即最好、最坏、平均时间复杂度并不完全相等。
+    「自适应排序」能利用输入中已有的顺序来减少工作量。
 
-    - 自适应性需要根据具体情况来评估
-
-        1. 若最坏时间复杂度差于平均时间复杂度，则说明排序算法在某些数据下性能可能劣化，因此被视为负面属性。
-        2. 若最好时间复杂度优于平均时间复杂度，则被视为正面属性。
+    1. e.g. 插入排序遇到已经有序的数组，只需逐个与前一项比较，时间复杂度为 $O(n)$。
+    2. 本文的快速排序也有快有慢，但选首项作基准时，遇到有序数组恰好会退化。只看最好、最坏时间复杂度是否相同，判断不了自适应性。
 
 怎么选排序？看数据量、内存、是否要稳定、数据是否已接近有序，再看算法对数据类型有没有要求。
 
@@ -1150,7 +1142,7 @@ function insertionSort(arr) {
 >2. 稳定、比较排序
 >3. 时间复杂度： $O(n^2)$（自适应排序）
 >
->    最坏情况下，逆序数组需要`(n - 1) * n / 2`次排序，因此是 $O(n^2)$；最好情况下，有序数组 $O(n)$。
+>    元素互不相等且逆序时，要向后移动 `1 + 2 + ... + (n - 1)` 次，共 `n * (n - 1) / 2` 次。最好情况下数组已有序，只需 $O(n)$ 时间。
 >4. 空间复杂度： $O(1)$（原地排序）
 
 ![插入排序图](./images/insertion-sort-1.gif)
@@ -1224,13 +1216,13 @@ function quickSort(arr) {
 >
 >    1. 从数列中挑出一个「基准」（pivot）元素；
 >
->        >此处可以优化，选择越靠近中位数的元素，时间复杂度越接近平均时间复杂度。
->    2. 遍历其他元素，比基准值小的摆放在基准前面，比基准值大的摆在基准的后面（相同可以到放置任一边）；
+>        >这里取第一项。若键互不相等，基准越接近中位数，划分就越均衡。若重复值很多，可以分成小于、等于、大于基准的三组，只递归处理两边。
+>    2. 依次遍历其余元素，小于基准的放进左数组，大于或等于基准的放进右数组。
 >    3. 递归地把前后两数组进行相同操作（分治策略：将一个较长数组的排序问题简化为两个较短数组的排序问题）。
 >2. 常见的原地快速排序不稳定。本例顺序追加到左右数组，保留了相等元素的相对顺序。
->3. 时间复杂度：平均 $O(n*log n)$
+>3. 时间复杂度：键互不相等、输入为随机排列时，平均 $O(n\log n)$。
 >
->    平均 $O(n*log n)$；在最坏情况下，每轮划分操作都将长度为n的数组划分为长度为0和n-1的两个子数组，此时递归层数达到n层，每层中的循环数为n，总体使用 $O(n^2)$时间。
+>    本例遇到升序、降序或所有元素相等的数组时，每次只排好一个基准，左右两边分别有 0 和 $n-1$ 个元素（或相反）。比较次数为 `(n - 1) + (n - 2) + ... + 1`，最坏时间复杂度为 $O(n^2)$。
 >4. 此实现为每层分配子数组：划分均衡时同时存活的数据占 O(n) 空间，极端不均衡时可达 O(n²)。若改用原地划分，额外空间主要来自递归栈，深度平均 O(log n)，最坏 O(n)。
 
 ![快速排序图](./images/quick-sort-1.gif)
@@ -1243,7 +1235,7 @@ function shellSort(arr) {
     var len = arr.length,
         gap, i, j, temp;
 
-    for (gap = Math.floor(len / 2); gap > 0; gap = Math.floor(gap / 2)) {   /* 不断分割成越来越大的区域进行插入排序 */
+    for (gap = Math.floor(len / 2); gap > 0; gap = Math.floor(gap / 2)) {   /* 逐步缩小间隔，最后做一次间隔为 1 的插入排序 */
         for (i = gap; i < len; i++) {   /* 间隔为gap索引元素的插入排序 */
             temp = arr[i];
 
@@ -1346,8 +1338,8 @@ function _merge(arrA, arrB) {
 ```
 >1. 思路：
 >
->    1. 将相邻两个元素进行**归并操作**（将两个已经排序的数列合并成排序数列），每个排序后数列包含两个元素；
->    2. 重复以上操作，直到所有元素归并操作成一个数列。
+>    1. 从中间把数组分成两半，分别递归排序。长度为 0 或 1 时直接返回。
+>    2. **归并**两个有序数组。每次取较小的那一项，相等时先取左边的。某一边取完，就把另一边剩下的接到末尾。
 >2. 稳定、比较排序
 >3. 时间复杂度： $O(n*log n)$（非自适应排序）
 >4. 空间复杂度： $O(n)$（非原地排序）
@@ -1402,7 +1394,7 @@ function heapSort(arr) {
   }
 
   /**
-   * （前提：子节点已经是最大堆）使父节点为最大堆，使得父节点以下的子节点（所有后裔）永远小于各自的父节点
+   * 左右子树已经是大顶堆。从当前节点往下调整，使它也不小于自己的子节点。
    * @param {Number} dadIndex 父节点索引
    * @param {Number} endIndex 调整到的最末尾索引
    */
@@ -1419,9 +1411,9 @@ function heapSort(arr) {
         sonIndex += 1; // 父节点的右子节点位置
       }
 
-      if (arr[dadIndex] <= arr[sonIndex]) {
-        _swap(dadIndex, sonIndex); // 保证父节点大于子节点
-        _maxHeapify(sonIndex, endIndex); // 因为子节点变化，所以递归一遍原本是最大堆的子节点
+      if (arr[dadIndex] < arr[sonIndex]) {
+        _swap(dadIndex, sonIndex); // 保证父节点不小于子节点
+        _maxHeapify(sonIndex, endIndex); // 原父节点下移后，继续调整这棵子树
       }
     }
   }
@@ -1435,8 +1427,7 @@ function heapSort(arr) {
   }
 
   for (i = len - 1; i > 0; i--) {
-    /* 把已达成的最大堆的首元素放到末尾，并重新进行减少长度的最大堆排序 */
-    /* 原本已经是最大堆，替换首元素之后需要执行一次最大堆函数，就再次成为为最大堆 */
+    /* 堆顶和当前堆尾交换，堆的大小减一，再从根节点向下调整 */
     _swap(0, i);
     _maxHeapify(0, i - 1);
   }
@@ -1446,7 +1437,7 @@ function heapSort(arr) {
 ```
 >1. 思路：
 >
->    循环进行：创建[最大堆](#堆heap)，移除在顶端的最大元素。
+>    先花 $O(n)$ 时间自底向上创建[最大堆](#堆heap)。每一轮把堆顶的最大值换到堆尾，缩小堆的范围，只需从根节点向下调整，单轮最多花 $O(\log n)$ 时间。
 >2. 非稳定、比较排序
 >3. 时间复杂度： $O(n*log n)$（非自适应排序）
 >4. 本例递归调整堆，占 O(log n) 栈空间；改用循环可将调整过程的额外空间降为 O(1)。
@@ -1455,7 +1446,7 @@ function heapSort(arr) {
 
 ---
 ### 非比较排序
->非比较排序理论最好时间复杂度为 $O(n)$。
+>利用键的取值范围、分布或位数等特点，有条件地做到线性时间。
 
 #### 桶排序（bucket sort）
 >e.g. 100万个数一次放不进内存，按值的范围分成1000个桶。一次读一个桶，排好再按桶的顺序拼起来。若大部分数都进了同一个桶，问题就又回来了。
@@ -1499,20 +1490,20 @@ function bucketSort(arr) {
 >    1. 初始化k个桶，将n个元素分配到这些桶中；
 >    2. 对每个桶内分别执行排序（不限定桶内排序方式）；
 >    3. 按照桶的从小到大的顺序，合并结果。
->2. 稳定/非稳定（取决于排序桶内元素的算法是否稳定）、非比较排序
->3. 时间复杂度：平均 $O(n+k)$（k：桶数）（自适应排序）
+>2. 本例按顺序入桶，桶内排序稳定时，整体也稳定。分桶不用逐对比较，桶内仍用到了比较排序。
+>3. 时间复杂度：分桶和合并共花 $O(n+k)$，还要加上各桶排序的时间。若像本例一样，桶数 $k$ 与 $n$ 同阶，输入在 `[0, 1)` 内独立均匀分布，桶内排序至多用平方级时间，平均总时间为 $O(n+k)$。
 >
->    在最坏情况下，所有数据被分配到一个桶中，且排序该桶使用 $O(n^2)$。
->4. 空间复杂度： $O(n+k)$（k：桶数）（非原地排序）
+>    所有数据都进同一个桶时，得对这 $n$ 个元素一起排序。e.g. 桶内用插入排序，最坏为 $O(n^2)$。本例用 `Array.prototype.sort()`，具体耗时取决于引擎实现。
+>4. 分桶占 $O(n+k)$ 空间，桶内排序的额外空间另计。
 
 ![桶排序图](./images/bucket-sort-1.gif)
 
 #### 计数排序（counting sort）
->把每个整数当作一个桶，桶里只记出现次数，`counter[i]` 就是值i出现的次数。
+>把每个整数当作一个桶，桶里只记出现次数。若最小值为 `min`，就用 `countArr[x - min]` 记录整数 `x` 出现的次数。
 >- 局限性：
 >
 >    1. 下标得是非负整数，映射时还要保留大小关系。e.g. 最小值是-3，就给每个数加3当下标，输出时再减3。
->    2. 计数排序适用于数据量大但数据范围较小的情况。
+>    2. 本例要求输入是安全整数，且取值范围足够小，能按范围大小分配计数数组。只有两个元素也可能不合适，e.g. `[1, 10 ** 10]`。
 
 ```js
 function countingSort(arr) {
@@ -1521,43 +1512,49 @@ function countingSort(arr) {
     var len = arr.length,
         min = arr[0],
         max = arr[0],
-        countArr = [],
+        countArr,
         newArr = [],
         i, j, k;
 
-    // 统计次数时顺便找出最大、最小值。用Math.max(...arr)或apply，数组太长会超出函数的参数个数限制
-    for (i = 0; i < len; i++) {
+    // 先找最大、最小值。用 Math.max(...arr) 或 apply，数组太长可能超出参数个数限制
+    for (i = 1; i < len; i++) {
         if (arr[i] < min) min = arr[i];
         if (arr[i] > max) max = arr[i];
-        countArr[arr[i]] = (countArr[arr[i]] || 0) + 1;
     }
 
-    // 计算“前缀和”：countArr[arr[k]] - 1代表元素arr[k]在结果数组newArr中最后一次出现的索引
-    for (j = min; j < max; j++) {   /* 元素值x出现次数+值小于x元素出现计数累积 -> countArr[x] */
-        countArr[j + 1] = (countArr[j + 1] || 0) + (countArr[j] || 0);
+    countArr = new Array(max - min + 1).fill(0);
+    for (i = 0; i < len; i++) {
+        countArr[arr[i] - min]++;
     }
 
-    for (k = len - 1; k >= 0; countArr[arr[k]]--, k--) {    /* 反向填充 */
-        newArr[countArr[arr[k]] - 1] = arr[k];  // newArr[位置]=arr数据
+    // 前缀和：countArr[j] 表示小于等于 j + min 的元素个数
+    for (j = 1; j < countArr.length; j++) {
+        countArr[j] += countArr[j - 1];
+    }
+
+    for (k = len - 1; k >= 0; k--) {    /* 反向填充 */
+        j = arr[k] - min;
+        newArr[--countArr[j]] = arr[k];
     }
 
     return newArr;
 }
 
 console.assert(countingSort([2, 0, 2, 1]).join() === '0,1,2,2');
+console.assert(countingSort([-1, 2, -3, -1]).join() === '-3,-1,-1,2');
 const result = countingSort(Array(500000).fill(1));
 console.assert(result.length === 500000 && result[0] === 1 && result[499999] === 1);
 ```
 >1. 思路：
 >
->    1. 遍历1次数组，统计每个值出现的次数，顺便找出最大、最小值。
->    2. 从最小值开始累加。e.g. `countArr[2] === 4`表示有4个数小于等于2。
->    3. 反向填充目标数组：将每个元素值i放在count(i)-1项，每放一个元素就将count(i)减去1。
+>    1. 先找最大、最小值，再开 `max - min + 1` 个桶，统计每个值出现的次数。
+>    2. 从左往右累加。e.g. `min = -3` 时，若累加后 `countArr[2] === 4`，说明有 4 个数小于等于 `-1`。
+>    3. 从后往前填结果数组。设当前元素对应桶 `j`，它该放的位置是 `countArr[j] - 1`。每放一个就把计数减 1，相等的元素仍保持原来的顺序。
 >2. 稳定、非比较排序
 >3. 时间复杂度： $O(n+k)$（k为最大值-最小值+1）
 >
->    一般情况下n远大于k，时间复杂度趋于 $O(n)$。
->4. 空间复杂度： $O(n+k)$（k：元素最大值）（非原地排序）
+>    当 $k$ 不超过 $n$ 的常数倍时，时间复杂度为 $O(n)$。
+>4. 空间复杂度： $O(n+k)$（$k$ 同上，非原地排序）
 
 ![计数排序图](./images/counting-sort-1.gif)
 
@@ -1614,7 +1611,7 @@ function radixSort(arr) {
 >
 >    LSD：从最低位（个位）开始，依次进行一次排序，排序结束后再用已经排序过的内容进行高一位的排序。直到最高位排序结束。
 >2. 稳定、非比较排序
->3. 时间复杂度： $O(n*k)$（k：元素最大位数）
+>3. 时间复杂度：设最大位数为 $k$、进制为 $d$，取一位按常数时间计，逐位分配、收集共 $O(k(n+d))$。本例是十进制安全整数，转字符串的长度有上限。若改成任意精度整数，要另算每轮转字符串的成本。
 >4. 空间复杂度： $O(n + d)$(d：进制)（非原地排序）
 
 ![基数排序图](./images/radix-sort-1.gif)
@@ -1623,7 +1620,7 @@ function radixSort(arr) {
 ## 搜索算法（查找算法）
 
 ### 二分搜索（binary search，二分查找）
->对于已经排序的数组，一般考虑使用二分搜索的方式解题。
+>下面的例子假设数组按数值升序排列，允许重复值，不含 `NaN`。普通二分搜索找到任意一个匹配项就可以返回。
 
 一种基于分治策略的高效搜索算法，利用数据的有序性，每轮减少一半搜索范围，直至找到目标元素或搜索区间为空（左右边界越界）为止。
 
@@ -1657,7 +1654,7 @@ function radixSort(arr) {
 
     >空间复杂度：O(1)。
 
->实现注意：区间的定义，边界判定（大小判断时有没有等号`=`，边界需不需要加减一`+-1`）。
+>这里的区间是闭区间 `[leftIndex, rightIndex]`。两端相等时还有一个元素要查。排除中点后，下一轮才让边界越过它，避免反复检查同一个元素。
 
 2. 递归：
 
@@ -1703,6 +1700,8 @@ function radixSort(arr) {
 - <details>
 
     <summary>简单变形的二分搜索：</summary>
+
+    两个函数都可能返回 `true`、`false` 或下标。下标 `0` 也是有效结果，判断没找到时要用 `result === false`。
 
     ```js
     /**
@@ -1785,14 +1784,14 @@ function radixSort(arr) {
 2. 遍历树和图，广度优先（BFS）从近到远一层层找，深度优先（DFS）沿一条路走到底，退回来再走下一条。
 
 ### 哈希搜索
-1. 适合对查询性能要求很高的场景，平均时间复杂度为 $O(1)$。
-2. 不适合需要有序数据或范围查找的场景，因为哈希表无法维护数据的有序性。
-3. 对哈希函数和哈希冲突处理策略的依赖性较高，具有较大的性能劣化风险。
-4. 不适合数据量过大的情况，因为哈希表需要额外空间来最大程度地减少冲突，从而提供良好的查询性能。
+1. 适合按键查找。若计算哈希值和比较键都是常数时间，键分布均匀且装载因子保持在合理范围，平均查找时间为 $O(1)$。
+2. 一般不擅长按键的大小做范围查找。即便能记住插入顺序，也不等于按键的大小排好了序。
+3. 上面的简易散列表固定用了 100 个桶。若所有键都落到同一个桶，顺序查找最坏要花 $O(n)$ 时间。
+4. 要为桶、扩容预留空间。数据量大时，除了查找速度，还得看内存是否够用。
 
 ### 树查找
-1. 适用于海量数据，因为树节点在内存中是离散存储的。
+1. 二叉搜索树查一个键，按大小关系沿一条路径往下走，时间取决于树高。
 2. 适合需要维护有序数据或范围查找的场景。
 3. 在持续增删节点的过程中，二叉搜索树可能产生倾斜，时间复杂度劣化至 $O(n)$。
-4. 若使用 AVL 树或红黑树，则各项操作可在 $O(log n)$效率下稳定运行，但维护树平衡的操作会增加额外开销。
+4. 若使用 AVL 树或红黑树，单个键的查找、插入、删除最坏为 $O(\log n)$。要输出 $k$ 个范围内的结果，还得算上访问这些结果的时间。
 5. 数据在磁盘上时，用 B树 / B+树（多分路、树矮，少读盘）；数据库索引多用 B+树（见上文）。

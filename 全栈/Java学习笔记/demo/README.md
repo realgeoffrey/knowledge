@@ -34,7 +34,7 @@
     - `@RestController` = `@Controller` + `@ResponseBody`。MVC 按返回类型和协商出的媒体类型选转换器。返回 `"ok"` 通常是纯文本，返回对象并选中 JSON 转换器才转 JSON。
     - 类上写 `@RequestMapping("前缀")`，方法上写具体路径。还可限定 `method`、`consumes`、`produces`。
     - `@GetMapping`、`@PostMapping`、`@PutMapping`、`@DeleteMapping`、`@PatchMapping` 按 HTTP 方法匹配。如 `@PutMapping` 等价于 `@RequestMapping(method = RequestMethod.PUT)`。
-    - 查询参数用 `@RequestParam(name = "param1", defaultValue = "") String param1`。路径 `/user/{id}` 用 `@PathVariable("id") long userId`，写明 `id` 后形参可另取名。JSON 请求体用 `@RequestBody`。
+    - 查询参数用 `@RequestParam(name = "param1", defaultValue = "") String param1`。没传和传 `?param1=` 都得到空串。要区分两者，可去掉 `defaultValue` 并写 `required = false`，默认绑定下没传得到 `null`。路径 `/user/{id}` 用 `@PathVariable("id") long userId`，写明 `id` 后形参可另取名。JSON 请求体用 `@RequestBody`。
     - `@Resource` 来自 jakarta.annotation，`@Autowired` 来自 Spring。注入的是 mapper、service、DataSource 等 Bean，数据库本身在应用外。
 1. service
 
@@ -48,10 +48,10 @@
     Jackson 的 `@JsonFormat` 控制 JSON 格式，例如用 `@JsonFormat(pattern = "yyyy-MM-dd")` 指定日期字段的格式。
 1. 环境配置
 
-    激活开发环境，在 `application.properties` 写 `spring.profiles.active=dev`，或在 `application.yaml` 写 `spring.profiles.active: dev`。生产环境把 `dev` 换成 `prod`。
-1. Mybatis、Mybatis-Plus 持久层 mapper
+    在通用的 `application.properties` 写 `spring.profiles.active=dev`，或在 `application.yaml` 写 `spring.profiles.active: dev`，就会加载开发环境的配置。别写进 `application-dev.yml` 让它自己激活自己。部署时可用环境变量 `SPRING_PROFILES_ACTIVE=prod` 切换，同一个 jar 无需重打包。
+1. MyBatis、MyBatis-Plus 持久层 Mapper
 
-    @TableName("表名") 定义实体类对应数据库表名
+    `@TableName("表名")` 是 MyBatis-Plus 的注解，指定实体对应的表。原生 MyBatis 在 SQL 里写表名。
 
     MyBatis Spring Boot Starter 默认在启动类所在包及子包中查找标有 `@Mapper` 的接口，并将其注册为可注入的 Bean。
 
@@ -67,7 +67,7 @@
     >e.g. 上面的 `final long id` 没赋初值，直接加 `@NoArgsConstructor` 会编译失败。可以给id初值。只有允许它默认为0时，才考虑 `@NoArgsConstructor(force = true)`。要全参构造器用 `@AllArgsConstructor`。
 1. handler
 
-    `@RestControllerAdvice` 统一处理 Controller 抛出的异常。
+    `@RestControllerAdvice` 配合 `@ExceptionHandler` 统一处理 Controller 抛出的异常。比如找不到订单时用 `ResponseEntity` 返回 404 和错误体。请求在进入 MVC 前就被 Spring Security 的 Filter 拦下，要查安全过滤器链里的认证和拒绝访问处理。
 1. aspect
 
     启用 Spring AOP 后，给切面标 `@Aspect`，再用扫描范围内的 `@Component` 或配置类的 `@Bean` 注册。
@@ -78,7 +78,7 @@
 
     **用户 → 角色 → 权限（资源 + 操作）**。同一笔订单，客服能看，财务能看、还能审批退款。系统要维护用户和角色、角色和权限这两组关系。复杂时再加角色继承（RBAC1）或互斥约束（RBAC2）。
 
-    用户 → 角色 → 菜单或按钮，就是常见的 RBAC。完整的权限系统还要管认证、资源、数据权限、组织架构、审计日志等。
+    页面可按权限显示菜单或按钮，服务端还得逐次校验权限和数据范围。比如两家店的客服都有「查订单」权限，A 店客服拿到 B 店的订单号，也不能查到 B 店的订单。
 
 ### [一小时带你从0到1实现一个SpringBoot项目开发](https://www.bilibili.com/video/BV1gm411m7i6)
 
@@ -95,6 +95,8 @@ java -jar target/demo-0.0.1-SNAPSHOT.jar --server.port=8081
 1. `mvn package` 到底产出了什么
 
     `package` 先生成普通 jar，Boot 插件的 `repackage` 目标再把它打成可执行 jar。只导入 Boot BOM 的项目需要为插件指定与 Boot 一致的版本，并在插件的 `executions` 中添加包含 `<goals><goal>repackage</goal></goals>` 的 `execution`。
+
+    `mvn package` 会走到单元测试和打包阶段。项目若另配 Failsafe 跑集成测试，用 `mvn verify` 才会走到集成测试和结果检查。
 
     默认配置下，`target/demo-0.0.1-SNAPSHOT.jar` 是可执行 jar，原来的普通 jar 保存在同目录的 `demo-0.0.1-SNAPSHOT.jar.original`。可执行 jar 的 `META-INF/MANIFEST.MF` 用 `Main-Class` 指向 Boot 的 `JarLauncher`（Boot 3.2 起默认在 `org.springframework.boot.loader.launch` 包），用 `Start-Class` 指向应用启动类。
 
@@ -135,7 +137,7 @@ java -jar target/demo-0.0.1-SNAPSHOT.jar --server.port=8081
 1. 运行与停止
 
     - 前台按 `Ctrl+C` 会触发 shutdown hook，关闭 Spring 容器并执行 Bean 的 `@PreDestroy` 方法。Boot 3.4 起内嵌 Web 服务器默认优雅停机，在超时前等待进行中的请求完成。Boot 3.0–3.3 可用 `server.shutdown=graceful` 启用该行为。
-    - 临时后台运行可用 `nohup java -jar target/demo-0.0.1-SNAPSHOT.jar > app.log 2>&1 &`。长期运行时可用 systemd、Docker 或 K8s 管理进程。
+    - 临时后台运行可用 `nohup java -jar target/demo-0.0.1-SNAPSHOT.jar >> app.log 2>&1 &`，`>>` 追加日志，紧接着用 `echo $!` 记下进程号。长期运行时可用 systemd、Docker 或 K8s 管理进程。
     - Spring Boot 先打印 `Started DemoApplication`，随后执行 `ApplicationRunner` 和 `CommandLineRunner`。验证 Web 服务能否使用，可请求一个已知的业务接口并核对响应，或检查已配置的就绪探针。
 
 1. 打包与运行时的常见问题

@@ -49,6 +49,25 @@
 
 切聊天室要重新订阅，所以 `roomId` 是 Effect 依赖。换主题只影响通知样式，用 `useEffectEvent` 在收到消息时读最近一次提交的 `theme` 等 props、state。它只能在同一组件的 Effect、Effect 注册的回调或其他 Effect Event 中调用，本身不放进依赖数组。[useEffectEvent](https://react.dev/reference/react/useEffectEvent)
 
+```jsx
+import { useEffect, useEffectEvent } from 'react';
+
+// 假设服务端按房间推送消息，notify(消息, 主题) 负责显示通知。
+function ChatRoom({ roomId, theme, notify }) {
+  const onMessage = useEffectEvent(message => notify(message, theme));
+
+  useEffect(() => {
+    const stream = new EventSource(`/rooms/${encodeURIComponent(roomId)}/stream`);
+    stream.onmessage = event => onMessage(event.data);
+    return () => stream.close();
+  }, [roomId]);
+
+  return <h2>{roomId}</h2>;
+}
+```
+
+只换 `theme`，连接沿用，下一条通知用新主题。换 `roomId`，先关闭旧连接，再连接新房间。若把 `ChatRoom` 放进上面的 `Activity`，隐藏时也会关闭连接。
+
 ### JSX
 >JSX 是 JavaScript 的语法扩展。Babel、TypeScript 能把它编译成 JS 调用。TypeScript 也能保留 JSX 交给下个工具处理。[编写 JSX](https://react.dev/learn/writing-markup-with-jsx)
 
@@ -63,7 +82,7 @@
         >首字母小写的简单标签会按名称传给渲染器，例如 React DOM 把 `<button>` 作为 HTML 元素处理。
     2. `.`
 
-        `<对象.属性名>`（不要求~~大写字母开头~~）
+        `<对象.属性名>`，按 JS 成员表达式取值。例如 `<myComponents.datePicker />` 会读取 `myComponents.datePicker`。
 
         ><details>
         ><summary>e.g.</summary>
@@ -88,12 +107,14 @@
         ><summary>e.g.</summary>
         >
         >```jsx
-        >// 错误！不能是一个表达式。
-        >// return <components[props.storyType] story={props.story} />;
+        >function Story(props) {
+        >  // 错误！不能是一个表达式。
+        >  // return <components[props.storyType] story={props.story} />;
         >
-        >// 正确！大写字母开头的变量（不能是小写字母开头）
-        >const SpecificStory = components[props.storyType];
-        >return <SpecificStory story={props.story} />;
+        >  // 正确！大写字母开头的变量（不能是小写字母开头）
+        >  const SpecificStory = components[props.storyType];
+        >  return <SpecificStory story={props.story} />;
+        >}
         >```
         ></details>
 4. JSX 里直接放字符串只显示文本，不解析 HTML。要插 HTML 看下面的 `dangerouslySetInnerHTML`。
@@ -182,7 +203,7 @@
         1. 打包工具：需要`import React from "react";`。
         2. `<script>`加载：需要把`React`挂载到全局变量。
 
-            - 为`非构建工具（未使用JSX预处理器）`处理的`<script>`，添加JSX支持：
+            - 旧版演示页若直接在浏览器里编译 JSX，先加载匹配版本的 React 和 React DOM，再引入 Babel。下面的写法使用经典转换，适用于 React 18 及以前的旧例子。
 
                 1. 添加`<script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>`；
                 2. 在使用JSX的.js文件引用加上`type="text/babel"`。
@@ -385,7 +406,7 @@
 
             - 不可变性（引用数据类型）
 
-                >`state`、`props`、store、等，都建议遵循不可变性。
+                >把 `props`、`state`、Redux store 里的状态当作只读快照。
 
                 ><details>
                 ><summary>可以用<a href="https://github.com/immerjs/immer">immer</a>处理（与react组件配合方式：<a href="https://immerjs.github.io/immer/zh-CN/example-setstate">React & Immer</a>）。</summary>
@@ -419,14 +440,14 @@
 
                 >优势：
                 >
-                >1. 简化复杂的功能，方便切换历史数、time-travel。
-                >2. 跟踪数据的改变，方便确定数据是否发生了变化。
+                >1. 保留历史快照，方便实现撤销、重做或时间旅行调试（time travel）。
+                >2. 比较引用，快速判断哪些分支有变化。
         2. 只在事件或 JS 逻辑里用、不影响显示的值，放 class 实例属性。
 
             >使用函数组件的话，放在`useRef`里效果相同。
 
             - 定时器、监听器或订阅等外部资源，需要在卸载时清理。
-        3. 所有这个组件的实例全部共用同一个值，不响应式更新，放在组件外部。
+        3. 所有实例共用、不需要触发渲染的值可以放在组件外。服务端渲染时，模块变量还可能跨请求共享，用户数据要按请求隔离。
 
         ><details>
         ><summary>e.g.</summary>
@@ -478,7 +499,7 @@
         ></details>
     7. `forceUpdate`
 
-        跳过 ~~`shouldComponentUpdate`~~，直接触发`render`。
+        请求重新渲染，跳过当前组件的 `shouldComponentUpdate`。子组件仍按各自的更新规则处理。
 4. Props
 
     >props 可以传组件、函数等任意 JS 值，子组件只读。
@@ -510,9 +531,9 @@
         ></details>
     2. 特殊属性
 
-        1. `key`的取值和逻辑，与[Vue中`key`的注意点（17.i）](../Vue.js学习笔记/README.md#指令--特殊attribute)一致
+        1. `key` 用于标识同一父节点下的子节点，可对照 [Vue 中 `key` 的用法](../Vue.js学习笔记/README.md#指令--特殊attribute)。
 
-            >`key`不是Props（经过React特殊处理），无法传递给子节点。
+            >React 单独处理 `key`。子组件要读记录 ID，另传一个 prop，例如 `<Row key={item.id} id={item.id} />`。
 
             列表增删、排序时，React 靠来自数据、同级唯一且稳定的 `key` 认出每一项。普通条件分支可不写。同一位置想重置同类组件的状态就换 `key`，e.g. `<Chat key={contact.id} />`。[保留与重置状态](https://react.dev/learn/preserving-and-resetting-state)
         2. `ref`
@@ -543,7 +564,7 @@
                 2. 可以在组件间传递；
                 3. 内联 ref 回调随每次渲染产生新引用。提交时，React 清理旧回调，再把 DOM 节点传给新回调。
 
-                    >这是因为在每次渲染时会创建一个新的函数实例，所以React清空旧的`ref`并且设置新的。通过将`ref`的回调函数定义成`class`的绑定函数的方式可以避免上述问题，但是大多数情况下它是无关紧要的。
+                    >若反复解绑会导致重复初始化第三方控件，可用绑定好的类方法或 `useCallback` 保持回调引用稳定。
             3. ~~`this.refs.值`~~（React 19 已移除字符串 ref）
 
             ><details>
@@ -835,9 +856,7 @@
             >}
             >```
             ></details>
-    2. `this.`会取到最新值，注意异步操作后的取值
-
-        可以用解构的方式在方法顶部先固定`this.`当前的值，之后异步时使用。
+    2. class 方法在 `await` 后读取 `this.props`、`this.state`，拿到的是那时的值。要保留点击时的值，在 `await` 前先解构出来，如 `const { id } = this.props`。
 6. 样式
 
     1. `style`
@@ -871,12 +890,10 @@
         - 除了引入.css文件（或CSS预处理器文件）之外，其他支持：[组件样式使用方案（如：React、Vue）](../HTML+CSS学习笔记/README.md#组件样式使用方案如reactvue)
 7. 事件处理
 
-    1. 小驼峰式（camelCase）定义事件名
-
-        >其他写法（~~大驼峰式PascalCase~~、~~`-`短横线隔开式kebab-case~~、等）无效
+    1. 内置 DOM 事件用小驼峰式，例如 `onClick`。自定义组件的回调 prop 可按业务命名，例如 `onSave`。
     2. React DOM 传给处理函数的事件对象有 `target`、`currentTarget`、`preventDefault()` 等接口。要浏览器原生事件就读 `e.nativeEvent`，两者类型有时不同。[React 事件对象](https://react.dev/reference/react-dom/components/common#react-event-object)
 
-        1. React DOM 16 及以前会复用事件，异步读取时需先保存用到的值或调用 `e.persist()`。React DOM 17 起移除了事件池。
+        1. React DOM 16 及以前会复用事件，异步读取时需先保存用到的值或调用 `e.persist()`。React DOM 17 起移除了事件池，但 `e.currentTarget` 仍只在处理函数执行期间指向当前元素。防抖、异步请求要用输入时的值，先保存 `const value = e.currentTarget.value`。
         2. 阻止默认行为、阻止冒泡，必须显式调用：`e.preventDefault()`、`e.stopPropagation()`。
         3. 点击时，`onClickCapture` 从祖先到目标，`onClick` 从目标向上冒泡。`onScroll` 只在绑定元素上触发。混用原生监听器时，顺序还要看绑在哪个节点、哪个阶段。[响应事件](https://react.dev/learn/responding-to-events#event-propagation)
 
@@ -889,7 +906,7 @@
 
             1. 创建根时注册原生监听器。后来加的 `onClick` 也能复用它。
             2. 事件发生时，从目标 DOM 找到 Fiber，沿树按捕获或冒泡路径收集 JSX 里 `onClick` 等 prop 对应的处理函数。
-            3. 依次调用这些函数，共享同一个合成事件对象。
+            3. 在同一次事件分发中依次调用处理函数，调用前把 `currentTarget` 设为对应节点，调用后清空。捕获和冒泡阶段可能分开分发。
 
         - 设计原因
 
@@ -984,45 +1001,45 @@
                 >}
                 >```
                 ></details>
-            3. 包装函数组件时，React 19 可从 props 接收 `ref` 并继续传递给内部组件。18 及以前使用 `forwardRef`；各版本的 `key` 均由 React 自身使用。[forwardRef](https://react.dev/reference/react/forwardRef)
+            3. React 19 的**函数包装组件**可从 props 接收 `ref` 并传给内部组件。若外层是 class，`ref` 仍指向外层实例。React 18 及以前可用 `forwardRef` 显式转发。[forwardRef](https://react.dev/reference/react/forwardRef)
 
         ><details>
         ><summary>e.g.</summary>
         >
         >```jsx
-        >// 高阶组件 HOCComponent.js
-        >import React from "react";
-        >export default (WrappedComponent) =>
-        >  class WrapperComponent extends React.Component {
-        >    render () {
-        >      return <WrappedComponent {...this.props} />;
-        >    }
-        >  }
+        >// HOCComponent.jsx，React 19
+        >export default function HOC(WrappedComponent) {
+        >  return function Wrapper({ ref, ...props }) {
+        >    return <WrappedComponent {...props} ref={ref} />;
+        >  };
+        >}
         >```
         >
         >```jsx
-        >// 利用高阶组件生成的新组件 WrappedComponent.js
-        >import React from "react";
+        >// WrappedInput.jsx
         >import HOC from "./HOCComponent";
-        >export default HOC(
-        >  class WrappedComponent extends React.Component {
-        >    render () {
-        >      return <div>WrappedComponent</div>
-        >    }
-        >  }
-        >);
+        >export default HOC(function Input({ ref, ...props }) {
+        >  return <input {...props} ref={ref} />;
+        >});
         >```
         >
         >```jsx
-        >// 使用组件
-        >import WrappedComponent from "./WrappedComponent";
-        ><WrappedComponent a='aa' b='bb' />
+        >// 使用组件，ref 指向内部的 input
+        >import { useRef } from "react";
+        >import WrappedInput from "./WrappedInput";
+        >function Search() {
+        >  const input = useRef(null);
+        >  return <>
+        >    <WrappedInput ref={input} aria-label="搜索" />
+        >    <button onClick={() => input.current?.focus()}>聚焦</button>
+        >  </>;
+        >}
         >```
         ></details>
     2. `<React.Fragment>`
 
         1. Fragment 将多个子节点分组，不增加包装 DOM。显式写法支持 `key`。React 19.3 起还支持 `ref`，其值为可操作这组 DOM 节点的 `FragmentInstance`。[Fragment](https://react.dev/reference/react/Fragment)
-        2. 短语法：`<>子节点</>`（不支持所有属性，包括不支持`key`属性）。
+        2. 短语法 `<>子节点</>` 不能写属性。列表里需要 `key` 时用 `<React.Fragment key={item.id}>…</React.Fragment>`。
     3. 表单
 
         1. 受控组件（controlled components）
@@ -1248,14 +1265,12 @@
             1. 普通事件处理函数中的错误由处理函数处理。
             2. 定时器或独立 Promise 的错误在异步任务中处理。`useTransition` 返回的 `startTransition` 所执行的 Action 抛错时可由错误边界接住。
             3. 服务端渲染错误交给框架或服务端渲染 API 处理。
-            4. 该错误边界它自身抛出的错误
+            4. 错误边界自己抛出的错误，由最近的上层错误边界处理。
 
-                边界自己也出错，就交给最近的上层边界。
-
-        >支持所有React渲染器：[react-error-boundary](https://github.com/bvaughn/react-error-boundary)（函数组件没有错误边界，可以直接用这个第三方库的class组件错误边界）
+        >函数组件也可以放在错误边界里。目前没有直接声明错误边界的 Hook，可用 class 组件或 [react-error-boundary](https://github.com/bvaughn/react-error-boundary)。
     5. 严格模式`<React.StrictMode>`
 
-        >仅在开发模式下运行；它们不会影响生产构建。
+        >以下额外检查只在开发模式下运行。
 
         严格模式检查所包裹的组件树。[StrictMode](https://react.dev/reference/react/StrictMode)
 
@@ -1334,7 +1349,7 @@
 
     1. 父级（Props） -> 子级。其中Props包括：数据（可以是父级的State） + 父级的方法。
 
-        >单向数据流：父组件可以向子组件传递props，但子组件不能修改父组件传递来的props，子组件只能通过触发父组件传递下来的方法导致父组件进行数据更改。
+        >父组件把数据和回调一起传下去。子组件只读 props，需要更新时调用回调，由父组件修改自己的 state。
 
         ><details>
         ><summary>e.g.</summary>
@@ -1380,18 +1395,18 @@
             `useContext(MyContext)` 订阅最近的上层 Provider。React 用 `Object.is` 比较前后两次 `value`，不同就通知读它的组件。父级每次都传新对象，内容没变也会触发。[useContext](https://react.dev/reference/react/useContext)
             </details>
 
-            >兄弟节点间通信，可以通过在公共的祖先组件设置`Provider`并且`value`传递能够修改`value`值的方法，兄弟节点设置`Consumer`，进行通信。
+            >兄弟组件共享数据时，可在共同祖先里提供 `value={{ state, dispatch }}`。一个组件调用 `dispatch`，另一个组件就能读到更新后的 state。
 
             1. 在组件外创建 `const MyContext = React.createContext(默认值)`。
 
-                返回一个 Context 对象。仅当组件上方没有匹配的 Provider 时使用静态默认值。
-            2. 祖辈组件设置：`<MyContext.Provider value={/* 某个值 */}>`
+                返回一个 Context 对象。仅当组件上方没有匹配的 Provider 时使用静态默认值。若最近的 Provider 传入 `value={undefined}`，读到的就是 `undefined`。
+            2. 祖辈组件设置：`<MyContext.Provider value={value}>`
 
                 >同一 Context 的 Provider 可以嵌套，内层值覆盖外层值。React 19 起也可以写 `<MyContext value={value}>`。[createContext](https://react.dev/reference/react/createContext)
 
             3. 孙辈组件读取 Context 的方式：
 
-                从组件树中离自身最近（**就近原则**）匹配`Provider`中读取到当前的`context`值。
+                沿组件树向上查找，读取最近一层匹配的 Provider 提供的值（**就近原则**）。
 
                 1. `contextType`
 
@@ -1416,7 +1431,7 @@
 
                     孙辈组件中通过`props.children`传入函数使用。
 
-                    >`Provider`及其内部`Consumer组件`都不受制于`shouldComponentUpdate`函数，因此当`Consumer组件`在其祖辈组件退出更新的情况下也能更新。
+                    >Provider 的值发生变化时，即使中间组件的 `shouldComponentUpdate` 返回 `false`，订阅该 Context 的后代仍会收到更新。
 
             ><details>
             ><summary>e.g.</summary>
@@ -1523,24 +1538,26 @@
         >把接收到的参数传递给 `props.children` 中的元素：
         >
         >```jsx
-        >const { children, ...otherProps } = props;
+        >function PassProps(props) {
+        >  const { children, ...otherProps } = props;
         >
-        >return (
-        >  <>
-        >    {React.Children.map(children, (child) => {
-        >      if (!React.isValidElement(child)) return child; // 例如文本节点
-        >      return React.cloneElement(child, {...otherProps, 新增参数: '值'});
-        >    })}
-        >  </>
-        >)
+        >  return (
+        >    <>
+        >      {React.Children.map(children, (child) => {
+        >        if (!React.isValidElement(child)) return child; // 例如文本节点
+        >        return React.cloneElement(child, {...otherProps, 新增参数: '值'});
+        >      })}
+        >    </>
+        >  )
+        >}
         >```
         ></details>
     2. `React.isValidElement(对象)`
 
-        验证对象是否为React元素。返回：`true/false`。
+        判断是否为 React 元素。例如 `<div />` 返回 `true`，字符串、数字和元素数组都返回 `false`，但它们也能作为 React 节点渲染。
     3. `React.Children` + `.map/.forEach/.count/.only/.toArray`
 
-        处理`this.props.children`
+        `props.children` 可能只有一个节点，不能假定它是数组。`Children.map` 遍历传入的子节点，不会展开组件渲染的内容或 Fragment 内的元素。`Children.only` 要求传入单个 React 元素，即使数组只有一个元素也会抛错。
 
 ---
 ### 生命周期
@@ -1579,13 +1596,17 @@
         >  static getDerivedStateFromProps(props, state) {
         >    if (props.currentRow !== state.lastRow) {
         >      return {
-        >        isScrollingDown: props.currentRow > state.lastRow,
+        >        isScrollingDown: state.lastRow !== null && props.currentRow > state.lastRow,
         >        lastRow: props.currentRow
         >      };
         >    }
         >
         >    // 返回 null 表示无需更新 state
         >    return null;
+        >  }
+        >
+        >  render() {
+        >    return <span>第 {this.props.currentRow} 行{this.state.isScrollingDown && '（向下滚动）'}</span>;
         >  }
         >}
         >```
@@ -1620,7 +1641,7 @@
     >执行有副作用的操作。依赖DOM的初始化操作、网络请求、订阅。
 7. `componentDidUpdate(prevProps, prevState, snapshot)`
 
-    更新后会被立即调用。首次渲染时不执行。
+    在更新提交后调用，首次挂载时不执行。若在这里请求数据或调用 `setState`，先比较前后的 props、state，例如 `if (prevProps.userId !== this.props.userId)`，以免重复请求或无限更新。
 
     >`getSnapshotBeforeUpdate`返回的值作为第三个参数。
 8. `componentWillUnmount()`
@@ -1631,12 +1652,12 @@
     >组件自身的 `render` 返回 `null` 仍保留该组件实例。开发环境下，根节点启用严格模式时，React 会额外执行一次挂载、清理和重新挂载，帮助检查清理逻辑。
 9. `UNSAFE_componentWillReceiveProps(nextProps)/componentWillReceiveProps`
 
-    1. 当`props`发生变化时执行；若父组件导致组件重新渲染，即使`props`没有更改，也会执行。
+    1. 从父组件接收下一组 props 时可能调用，即使属性值都没变。单独调用本组件的 `setState` 不会触发它。
     2. 首次渲染时不执行。
     3. 此函数可以通过调用`this.setState()`来更新组件状态。
 10. `UNSAFE_componentWillUpdate(nextProps, nextState)/componentWillUpdate`
 
-    1. 当组件收到新的`props`或`state`时，会在渲染之前执行。
+    1. 用下一组 props、state 重新渲染前调用。若 `shouldComponentUpdate` 返回 `false`，会跳过此方法。
     2. 首次渲染时不执行。
 
     >不可调用`this.setState`；在`componentWillUpdate`返回之前，你也不应该执行任何其他操作（例如，redux的`store.dispatch(某个action)`）触发对React组件的更新。
@@ -1644,7 +1665,7 @@
 
     >这是旧式的挂载前方法。服务端渲染也会执行渲染阶段代码，包括构造函数和 `render`。在客户端提交后才能启动订阅。
 
->上述三个 `UNSAFE_` 方法属于旧 API。旧的渲染尝试有可能被丢弃。初始化 state 用字段或构造函数，与外部系统同步用挂载、更新和卸载方法，更新 DOM 前读取快照用 `getSnapshotBeforeUpdate`。[旧生命周期方法](https://react.dev/reference/react/Component#unsafe_componentwillmount)
+>上述三个 `UNSAFE_` 方法属于旧 API。同一组件实现了 `static getDerivedStateFromProps` 或 `getSnapshotBeforeUpdate` 时，React 会跳过这三个方法。渲染尝试可能被丢弃。初始化 state 用字段或构造函数，与外部系统同步用挂载、更新和卸载方法，更新 DOM 前读取快照用 `getSnapshotBeforeUpdate`。[旧生命周期方法](https://react.dev/reference/react/Component#unsafe_componentwillmount)
 
 12. 错误边界
 
@@ -1709,18 +1730,16 @@
 ![react生命周期图](./images/lifecycle.png)
 
 ### Hook
-Hook是一些可以在**函数组件**里“钩入”React state及生命周期等特性的**函数**。
+Hook 让**函数组件**可以使用 state、读取 Context、同步外部系统等。
 
 - 使用规则（eslint-plugin-react-hooks）：
 
-    1. `useState`、`useEffect` 等在函数组件或自定义 Hook 顶层按固定顺序调用。React 19 的 `use(resource)` 可写在循环或条件里，仍须在组件或 Hook 内调用。Promise 拒绝交给错误边界。[use](https://react.dev/reference/react/use)
+    1. `useState`、`useEffect` 等在函数组件或自定义 Hook 顶层按固定顺序调用。React 19 的 `use(resource)` 可写在循环或条件里，仍须在组件或 Hook 内调用。读取 Promise 时，等待中的内容交给最近的 Suspense，拒绝交给错误边界。别用 `try…catch` 包住 `use`。[use](https://react.dev/reference/react/use)
 
         若想要有条件地执行一个 Effect，可以将判断放到 Hook 内部。
 
         >常规 Hook 必须放在可能提前 `return` 的分支之前。
-    2. 只能在React的函数组件 或 自定义Hook 中调用Hook。
-
-        不能在~~class组件~~中使用；不要在~~其他JS函数~~中调用。
+    2. class 方法、普通工具函数、事件处理器里都不能调用 Hook。需要在点击时修改状态，就在组件顶层调用 `useState`，在点击回调里调用它返回的 setter。
 
     <details>
     <summary>原因</summary>
@@ -1812,12 +1831,14 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
             >使用 `Object.is` 比较新旧值。对象和数组按引用比较。
         3. `this.setState` 浅合并，`useState` 整项替换。
     3. 传函数作为初始值时，React 调用它取得初始状态。初始化函数和更新函数都应保持纯粹，开发环境的严格模式可能调用它们两次来检查纯度。
+
+        >若要把函数本身存入 state，多包一层函数。e.g. `const [fn, setFn] = useState(() => initialFn)`，以后用 `setFn(() => nextFn)` 替换。直接写 `setFn(nextFn)` 会把它当 updater 执行。
     4. 每次渲染读到的是当时的快照。点一次想加 2，就写两次 `setCount(n => n + 1)`，队列里上一次的结果交给下一次算。[useState](https://react.dev/reference/react/useState)
 2. `useReducer`
 
-    >`useState`的替代方案。
+    `const [state, dispatch] = useReducer(reducer, initialArg, init)`
 
-    `const [变量名, 修改变量的方法名] = useReducer(reducer函数, 初始值或传入初始函数的值[, 初始函数])`
+    多种操作都会改同一份 state 时，可用 `dispatch(action)` 描述发生了什么，由纯函数 `reducer(state, action)` 返回下一个 state。传了 `init` 就用 `init(initialArg)` 初始化，省略时直接用 `initialArg`。后续 props 变化不会重新初始化 state。
 
     1. 若 reducer 返回的状态与当前值相同，React 通常跳过本次更新；有时仍会调用组件函数再跳过子组件。
 
@@ -1827,6 +1848,8 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
     ><summary>e.g.</summary>
     >
     >```jsx
+    >import { useReducer } from 'react';
+    >
     >function init(initialCount) {
     >  return { count: typeof initialCount === "number" ? initialCount : initialCount?.count ?? 0 };
     >}
@@ -1884,7 +1907,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
         非交互更新时，浏览器通常先绘制页面。点击等交互触发更新时，Effect 也可能在绘制前执行。[React `useEffect`](https://react.dev/reference/react/useEffect#caveats)
 
         >Effect 只在客户端执行。服务端输出的初始 HTML 不包含 Effect 建立的订阅或通过它加载的数据。
-    2. return的清除方法，会在依赖变化后、下一次 Effect 执行前清理旧的副作用，组件卸载时也会执行清理。
+    2. Effect 返回的清理函数保留了本次渲染的值。依赖变化后，React 先用旧值清理，再用新值建立同步。卸载时也会清理。
     3. `依赖项`，数组中任意一项与上次不同，都会重新执行 Effect。
 
         >React 用 `Object.is` 逐项比较依赖。依赖数组应直接写在调用处，项目数量和顺序保持固定。
@@ -1909,6 +1932,8 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
           return () => { ignore = true; };
         }, [person]); // loadBio 在组件外定义
         ```
+
+        >每次执行 Effect 都有自己的 `ignore`。从 A 切到 B 时，清理函数只会让 A 的回调忽略结果，请求本身还在继续。若 `loadBio` 用 `fetch` 并支持取消，可再传入 `AbortController` 的 `signal`，清理时调用 `abort()`。
 
 ><details>
 ><summary>执行时机</summary>
@@ -2033,8 +2058,8 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
 
     `const 带current属性的变量 = useRef(current属性的初始值);`
 
-    >1. `useRef`创建的是一个普通JS对象（`{ current: 值 }`），它和自建一个`{ current: 值 }`对象的唯一区别是：`useRef`会在每次渲染时返回同一个`ref`对象。
-    >2. 当`ref`对象内容发生变化时，`useRef`并不会~~发起通知~~。变更`.current`属性不会~~引发组件重新渲染~~。
+    >1. 在组件体内直接写 `{ current: 值 }`，每次渲染都会创建新对象。`useRef` 为同一挂载位置保留同一个对象，初始值只在初始化时使用。
+    >2. 修改 `.current` 不会触发重新渲染。
 
     1. DOM或子组件实例
 
@@ -2158,7 +2183,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
     >React 用 `Object.is` 逐项比较依赖。依赖数组应直接写在调用处，项目数量和顺序保持固定。
 
     1. 提供函数和依赖数组。React 返回一个函数引用，依赖未变时通常复用上次的引用，调用它时才执行业务逻辑。
-    2. 若`useCallback`第一个参数方法返回Promise实例，则`useCallback`返回的是`返回Promise实例的方法`。
+    2. 传入 `async` 函数时，`useCallback` 仍返回函数。调用这个函数才会得到 Promise。
 
         <details>
         <summary>e.g.</summary>
@@ -2179,7 +2204,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
         ```
         </details>
     3. 回调读取创建它的那次渲染中的值。已经注册到定时器或订阅里的旧回调，不会因为后续生成了新回调而自动更新。需要重新订阅时，让 Effect 依赖回调并清理旧订阅。
-    4. 与debounce/throttle等配合使用方式，搜索本文上面内容
+    4. 防抖、节流还要保留定时器并在卸载时取消，见上文[组件](#组件)中的事件处理示例。
 
     >函数只在一个 Effect 中使用时，直接把函数定义移进 Effect 往往更简单。[useCallback](https://react.dev/reference/react/useCallback)
 
@@ -2266,7 +2291,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
     输入框显示最新搜索词，耗时的列表用延后的值。新输入能打断后台渲染，请求次数要另管。[useDeferredValue](https://react.dev/reference/react/useDeferredValue)
 13. `useTransition()`
 
-    返回 `[isPending, startTransition]`。将切换标签页等非紧急更新放进 `startTransition`，用 `isPending` 展示过渡状态。控制输入框的文本更新应保持同步。[useTransition](https://react.dev/reference/react/useTransition)
+    返回 `[isPending, startTransition]`。将切换标签页等非紧急更新放进 `startTransition`，用 `isPending` 展示过渡状态。控制输入框的文本更新应保持同步。React 19 支持异步 Action，`await` 之后需要标记为过渡的更新，仍要再包一层 `startTransition(() => setData(data))`。[useTransition](https://react.dev/reference/react/useTransition)
 14. `useId()`
 
     生成可用于无障碍关联的唯一 ID，例如把 label 的 `htmlFor` 和 input 的 `id` 配对。列表项的 key 应来自数据。[useId](https://react.dev/reference/react/useId)
@@ -2280,7 +2305,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
 17. React 19 的表单 Actions
 
     1. `useActionState(action, initialState)` 返回 `[state, formAction, isPending]`。把 `formAction` 交给 `<form action={formAction}>`，提交时 action 依次收到上一次的状态和本次的 FormData，可返回新的结果或错误提示。[useActionState](https://react.dev/reference/react/useActionState)
-    2. 表单内部的提交按钮从 `react-dom` 导入 `useFormStatus`，用 `const { pending } = useFormStatus()` 控制是否禁用。[useFormStatus](https://react.dev/reference/react-dom/hooks/useFormStatus)
+    2. 从 `react-dom` 导入 `useFormStatus`。把提交按钮单独写成 `<SubmitButton />`，放在 `<form>` 里面，在按钮组件中用 `const { pending } = useFormStatus()` 控制是否禁用。它只读取上层表单，在返回该 `<form>` 的同一个组件里调用，读不到这次提交。[useFormStatus](https://react.dev/reference/react-dom/hooks/useFormStatus)
     3. `const [shownLikes, addLike] = useOptimistic(likes, (n, delta) => n + delta)` 可在点赞 Action 开头调用 `addLike(1)` 暂时显示新数量。请求成功后更新真实的 `likes`，Action 结束后，界面回到真实数据。[useOptimistic](https://react.dev/reference/react/useOptimistic)
 18. `useEffectEvent`（React 19.2）
 
@@ -2400,7 +2425,9 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
         ```js
         let rootInstance = null;
 
-        // 教学实现：只演示一个根容器和普通 DOM 节点。辅助函数见折叠标题链接中的完整示例。
+        // 教学伪代码：只演示一个根容器和普通 DOM 节点，省略 key 和调度。
+        // instantiate 创建节点及子树，updateDomProperties 比较并更新 DOM 属性。
+        // reconcileChildren 逐个调和子节点，返回更新后的子实例列表。
         function render(element, container) {
           const prevInstance = rootInstance;
           const nextInstance = reconcile(container, prevInstance, element);
@@ -2490,7 +2517,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
 
         - React16+架构
 
-            1. Scheduler（调度器）按任务优先级安排执行时机。调和器内部用 lanes 表示有待处理的更新。
+            1. Scheduler（调度器）按任务优先级安排执行时机。较新的调和器用 lanes 标记待处理的更新。
             2. Reconciler（调和器）在 render 阶段调用组件、匹配子节点，并记录待提交的工作。
             3. 提交时，React DOM 等渲染器把变化应用到目标环境。
 
@@ -2736,7 +2763,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
       // 两项更新可以在一次提交中反映到界面上。
     }, 1000);
     ```
-    第三方接口要求下一行就量到新 DOM 时，用 `flushSync(() => setOpen(true))`。回调同步执行，返回前更新 DOM，也可能顺带处理其他等待中的工作。[flushSync](https://react.dev/reference/react-dom/flushSync)
+    第三方接口要求下一行就量到新 DOM 时，可从 `react-dom` 导入 `flushSync`，再调用 `flushSync(() => setOpen(true))`。回调同步执行，返回前更新 DOM，也可能顺带处理其他等待中的工作。[flushSync](https://react.dev/reference/react-dom/flushSync)
 3. 过渡（transition）更新：输入框跟随按键立即更新，显示搜索结果的更新可以被打断。
 
     能控制更新，用 `startTransition`。它立即调用函数，把其中同步调度的更新标为过渡。还要显示进度就用 `useTransition` 的 `isPending`。只能拿到值时，用 `useDeferredValue` 暂时显示旧值。它没有固定延时，也不减少请求。[startTransition](https://react.dev/reference/react/startTransition) · [useDeferredValue](https://react.dev/reference/react/useDeferredValue)
@@ -2786,7 +2813,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
         为有关联的 DOM 属性生成 ID，例如将 `<label htmlFor={id}>` 与 `<input id={id} />` 配对。同一组件树在服务端和客户端能生成匹配的 ID。列表项的 key 应来自数据自身。[useId](https://react.dev/reference/react/useId)
     2. `useSyncExternalStore`
 
-        `useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot?)` 订阅外部数据，返回的快照在数据不变时要稳定。SSR 的快照要和客户端激活初值一致。[useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore)
+        `useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot?)` 订阅外部数据。`getSnapshot` 返回不可变快照，数据未变时别每次返回新对象。`getServerSnapshot` 在服务端渲染和客户端首次水合时都要返回一致的数据。[useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore)
     3. `useInsertionEffect`
 
         CSS-in-JS 库在布局 Effect 前插入样式。此时 ref 未绑定，DOM 可能已改也可能没改，别依赖它们的先后顺序。[useInsertionEffect](https://react.dev/reference/react/useInsertionEffect)
@@ -2796,7 +2823,7 @@ Hook是一些可以在**函数组件**里“钩入”React state及生命周期�
     流式服务端渲染可先发送页面外壳和 Suspense 的占位内容，再发送已准备好的区域。Node.js 环境可用 `renderToPipeableStream`，支持 Web Streams 的环境可用 `renderToReadableStream`，客户端以 `hydrateRoot` 接管。[服务端 API](https://react.dev/reference/react-dom/server)
 
 - 放弃对IE的支持
-- 移除一些警告和抛错
+- 移除了「给已卸载的组件设置 state」的警告。定时器和订阅仍要清理。
 
 ---
 #### 代码分割（动态加载）
@@ -2881,7 +2908,7 @@ React 19 从 `react` 导出 `act`，移除了 `react-dom/test-utils` 其余工�
         1. `src/`：`process.env.「名字」`
         2. `public/index.html`：`%「名字」%`
 
-            >只有`public/index.html`可以使用环境变量，`public/`其他文件都不编译解析、直接拷贝到根目录供引用。
+            >在 `public/` 中只有 `index.html` 会替换环境变量，其余文件按原目录结构复制到输出目录。
     3. 设置：
 
         1. 根目录下的`.env`等文件
@@ -2924,7 +2951,7 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
 
             普通 action 到达 store 时，store 同步调用 root reducer 并保存它的返回值，此后 `getState()` 即可读到更新后的 state。
 
-            >更新state的唯一方式。
+            >要改 store 里的状态，先 dispatch action。组件里的 `useSelector` 要等下一次渲染才能读到新的选择结果。
 
             - 返回值
 
@@ -2961,7 +2988,7 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
             ></details>
     3. action
 
-        普通对象，必须有字符串 `type`。可以用 `payload` 附带事件数据，例如 `{ type: 'counter/added', payload: 2 }`。
+        普通对象，Redux 5 要求 `type` 是字符串。可以用 `payload` 附带事件数据，例如 `{ type: 'counter/added', payload: 2 }`。
 
         >可以将action视为描述应用程序中发生了什么的事件。
 
@@ -2996,10 +3023,10 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
             ><summary>e.g.</summary>
             >
             >```js
-            >function counterReducer(state = 0, action) {
+            >function counterReducer(state = { value: 0 }, action) {
             >  switch (action.type) {
             >    case 'counter/added':
-            >      return state + action.payload
+            >      return { ...state, value: state.value + action.payload }
             >    default:
             >      return state
             >  }
@@ -3057,7 +3084,7 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
 
         >传给子组件一个能直接调用的函数，子组件不用知道 Redux，也不用接收 dispatch 或 store。
 
-        若第一个参数是对象，则返回把这个value为不同action creator的对象，转成拥有同名key的对象。若第一个参数是方法，则返回一个方法。同时使用dispatch对每个action creator进行包装，以便可以直接调用它们。
+        传一个 action creator，得到一个包装后的函数。传一个对象，得到同名方法组成的对象。e.g. `bindActionCreators({ add }, dispatch).add(2)` 相当于 `dispatch(add(2))`。
     5. `compose(...functions)`
 
         >从右向左组合函数，例如 `compose(f, g)(value)` 等价于 `f(g(value))`。
@@ -3114,8 +3141,8 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
         3. `useStore`
 
             ```js
-            // `{store.getState()}`不会随着state更新而触发视图更新
-            const store = useStore()        // store === { dispatch, getState, replaceReducer, subscribe }
+            // useStore 只取 store 实例，调用 store.getState() 不会订阅更新。
+            const store = useStore()
             ```
     3. class组件内使用
 
@@ -3133,16 +3160,18 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
 2. 简化逻辑的最佳实践：[redux-toolkit](https://github.com/reduxjs/redux-toolkit)（包含：[redux](https://github.com/reduxjs/redux)、[redux-thunk](https://github.com/reduxjs/redux-thunk)、[reselect](https://github.com/reduxjs/reselect)、[immer](https://github.com/immerjs/immer)、等）
 
     ><details>
-    ><summary>e.g.</summary>
+    ><summary>e.g. 用 Redux Toolkit 2、React-Redux 9.1+ 和 TypeScript 写计数器</summary>
     >
-    >```jsx
-    >// ./index.js（React 18+）
+    >```tsx
+    >// ./index.tsx（React 18+）
     >import { createRoot } from 'react-dom/client';
     >import store from './store';
     >import { Provider } from 'react-redux';
     >import Counter from './features/counter/Counter';
     >
-    >createRoot(document.getElementById('root')).render(
+    >const container = document.getElementById('root');
+    >if (!container) throw new Error('找不到 #root');
+    >createRoot(container).render(
     >  <Provider store={store}>
     >    <Counter />
     >  </Provider>
@@ -3166,17 +3195,13 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
     >
     >export type AppDispatch = typeof store.dispatch;
     >export type RootState = ReturnType<typeof store.getState>;
-    >export type AppThunk<returnType = void> = ThunkAction<
-    >  returnType,
-    >  RootState,
-    >  unknown,
-    >  Action<string>
-    >>;
+    >export type AppThunk<Result = void> = ThunkAction<Result, RootState, unknown, Action<string>>;
     >```
     >
-    >```jsx
-    >// ./features/counter/counterSlice.js
-    >import { createSlice } from '@reduxjs/toolkit';
+    >```ts
+    >// ./features/counter/counterSlice.ts
+    >import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+    >import type { AppThunk, RootState } from '../../store';
     >
     >const counterSlice = createSlice({
     >  name: 'counter', // 切片名用作 action type 的前缀；在 store 中挂载的位置由 reducer 的键决定
@@ -3190,7 +3215,7 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
     >    decrement: state => {
     >      state.value -= 1;
     >    },
-    >    incrementByAmount: (state, action) => {
+    >    incrementByAmount: (state, action: PayloadAction<number>) => {
     >      state.value += action.payload;
     >    },
     >    // yyy: { reducer (state, action) {}, prepare回调函数 }
@@ -3202,28 +3227,29 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
     >// createSlice会自动生成与我们编写的reducer函数同名的action creator，参数会成为action的payload，e.g. incrementByAmount(参数) -> {type: 'counter/incrementByAmount', payload: 参数}
     >
     >// thunk creator（action creator）
-    >export const incrementAsync = amount => // 用法：dispatch(incrementAsync(数字))
+    >export const incrementAsync = (amount: number): AppThunk =>
     >  // thunk函数
     >  dispatch => {
     >    setTimeout(() => {
     >      dispatch(incrementByAmount(amount)); // 也可以继续触发thunk函数
     >    }, 1000);
     >  };
-    >export const incrementAsync2 = amount => async dispatch => {
+    >export const incrementAsync2 = (amount: number): AppThunk<Promise<void>> => async dispatch => {
     >  await new Promise(resolve => setTimeout(resolve, 1000));
     >  dispatch(incrementByAmount(amount));
     >};
     >
     >// selector
-    >export const selectCount = state => state.counter.value;
+    >export const selectCount = (state: RootState) => state.counter.value;
     >
     >// reducer
     >export default counterSlice.reducer;
     >```
     >
-    >```jsx
-    >// ./features/counter/Counter.js
+    >```tsx
+    >// ./features/counter/Counter.tsx
     >import { useSelector, useDispatch } from 'react-redux'
+    >import type { AppDispatch } from '../../store'
     >import {
     >  increment,
     >  incrementByAmount,
@@ -3232,9 +3258,12 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
     >  selectCount
     >} from './counterSlice'
     >
+    >// 默认的 dispatch 类型不了解自定义 thunk，使用 store 推导出的 AppDispatch。
+    >const useAppDispatch = useDispatch.withTypes<AppDispatch>()
+    >
     >export default function Counter() {
     >  const count = useSelector(selectCount)
-    >  const dispatch = useDispatch()
+    >  const dispatch = useAppDispatch()
     >
     >  return (
     >    <button
@@ -3260,7 +3289,7 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
 
     1. `configureStore`
 
-        包装`createStore`以提供简化的配置选项和良好的默认预设。自动组合切片的reducer，添加你提供的任何Redux中间件。
+        `reducer` 传对象时会自动组合各切片。需要在默认中间件之外添加自己的中间件时，传 `middleware: getDefaultMiddleware => getDefaultMiddleware().concat(logger)`。直接返回自定义列表会替换默认中间件。
 
         >1. 默认添加 `redux-thunk` 并启用 Redux DevTools 集成。在开发模式下还会检查状态突变和数据可序列化性。[默认中间件](https://redux-toolkit.js.org/api/getDefaultMiddleware)
         >2. <details>
@@ -3333,7 +3362,7 @@ action 说发生了什么，reducer 用旧 state 和 action 算出新 state，�
         用 `{ ids, entities }` 存放按 ID 组织的实体，并提供增删改查的 reducer 辅助方法和 selector。
     7. `createSelector`
 
-        记忆化selector。
+        根据输入 selector 的结果缓存派生数据。e.g. `createSelector([state => state.todos], todos => todos.filter(todo => !todo.done))`。其他切片更新时，若 `todos` 引用没变，就可以复用上一次筛选得到的数组。
 
         >来自：[reselect](https://github.com/reduxjs/reselect)。
 3. 开发者工具：[redux-devtools](https://github.com/reduxjs/redux-devtools)

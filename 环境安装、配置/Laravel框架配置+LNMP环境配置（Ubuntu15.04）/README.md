@@ -11,7 +11,7 @@
 
     >LNMP：Linux Nginx MySQL PHP。
 
-    1. 安装**php5-fpm**，并安装**php5-mcrypt**和**php5-curl**和**php5-cli**和**php5-gd**扩展
+    1. 安装 **php5-fpm**、命令行工具 **php5-cli** 和 mcrypt、curl、gd 扩展
 
         ```shell
         sudo apt-get install php5-fpm php5-mcrypt php5-curl php5-cli php5-gd
@@ -32,6 +32,8 @@
         ```shell
         sudo apt-get install mysql-server php5-mysql
         ```
+
+        若 PHP-FPM 已在运行，安装扩展后重启 `php5-fpm`，让处理网页请求的进程也加载 MySQL 扩展。
     3. 安装**nginx**
 
         ```shell
@@ -81,7 +83,7 @@
     sudoedit /etc/nginx/sites-available/default
     ```
 
-    >在已有 server 块之外加入以下配置。默认站点应已链接到 sites-enabled，fastcgi_pass 路径应与 PHP-FPM 的 listen 一致：
+    >在已有 `server` 块之外加入以下配置。确认默认站点已链接到 `sites-enabled`，`fastcgi_pass` 的路径与 PHP-FPM 的 `listen` 一致。站点根目录指向 Laravel 的 `public/`，别把上一级项目目录整个开放给浏览器。
     >
     >```text
     >server{
@@ -116,7 +118,7 @@
     127.0.0.1    mylaravel.com
     ```
 
-    有问题可以查看nginx错误日志 */var/log/nginx/error.log* ，或查看laravel错误日志 *mylaravel.com/app/storage/logs/laravel.log*
+    有问题先看 `/var/log/nginx/error.log`。请求已经到达 Laravel，再查 `/opt/www/mylaravel.com/app/storage/logs/` 下的应用日志。
 7. *可选：用apache2配置虚拟主机*
 
     以下示例假设已安装 Apache 2.4 并启用 PHP 处理器（如 Ubuntu 的 `libapache2-mod-php5`）。与 Nginx 共存时，在 */etc/apache2/ports.conf* 将冲突的 `Listen 80` 改为 `Listen 8080`。为 abc.com 设置客户端域名解析，再建立 */etc/apache2/sites-available/abc.com.conf*：
@@ -146,15 +148,17 @@
     以后停用该站点时，运行 `sudo a2dissite abc.com.conf`，检查配置后重载 Apache。
 8. 修改服务器上传文件大小
 
-    1. 修改php上传文件大小限制
+    >下面以 Nginx + PHP-FPM 为例。第 7 步的 Apache 如果用的是 `mod_php`，就要改 Apache 加载的 `php.ini` 并重启 Apache。命令行的 `php --ini` 查到的可能是另一份配置。
 
-        查找php配置文件路径，在终端输入：
+    1. 修改 PHP 的上传大小限制
+
+        查找 PHP-FPM 加载的配置文件：
 
         ```shell
         php5-fpm -i | grep 'Loaded Configuration File'
         ```
 
-        根据找到的路径打开php.ini，修改 upload_max_filesize 为100M、修改 post_max_size 为150M，重启php：
+        打开对应的 `php.ini`。`upload_max_filesize` 限制单个文件，本例设为 `100M`。`post_max_size` 限制整个 POST 请求体，包含所有文件、其他表单字段和分隔符，本例设为 `150M`。修改后重启 PHP-FPM。
 
         ```shell
         sudo service php5-fpm restart
@@ -166,7 +170,7 @@
         ```text
         client_max_body_size 150m;
         ```
-        保存后运行 `sudo nginx -t && sudo service nginx reload` 使配置生效。
+        保存后运行 `sudo nginx -t && sudo service nginx reload` 使配置生效。超过 Nginx 这一层的限制会直接返回 413，PHP 收不到请求。若请求通过 Nginx 却超过 PHP 的 `post_max_size`，`$_POST` 和 `$_FILES` 都可能是空数组。
 9. 在 Nginx 开启 gzip 压缩
 
     在 nginx.conf 的 http 块中设置，已有同名指令时修改原值：
@@ -212,7 +216,7 @@
         >    2. 虚拟机为windows xp：
         >
         >         在「软件中心」安装Virtual Box，配置安装xp镜像iso。
-        >         安装「增强功能」（虚拟机中双击我的电脑中virtul box图标或在视窗下选择「设备」 -> 「安装增强功能」）；安装完毕后在视窗下选择「设备」 -> 「共享文件夹」，分配好共享路径（勾选「自动挂载」）；最后在虚拟机中映射路径。
+        >         安装「增强功能」（在虚拟机的「我的电脑」中双击 VirtualBox 光盘图标，或在窗口中选择「设备」 -> 「安装增强功能」）；安装完毕后在视窗下选择「设备」 -> 「共享文件夹」，分配好共享路径（勾选「自动挂载」）；最后在虚拟机中映射路径。
         >    3. Linux Server 客户机同样可安装增强功能，并按第 1 项使用 vboxsf 挂载。
 
     3.
@@ -267,7 +271,7 @@
     9. 安装groovy语言`sudo apt-get install groovy`
     10. 设置 VPN（历史配置）
 
-        PPTP 已过时，不适合保护敏感通信。原笔记的入口为「系统设置」 -> 「网络」，添加一个接口为「VPN」、连接类型为「点到点隧道协议（PPTP）」的连接；VPN网关、用户名、密码设置正确后，高级设置里选开「使用点到点加密」、选开「发送PPP回响包」。保存之后会新增一个vpn连接，成功选择vpn连接成功后，会在连接图标上出现一把锁。
+        PPTP 已过时，不适合保护敏感通信。原笔记的入口为「系统设置」 -> 「网络」，添加一个接口为「VPN」、连接类型为「点到点隧道协议（PPTP）」的连接；VPN网关、用户名、密码设置正确后，高级设置里选开「使用点到点加密」、选开「发送PPP回响包」。保存后会新增一个 VPN 连接。连接成功时，原系统的连接图标上会显示一把锁。
     11.
         >安卓环境配置
         >   *JDK -> Genymotion -> Android sdk -> IDE -> ndk*

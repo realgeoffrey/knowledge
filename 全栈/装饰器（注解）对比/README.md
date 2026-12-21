@@ -35,12 +35,35 @@
 1. 多个装饰器：
 
     ```js
-    @a
-    @b
-    method() {}
+    function log(name) {
+      return function (method) {
+        return function (...args) {
+          console.log(name);
+          return method.call(this, ...args);
+        };
+      };
+    }
+
+    class Service {
+      @log('a')
+      @log('b')
+      method() { console.log('method'); }
+    }
+    new Service().method(); // a → b → method
     ```
 
-    同一元素上，装饰器表达式通常先自上而下求值，装饰器函数再按相反顺序应用；写装饰器时不要依赖难读的副作用顺序。
+    在空目录里把示例存成 `demo.js`。装好 Node.js 后，用 TypeScript 5.9.3 编译，再运行生成的文件。
+
+    ```bash
+    npm init -y
+    npm install --save-dev typescript@5.9.3
+    npx tsc --allowJs --target es2022 --outDir build demo.js
+    node build/demo.js
+    ```
+
+    输出依次为 `a`、`b`、`method`。这里没有开启 `experimentalDecorators`。
+
+    定义类时，先从上往下求值，依次调用 `log('a')`、`log('b')`。再从下往上应用装饰器，`b` 先包原方法，`a` 再包 `b` 的结果。调用方法时从最外层开始，所以先打印 `a`。
 
 ## TS 装饰器
 先看谁把 TS 编成 JS，再看 `experimentalDecorators`。[TypeScript 5.0 文档](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#decorators)
@@ -81,7 +104,7 @@
     console.log(new Service().submit());
     ```
 
-    在独立空目录存成 `demo.ts`，用项目的 TS 5.x 跑 `tsc --target es2022 --strict demo.ts && node demo.js`。
+    在独立空目录存成 `demo.ts`。以下写法适用于 TS 5.x、6.x。装好 Node.js 和 TypeScript，先用 `tsc --version` 核对版本，再跑 `tsc --target es2022 --strict demo.ts && node demo.js`。
 
     - 先输出 `enter save`，再输出 `2`。类上的方法被换了，所以 `this.save` 也会打印日志。包装器用 `method.call(this, ...args)` 保留接收者、参数和返回值。
     - 加 `--experimentalDecorators --noEmit` 再查，`@logged` 会报签名错误，旧版收到的是原型、键和描述符。[TypeScript 5.0 装饰器](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#decorators)
@@ -124,6 +147,8 @@
     | 测试 → 注入的 Bean → `save()` | `true` | 调用经过代理，事务拦截器开启事务 |
     | 测试 → 注入的 Bean → `submit()` → `this.save()` | `false` | 进入目标对象后直接自调用，绕过事务拦截器 |
 
+    >测试方法本身别标 `@Transactional`，否则进 Bean 前就可能已经有事务，两条路都返回 `true`，看不出区别。
+
     若 `submit()` 已开事务，两条路都可能是 `true`。自调用仍沿用外层事务，`save()` 写了 `REQUIRES_NEW` 也不会新开。想独立提交，就把 `save()` 挪到另一个注入的 Bean，经代理调用。让内层写入成功、外层随后回滚，看内层数据还在不在。
 
     外层事务挂起时还占着 JDBC 连接，内层通常得再借一条。并发大时，要给[内层事务留出连接](../Java学习笔记/README.md#spring-事务与回滚)。
@@ -142,12 +167,17 @@
         String value();
         boolean required() default true;
     }
+
+    class User {
+        @Label("用户名")
+        String name;
+    }
     ```
 
 1. 元注解：
 
     - `@Target`：限定注解使用位置，如 `TYPE`、`FIELD`、`METHOD`、`PARAMETER`、`CONSTRUCTOR`、`TYPE_USE`。
-    - `@Retention`：`SOURCE` 在编译后丢弃；默认的 `CLASS` 写入类文件；`RUNTIME` 还支持运行时反射读取。
+    - `@Retention`：`SOURCE` 在编译后丢弃。上面的 `Label` 若省略 `@Retention`，默认按 `CLASS` 写入类文件，运行时用反射查字段却拿不到。标为 `RUNTIME` 后，才可用 `User.class.getDeclaredField("name").getAnnotation(Label.class)` 读取标在 `name` 字段上的注解。
     - `@Documented`：进入 Javadoc。
     - `@Inherited`：查询类上的注解时可沿父类向上查找，不包括已实现的接口，也不适用于方法或字段。
     - `@Repeatable`：允许同一位置重复使用同类注解。
@@ -164,6 +194,10 @@
 1. 展开来看，下面两种写法等价。
 
     ```py
+    def log(fn):
+        print(f"装饰 {fn.__name__}")
+        return fn
+
     @log
     def run():
         pass
@@ -256,11 +290,11 @@
 1. 过程宏三类：
 
     - 函数式过程宏：使用方式是 `my_macro!(...)`；作用是消费 token，生成 token。
-    - derive 宏：使用方式是 `#[derive(MyTrait)]`；作用是为结构体、枚举、联合体生成实现或额外 item。
+    - derive 宏：`#[derive(MyTrait)]` 保留原来的结构体、枚举或联合体，在它后面追加生成的实现等 item。
     - 属性宏：使用方式是 `#[my_attr(...)] item`；作用是读取属性参数和目标 item，并用返回 token 替换目标 item。
 
 1. 与 Java 注解的关键差异：
 
-    - Java 注解主要是元数据，Rust 过程宏能在编译期生成或替换代码。
+    - Java 注解处理器也能在编译期生成新源码。Rust 属性宏直接接收目标 item 的 token，用返回值替换它。
     - Rust 没有 Java 那种普遍运行期反射模型；很多能力在编译期完成。
-    - 不是所有 `#[...]` 都是宏；很多只是编译器内置属性或工具属性。
+    - 看到 `#[derive(Debug)]`，`derive` 是内置属性，`Debug` 这项要求生成对应的 trait 实现。

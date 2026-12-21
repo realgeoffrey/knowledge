@@ -167,7 +167,7 @@
 
 1. 解法一
 
-    迭代，从前往后。
+    迭代，从前往后。先用 `temp` 记住原来的下一个节点，再把 `cur.next` 指回 `pre`。时间复杂度 O(n)，额外空间 O(1)。下面两种递归写法还要考虑 O(n) 的调用栈。
 
     ```js
     /**
@@ -244,7 +244,7 @@
 
 示例 1：
 
-![removelinked-list.jpg](./images/removelinked-list.jpg)
+![移除值为 6 的节点](./images/removelinked-list.jpg)
 
 ```
 输入：head = [1,2,6,3,4,5,6], val = 6
@@ -341,39 +341,39 @@
 
 图示两个链表在节点 `c1` 开始相交：
 
-![160_statement.png](./images/160_statement.png)
+![两条链表从 c1 起共用节点](./images/160_statement.png)
 
-题目数据 **保证** 整个链式结构中不存在环。
+题目数据 **保证** 整个链式结构中不存在环。相交指的是两个指针指向**同一个节点**。值相等的两个节点未必相交。
 
 **注意**，函数返回结果后，链表必须 **保持其原始结构** 。
 
 示例 1：
 
-![160_example_1.png](./images/160_example_1.png)
+![两条链表在值为 8 的节点相交](./images/160_example_1.png)
 
 ```
 输入：intersectVal = 8, listA = [4,1,8,4,5], listB = [5,0,1,8,4,5], skipA = 2, skipB = 3
 输出：Intersected at '8'
-解释：相交节点的值为 8 （注意，如果两个链表相交则不能为 0）。
+解释：相交节点的值为 8。前面的两个 1 虽然值相等，却是不同的节点。
 从各自的表头开始算起，链表 A 为 [4,1,8,4,5]，链表 B 为 [5,0,1,8,4,5]。
 在 A 中，相交节点前有 2 个节点；在 B 中，相交节点前有 3 个节点。
 ```
 
 示例 2：
 
-![160_example_2.png](./images/160_example_2.png)
+![两条链表在值为 2 的节点相交](./images/160_example_2.png)
 
 ```
 输入：intersectVal = 2, listA = [0,9,1,2,4], listB = [3,2,4], skipA = 3, skipB = 1
 输出：Intersected at '2'
-解释：相交节点的值为 2 （注意，如果两个链表相交则不能为 0）。
+解释：相交节点的值为 2。
 从各自的表头开始算起，链表 A 为 [0,9,1,2,4]，链表 B 为 [3,2,4]。
 在 A 中，相交节点前有 3 个节点；在 B 中，相交节点前有 1 个节点。
 ```
 
 示例 3：
 
-![160_example_3.png](./images/160_example_3.png)
+![两条链表没有相交节点](./images/160_example_3.png)
 
 ```
 输入：intersectVal = 0, listA = [2,6,4], listB = [1,5], skipA = 3, skipB = 2
@@ -388,17 +388,17 @@
 - `listA` 中节点数目为 `m`
 - `listB` 中节点数目为 `n`
 - `0 <= m, n <= 3 * 10 ** 4`
-- `1 <= Node.val <= 10 ** 5`
+- `1 <= Node.val <= 10 ** 5`（上面保留的旧例中还有值为 0 的节点，判断相交只看引用）
 - `0 <= skipA <= m`
 - `0 <= skipB <= n`
 - 如果 `listA` 和 `listB` 没有交点，`intersectVal` 为 `0`
-- 如果 `listA` 和 `listB` 有交点，`intersectVal == listA[skipA + 1] == listB[skipB + 1]`
+- 若相交，`skipA` 和 `skipB` 分别是交点前的节点数。数组下标从 0 开始，`listA[skipA]` 和 `listB[skipB]` 的值都是 `intersectVal`。
 
-**进阶**：你能否设计一个时间复杂度 `O(n)` 、仅用 `O(1)` 内存的解决方案？
+**进阶**：你能否设计一个时间复杂度 `O(m + n)` 、仅用 `O(1)` 内存的解决方案？
 
 1. 解法一
 
-    若有相交，则必然是2个链表最后相同长度的部分出现相交点。因此先确定2个链表长度，然后按照短的链表总长度对比找出相交节点。
+    先求出两个链表的长度。让长链表上的指针先走两者相差的步数，再同时往后走。这样两个指针离各自的尾部一样远，第一次遇到的同一个节点就是交点。
 
     ```js
     /**
@@ -414,8 +414,10 @@
      * @return {ListNode}
      */
     var getIntersectionNode = function (headA, headB) {
-      const vNodeA = new ListNode(-1, headA);
-      const vNodeB = new ListNode(-1, headB);
+      const vNodeA = new ListNode(-1);
+      vNodeA.next = headA;
+      const vNodeB = new ListNode(-1);
+      vNodeB.next = headB;
       let curA = vNodeA;
       let curB = vNodeB;
       // 获得2个链表的长度
@@ -458,13 +460,13 @@
     ```
 2. 解法二
 
-    2链表连接在一起一同遍历。当遍历到节点相同时，要不然是交点，要不然是null。
+    两个指针分别按 `A → B`、`B → A` 的顺序走。走到 `null` 时换到另一个链表的头部。这样就抵消了长度差，有交点时会在交点相遇，没有交点时会同时走到 `null`。
 
     ```js
     var getIntersectionNode = function (headA, headB) {
       let curA = headA;
       let curB = headB;
-      // 2个链表连载一起遍历，当节点相同时退出。若有交点，则退出点是交点；若无交点，则退出点是curA和curB都为null
+      // 只切换指针，不改链表的 next
       while (curA !== curB) {
         curA = curA === null ? headB : curA.next;
         curB = curB === null ? headA : curB.next;
@@ -571,7 +573,7 @@
       }
 
       // 优化：还原链表
-      reverseList(postStart);
+      preEnd.next = reverseList(postStart);
 
       return result;
     };
@@ -643,7 +645,7 @@
 - `int get(int index)` 获取链表中下标为 `index` 的节点的值。如果下标无效，则返回 `-1` 。
 - `void addAtHead(int val)` 将一个值为 `val` 的节点插入到链表中第一个元素之前。在插入完成后，新节点会成为链表的第一个节点。
 - `void addAtTail(int val)` 将一个值为 `val` 的节点追加到链表中作为链表的最后一个元素。
-- `void addAtIndex(int index, int val)` 将一个值为 `val` 的节点插入到链表中下标为 `index` 的节点之前。如果 `index` 等于链表的长度，那么该节点会被追加到链表的末尾。如果 `index` 比长度更大，该节点将 不会插入 到链表中。
+- `void addAtIndex(int index, int val)` 将一个值为 `val` 的节点插入到链表中下标为 `index` 的节点之前。如果 `index` 等于链表的长度，那么该节点会被追加到链表的末尾。如果 `index` 比长度更大，就不插入。
 - `void deleteAtIndex(int index)` 如果下标有效，则删除链表中下标为 `index` 的节点。
 
 示例：
@@ -671,14 +673,14 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法一
 
-    工具函数getNode，通过新增一个节点指向头结点来查询；需要维护链表 head、size。
+    用虚拟头节点辅助 `getNode` 查询，维护 `head` 和 `size`。尾插时要先找尾节点，时间复杂度 O(n)。
 
     ```ts
     class LinkNode {
       val: number;
-      next: LinkNode;
+      next: LinkNode | null;
 
-      constructor(val, next) {
+      constructor(val: number, next: LinkNode | null) {
         this.val = val;
         this.next = next;
       }
@@ -686,23 +688,22 @@ myLinkedList.get(1);              // 返回 3
 
     class MyLinkedList {
       size = 0;
-      head = null;
+      head: LinkNode | null = null;
 
       // 工具函数：获取第index个节点
       getNode(index: number): LinkNode | null {
-        if (index >= this.size) { return null; }
+        if (index < 0 || index >= this.size) { return null; }
 
         const vNode = new LinkNode(-1, this.head);
         let cur = vNode;
         for (let i = 0; i <= index; i++) {
-          cur = cur.next;
+          cur = cur.next!;
         }
         return cur;
       }
 
       get(index: number): number {
-        if (index >= this.size) { return -1; }
-        return this.getNode(index).val;
+        return this.getNode(index)?.val ?? -1;
       }
 
       addAtHead(val: number): void {
@@ -716,13 +717,13 @@ myLinkedList.get(1);              // 返回 3
           return;
         }
 
-        const node = this.getNode(this.size - 1);
+        const node = this.getNode(this.size - 1)!;
         node.next = new LinkNode(val, null);
         this.size++;
       }
 
       addAtIndex(index: number, val: number): void {
-        if (index > this.size) { return; }
+        if (index < 0 || index > this.size) { return; }
 
         if (index === 0) {
           this.addAtHead(val);
@@ -735,23 +736,23 @@ myLinkedList.get(1);              // 返回 3
         }
 
         // 获取目标节点的上一个的节点
-        const node = this.getNode(index - 1);
+        const node = this.getNode(index - 1)!;
         node.next = new LinkNode(val, node.next);
         this.size++;
       }
 
       deleteAtIndex(index: number): void {
-        if (index >= this.size) { return; }
+        if (index < 0 || index >= this.size) { return; }
 
         if (index === 0) {
-          this.head = this.head.next;
+          this.head = this.head!.next;
           this.size--;
           return;
         }
 
         // 获取目标节点的上一个的节点
-        const node = this.getNode(index - 1);
-        node.next = node.next.next;
+        const node = this.getNode(index - 1)!;
+        node.next = node.next!.next;
         this.size--;
       }
     }
@@ -762,7 +763,7 @@ myLinkedList.get(1);              // 返回 3
 
 2. 解法二
 
-    工具函数getNode，通过新增一个节点指向头结点来查询；需要维护链表 head、tail、size。
+    再维护一个 `tail`，就能 O(1) 尾插。删掉尾节点时记得更新 `tail`。单链表里还得找到它的前驱，删尾仍然要 O(n)。
 
     ```js
     class LinkNode {
@@ -780,7 +781,7 @@ myLinkedList.get(1);              // 返回 3
 
     // 工具函数：获取第index个节点
     MyLinkedList.prototype.getNode = function (index) {
-      if (index >= this.size) { return null; }
+      if (index < 0 || index >= this.size) { return null; }
 
       const vNode = new LinkNode(-1, this.head);
       let cur = vNode;
@@ -794,7 +795,7 @@ myLinkedList.get(1);              // 返回 3
      * @return {number}
      */
     MyLinkedList.prototype.get = function (index) {
-      if (index >= this.size) { return -1; }
+      if (index < 0 || index >= this.size) { return -1; }
 
       return this.getNode(index).val;
     };
@@ -830,7 +831,7 @@ myLinkedList.get(1);              // 返回 3
      * @return {void}
      */
     MyLinkedList.prototype.addAtIndex = function (index, val) {
-      if (index > this.size) { return; }
+      if (index < 0 || index > this.size) { return; }
 
       if (index === 0) {
         this.addAtHead(val);
@@ -852,7 +853,7 @@ myLinkedList.get(1);              // 返回 3
      * @return {void}
      */
     MyLinkedList.prototype.deleteAtIndex = function (index) {
-      if (index >= this.size) { return; }
+      if (index < 0 || index >= this.size) { return; }
 
       if (index === 0) {
         this.head = this.head.next;
@@ -893,7 +894,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1：
 
-![e1.png](./images/e1.png)
+![随机指针指向多个不同节点](./images/e1.png)
 
 ```
 输入：head = [[7,null],[13,0],[11,4],[10,2],[1,0]]
@@ -902,7 +903,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 2：
 
-![e2.png](./images/e2.png)
+![两个节点的随机指针关系](./images/e2.png)
 
 ```
 输入：head = [[1,1],[2,1]]
@@ -911,7 +912,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 3：
 
-![e3.png](./images/e3.png)
+![随机指针指向自身或前一个节点](./images/e3.png)
 
 ```
 输入：head = [[3,null],[3,0],[3,null]]
@@ -926,7 +927,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法一
 
-    递归+哈希表。
+    递归 + 哈希表。先缓存新节点，再递归复制它的 `next` 和 `random`。否则遇到 `random` 指回自己，就会一直递归下去。
 
     ```js
     /**
@@ -944,12 +945,7 @@ myLinkedList.get(1);              // 返回 3
     var copyRandomList = function (head, cachedMap = new WeakMap()) {
       if (head) {
         if (!cachedMap.has(head)) {
-          cachedMap.set(head, {
-            val: head.val,
-            // 直接写在这里会导致栈溢出，因此先创建新的Map项，再递归
-            // next: copyRandomList(head.next, cachedMap),
-            // random: copyRandomList(head.random,cachedMap),
-          });
+          cachedMap.set(head, new Node(head.val, null, null));
           Object.assign(cachedMap.get(head), {
             next: copyRandomList(head.next, cachedMap),
             random: copyRandomList(head.random, cachedMap),
@@ -1005,7 +1001,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1：
 
-![swap_ex1.jpg](./images/swap_ex1.jpg)
+![相邻节点两两交换](./images/swap_ex1.jpg)
 
 ```
 输入：head = [1,2,3,4]
@@ -1065,7 +1061,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1：
 
-![remove_ex1.jpg](./images/remove_ex1.jpg)
+![删除链表中的节点 4](./images/remove_ex1.jpg)
 
 ```
 输入：head = [1,2,3,4,5], n = 2
@@ -1097,7 +1093,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法
 
-    双指针（快慢指针）。
+    双指针（快慢指针）。题目保证 `1 <= n <= sz`，快指针从虚拟头节点先走 `n` 步。等它走到尾节点，慢指针恰好停在待删节点的前一个位置。这样删的是头节点也不用单独处理。
 
     ```js
     /**
@@ -1142,7 +1138,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1：
 
-![circularlinkedlist.png](./images/circularlinkedlist.png)
+![链表尾部连回值为 2 的节点](./images/circularlinkedlist.png)
 
 ```
 输入：head = [3,2,0,-4], pos = 1
@@ -1152,7 +1148,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 2：
 
-![circularlinkedlist_test2.png](./images/circularlinkedlist_test2.png)
+![两个节点构成环](./images/circularlinkedlist_test2.png)
 
 ```
 输入：head = [1,2], pos = 0
@@ -1162,7 +1158,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 3：
 
-![circularlinkedlist_test3.png](./images/circularlinkedlist_test3.png)
+![单节点无环](./images/circularlinkedlist_test3.png)
 
 ```
 输入：head = [1], pos = -1
@@ -1178,7 +1174,9 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法一
 
-    双指针（快慢指针），走1和走2步，会在环内相遇 或 null退出循环。然后通过数学证明，从head出发1个指针 和 从相遇节点出发1个指针，每次都只走1个节点，相遇点就是环形入口。
+    双指针（快慢指针）。快指针一次走 2 步，慢指针一次走 1 步。快指针走到链表末尾，说明无环。若在环内相遇，就把一个指针放回头节点，两者每次都走 1 步，再次相遇的位置就是入口。
+
+    为什么？设慢指针第一次相遇前走了 `s` 步，快指针走了 `2s` 步。多走的 `s` 步恰好是整圈数。若头节点到入口要走 `a` 步，慢指针从入口到相遇点已经走了 `s - a` 步，再走 `a` 步正好回到入口。
 
     ```js
     /**
@@ -1203,7 +1201,7 @@ myLinkedList.get(1);              // 返回 3
 
         // ②若相遇，则需要再找到环形入口
         if (slowNode === fastNode) {
-          // 从头结点出发一个指针 和 从相遇节点出发一个指针，每次都只走1个节点，相遇点就是环形入口（证明略）
+          // 从头结点出发一个指针 和 从相遇节点出发一个指针，每次都只走1个节点，相遇点就是环形入口
           slowNode = head;
           while (slowNode !== fastNode) {
             slowNode = slowNode.next;
@@ -1244,7 +1242,7 @@ myLinkedList.get(1);              // 返回 3
 ## 二叉树
 
 ### 二叉树的前序遍历
->以下递归和迭代都为统一写法：中序、后续 只需修改代码位置。
+>中序、后序都可以沿用下面的写法。递归时调整访问根节点的位置，迭代时把根节点和它的 `null` 标记一起移动。
 
 >中序遍历，类似题目可微调解法解决：验证二叉搜索树、二叉搜索树中的众数。
 
@@ -1386,17 +1384,11 @@ myLinkedList.get(1);              // 返回 3
 
     <summary>解析：对称二叉树</summary>
 
-    对于树中任意两个对称节点 L 和 R，一定存在：
+    怎样判断两个位置 L 和 R 是否对称？
 
-    1. L.val = R.val：
-
-        即此两对称节点值相等。
-    2. L.left.val = R.right.val：
-
-        即 L 的 左子节点 和 R 的 右子节点 对称。
-    3. L.right.val = R.left.val：
-
-        即 L 的 右子节点 和 R 的 左子节点 对称。
+    1. 都是空节点，说明这两个位置对称。只有一个为空，说明不对称。
+    2. 都不为空，先看 `L.val === R.val` 是否成立。
+    3. 值相等还不够，再递归比较 `L.left` 和 `R.right`、`L.right` 和 `R.left`。两对都对称才行。
     </details>
 
 1. 解法一
@@ -1476,7 +1468,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1：
 
-![paths-tree.jpg](./images/paths-tree.jpg)
+![根节点到两个叶子的路径](./images/paths-tree.jpg)
 
 ```
 输入：root = [1,2,3,null,5]
@@ -1492,7 +1484,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法
 
-    递归+回溯（回溯和递归是一一对应的，有一个递归，就要有一个回溯）。
+    递归 + 回溯。左右分支共用一个 `path`。每次进入子节点时 `push`，返回父节点时 `pop`，就能从同一条路径继续试下一个分支。
 
     ```js
     /**
@@ -1509,7 +1501,7 @@ myLinkedList.get(1);              // 返回 3
      */
     var binaryTreePaths = function (root) {
       const result = [];
-      traversal(root, [], result);
+      if (root) traversal(root, [], result);
       return result;
     };
 
@@ -1519,7 +1511,7 @@ myLinkedList.get(1);              // 返回 3
 
       if (cur.left) {
         traversal(cur.left, path, result);  // 方法代码有推入
-        path.pop(); // 回溯（回溯和递归是一一对应的，有一个递归，就要有一个回溯）
+        path.pop(); // 回溯，去掉刚才左子节点压入的值
       }
 
       if (cur.right) {
@@ -1544,7 +1536,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1：
 
-![leftsum-tree.jpg](./images/leftsum-tree.jpg)
+![左叶子 9 和 15](./images/leftsum-tree.jpg)
 
 ```
 输入: root = [3,9,20,null,null,15,7]
@@ -1655,7 +1647,7 @@ myLinkedList.get(1);              // 返回 3
 
       // 是满二叉树
       if (leftDepth === rightDepth) {
-        // 满二叉树节点总是：2^h - 1（跟节点h为1）
+        // 满二叉树节点总数为 2^h - 1（根节点在第 1 层）
         return Math.pow(2, leftDepth) - 1;
       } else {
         // 1根节点数 + 递归寻找子树是否是满二叉树
@@ -1679,7 +1671,7 @@ myLinkedList.get(1);              // 返回 3
     ```
 3. 解法三
 
-    [二叉树的层序遍历](#二叉树的层序遍历)，O(n)。
+    [二叉树的层序遍历](#二叉树的层序遍历)。用下标记录队首，避免每次 `unshift` 都要挪动已有元素。时间 O(n)，这个写法会保留遍历过的节点引用，空间 O(n)。
 
     ```js
     var countNodes = function (root) {
@@ -1687,18 +1679,19 @@ myLinkedList.get(1);              // 返回 3
 
       const queue = [];
 
-      root && queue.unshift(root);
+      root && queue.push(root);
 
-      while (queue.length > 0) {
+      let front = 0;
+      while (front < queue.length) {
         // 记录当前层级节点数
-        const length = queue.length;
+        const length = queue.length - front;
 
         for (let i = 0; i < length; i++) {
-          const node = queue.pop();
+          const node = queue[front++];
           result++;
           // 存放当前层下一层的节点
-          node.left && queue.unshift(node.left);
-          node.right && queue.unshift(node.right);
+          node.left && queue.push(node.left);
+          node.right && queue.push(node.right);
         }
       }
       return result;
@@ -1709,11 +1702,11 @@ myLinkedList.get(1);              // 返回 3
 ### 平衡二叉树
 给定一个二叉树，判断它是否是高度平衡的二叉树。
 
-本题中，一棵高度平衡二叉树定义为：一个二叉树每个节点 的左右两个子树的高度差的绝对值不超过 1 。
+本题中，高度平衡指的是每个节点的左右子树高度差的绝对值都不超过 1。
 
 1. 解法
 
-    递归。
+    递归。自底向上计算高度，用 `-1` 代表子树已经失衡。遇到 `-1` 直接往上返回，每个节点最多处理一次。
 
     ```js
     /**
@@ -1843,7 +1836,7 @@ myLinkedList.get(1);              // 返回 3
 
       if (cur.left) {
         traversal(cur.left, path, result);
-        path.pop(); // 回溯（回溯和递归是一一对应的，有一个递归，就要有一个回溯）
+        path.pop(); // 回溯，去掉刚才左子节点压入的值
       }
 
       if (cur.right) {
@@ -1855,11 +1848,11 @@ myLinkedList.get(1);              // 返回 3
 </details>
 
 ### 合并二叉树
-![merge.jpg](./images/merge.jpg)
+![两棵二叉树合并后的节点值](./images/merge.jpg)
 
 1. 解法一
 
-    递归。
+    递归。下面两种解法都直接修改第一棵树。若某个位置只有第二棵树有节点，就把那棵子树接过来，结果和原树会共用这些节点。
 
     ```js
     /**
@@ -1960,7 +1953,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法
 
-    二叉搜索树的中序排序是递增输出。递归，从最左边最小的数开始，然后中然后右，达成按递增顺序执行「中：处理」。
+    二叉搜索树允许重复值时，中序遍历得到的是非递减序列。相同的值挨在一起，边遍历边统计连续出现的次数就行。
 
     ```js
     /**
@@ -1978,17 +1971,17 @@ myLinkedList.get(1);              // 返回 3
     var findMode = function (root) {
       let count = 0;
       let maxCount = 1;
-      let pre = root;
+      let pre = null;
       let result = [];
-      // 中序遍历（二叉搜索树会按照递增排序）
+      // 相同的值在中序遍历中连续出现
       const travelTree = function (cur) {
         if (cur === null) { return; }
 
         // 左
         travelTree(cur.left);
 
-        // 中：处理（因为递增，所以以下处理逻辑）
-        if (pre.val === cur.val) {
+        // 中：与上一个访问的节点比较
+        if (pre && pre.val === cur.val) {
           count++;
         } else {
           count = 1;
@@ -2071,20 +2064,21 @@ myLinkedList.get(1);              // 返回 3
 
       const queue = [];
 
-      root && queue.unshift(root);
+      root && queue.push(root);
 
-      while (queue.length > 0) {
+      let front = 0;
+      while (front < queue.length) {
         // 记录当前层级节点数
-        const length = queue.length;
+        const length = queue.length - front;
 
         // 存放每一层的节点
         const curLevel = [];
         for (let i = 0; i < length; i++) {
-          const node = queue.pop();
+          const node = queue[front++];
           curLevel.push(node.val);
           // 存放当前层下一层的节点
-          node.left && queue.unshift(node.left);
-          node.right && queue.unshift(node.right);
+          node.left && queue.push(node.left);
+          node.right && queue.push(node.right);
         }
         // 把每一层的结果放到结果数组
         result.push(curLevel);
@@ -2094,8 +2088,9 @@ myLinkedList.get(1);              // 返回 3
     ```
 
 ### 子结构判断
-给定两棵二叉树 `tree1` 和 `tree2`，判断 `tree2` 是否以 `tree1` 的某个节点为根的子树具有 **相同的结构和节点值** 。
-注意，**空树** 不会是以 `tree1` 的某个节点为根的子树具有 **相同的结构和节点值** 。
+给定两棵二叉树 `tree1` 和 `tree2`，判断能否从 `tree1` 的某个节点开始，按 `tree2` 的结构匹配到所有对应的节点值。`tree1` 可以多出分支。
+
+注意，本题约定**空树**不算任何树的子结构。开始匹配之后，若 `tree2` 的某个分支已经走完，该分支就匹配成功。e.g. `[6,1]` 是 `[3,6,7,1,8]` 的子结构，`6` 的右子节点 `8` 可以不匹配。
 
 1. 解法
 
@@ -2135,7 +2130,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1:
 
-![tree.jpg](./images/tree.jpg)
+![由中序和后序序列构造的树](./images/tree.jpg)
 
 ```
 输入：inorder = [9,3,15,20,7], postorder = [9,15,7,20,3]
@@ -2161,7 +2156,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法
 
-    递归，构造二叉树。
+    递归，构造二叉树。后序最后一个值是根。在中序里找到它，左边有几个节点，就从后序开头切出几个节点给左子树。这里用 `pop()` 会改变传入的后序数组。
 
     ```js
     /**
@@ -2192,7 +2187,7 @@ myLinkedList.get(1);              // 返回 3
 ### 从前序与中序遍历序列构造二叉树
 1. 解法
 
-    递归，构造二叉树。
+    同样假设节点值互不相同。前序的第一个值是根，`shift()` 会改变传入的前序数组。两题都用了 `indexOf` 和 `slice`，当树退化成链表时，时间复杂度为 O(n²)。可以用哈希表预存中序下标，递归时传区间边界，省掉重复查找和切片。
 
     ```js
     var buildTree = function (preorder, inorder) {
@@ -2218,7 +2213,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 1：
 
-![tree1_.jpg](./images/tree1_.jpg)
+![最大二叉树的递归构造](./images/tree1_.jpg)
 
 ```
 输入：nums = [3,2,1,6,0,5]
@@ -2237,7 +2232,7 @@ myLinkedList.get(1);              // 返回 3
 
 示例 2：
 
-![tree2_.jpg](./images/tree2_.jpg)
+![递归构造的右子树](./images/tree2_.jpg)
 
 ```
 输入：nums = [3,2,1]
@@ -2329,7 +2324,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法
 
-    递归，就是数学证明。看不懂……
+    递归。刚看时没想明白，关键是先想清楚每次返回什么。当前子树里一个目标都没有就返回 `null`，只有一个就返回它，两个都在就返回最近公共祖先。题目保证 `p`、`q` 都存在，所以遇到其中一个节点就可以直接返回。若左右子树各找到一个，当前根节点就是答案。
 
     ```js
     /**
@@ -2379,7 +2374,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法
 
-    从root出发，找到抵达 起点 和 终点 的路径，然后去掉前缀相同的部分——找到最近公共祖先，最后解为：起点 -> 最近公共祖先 -> 终点。
+    节点值互不相同，起点和终点都在树里。从根出发找到两条路径，公共前缀的终点就是最近公共祖先。起点剩下几步，就先向上走几个 `U`，再接上终点路径剩下的方向。e.g. `LLR` 到 `LR`，去掉开头的 `L`，结果为 `UUR`。
 
     ```js
     /**
@@ -2397,34 +2392,29 @@ myLinkedList.get(1);              // 返回 3
      * @return {string}
      */
     var getDirections = function (root, startValue, destValue) {
-      let pathToStart = [root];
+      const pathToStart = [];
       helper(root, startValue, pathToStart);
 
-      let pathToDest = [root];
+      const pathToDest = [];
       helper(root, destValue, pathToDest);
 
-      let commonParent = null;  // 最近公共祖先（若要求返回节点值）
-
-      // 找到最近公共祖先
+      // 一次找出公共前缀的长度，避免每轮都 slice(1) 复制剩下的路径
+      let i = 0;
       while (
-        pathToStart.length > 0 &&
-        pathToDest.length > 0 &&
-        pathToStart[0] === pathToDest[0]
+        i < pathToStart.length &&
+        i < pathToDest.length &&
+        pathToStart[i] === pathToDest[i]
       ) {
-        commonParent = pathToStart[0];
-
-        pathToStart = pathToStart.slice(1);
-        pathToDest = pathToDest.slice(1);
+        i++;
       }
 
-      // 左边向上 + 右边向下
-      return "U".repeat(pathToStart.length) + pathToDest.join("");
+      // 路径长度按边数算，为 up + pathToDest.length - i
+      const up = pathToStart.length - i;
+      return "U".repeat(up) + pathToDest.slice(i).join("");
 
-      // 若要求返回节点值，则：
-      // return pathToStart.reverse().concat(commonParent).concat(pathToDest).map((node)=>node.val);
-
-      // 若要求返回长度，则：
-      // return pathToStart.length + 1 + pathToDest.length;
+      // 若要返回沿途节点值，先把两个路径数组都初始化为 [root]，
+      // 再按下方注释压入节点。公共祖先只保留一次，最后改为返回：
+      // return pathToStart.slice(i).reverse().concat(pathToDest.slice(i - 1)).map(node => node.val);
     };
 
     // 递归、深度优先，查找：以node为根节点，目标是target的路径，路径存储在path
@@ -2636,7 +2626,7 @@ myLinkedList.get(1);              // 返回 3
 ### 把二叉搜索树转换为累加树
 1. 解法
 
-    递归，反中序遍历（后->中->前）累加。
+    递归。按右子树 → 根 → 左子树的顺序访问。题目中键互不相同，访问当前节点时，比它大的值都已累加在 `pre` 里。
 
     ```js
     /**
@@ -2796,7 +2786,7 @@ myLinkedList.get(1);              // 返回 3
 
 1. 解法
 
-    双指针法，最大的平方值一定在两端。
+    双指针法。最大的平方值一定在两端，比较两个端点的绝对值，把较大的平方写到结果数组末尾，再往前填。每个元素只处理一次，时间 O(n)。若每次 `unshift` 到数组头部，还要反复移动已有元素。
 
     ```js
     /**
@@ -2804,17 +2794,18 @@ myLinkedList.get(1);              // 返回 3
      * @return {number[]}
      */
     var sortedSquares = function(nums) {
-        const newNums = [];
+        const newNums = new Array(nums.length);
+        let write = nums.length - 1;
         let left = 0;
         let right = nums.length - 1;
 
         while (left <= right) {
             // 最大的平方值一定在两端
-            if (Math.abs(nums[left]) > nums[right]) {
-                newNums.unshift(nums[left] ** 2);
+            if (Math.abs(nums[left]) > Math.abs(nums[right])) {
+                newNums[write--] = nums[left] ** 2;
                 left++;
             } else {
-                newNums.unshift(nums[right] ** 2);
+                newNums[write--] = nums[right] ** 2;
                 right--;
             }
         }
@@ -2857,7 +2848,7 @@ myLinkedList.get(1);              // 返回 3
     ```
 2. 解法二
 
-    利用题目的条件：数字在下标范围内。并且不用额外的数组。自哈希
+    利用数字都在下标范围内这个条件，试着把数字 `x` 放到 `nums[x]`。若 `x` 还没归位，位置上却已经有个 `x`，就找到了重复值。每次交换至少让一个数字归位，所以总时间 O(n)，额外空间 O(1)，会修改原数组。
 
     ```js
     var findRepeatNumber = function (nums) {
@@ -2883,7 +2874,7 @@ myLinkedList.get(1);              // 返回 3
 
 3. 解法三
 
-    哈希表。
+    用 `Set` 记下已经见过的数字。
 
     ```js
     var findRepeatNumber = function (nums) {
@@ -2894,18 +2885,18 @@ myLinkedList.get(1);              // 返回 3
         if (oneSet.has(nums[i])) {
           return nums[i];
         }
-        oneSet.set(nums[i]);
+        oneSet.add(nums[i]);
       }
     };
     ```
 4. 解法四
 
-    排序后比较。
+    排序后比较相邻元素。`sort()` 会修改原数组。
 
     ```js
     var findRepeatNumber = function (nums) {
       // 排序后比较
-      const sortedNums = nums.sort()
+      const sortedNums = nums.sort((a, b) => a - b);
       for (let i = 0, length = sortedNums.length; i < length - 1; i++) {
         if (sortedNums[i] === sortedNums[i + 1]) {
           return sortedNums[i]
@@ -2934,6 +2925,8 @@ nums 是一个非递减数组
 
 1. 解法一
 
+    二分查找第一个 `>= target` 和第一个 `> target` 的位置。两者之间是左闭右开的区间，下标相减就是出现次数。若不存在目标，两个下标相同，结果恰好为 0。
+
     ```js
     /**
      * @param {number[]} nums
@@ -2943,10 +2936,7 @@ nums 是一个非递减数组
     var search = function (nums, target) {
       const leftIdx = binarySearch(nums, target, true);
       const rightIdx = binarySearch(nums, target, false);
-      if (leftIdx !== rightIdx) {
-        return rightIdx - leftIdx;
-      }
-      return 0;
+      return rightIdx - leftIdx;
     };
 
     // 二分搜索：nums中，第一个大于等于 或 第一个大于 target 的下标
@@ -3074,7 +3064,7 @@ nums 是一个非递减数组
 
 1. 解法一
 
-    >开闭区间的选择？
+    >为什么 `right` 可以取 `nums.length`？二分查找第一个 `nums[i] !== i` 的位置，没找到就返回 `nums.length`。e.g. `[0,1,2]` 缺的是 3，查找过程中不会读 `nums[3]`。
 
     ```js
     /**
@@ -3083,7 +3073,7 @@ nums 是一个非递减数组
      */
     var missingNumber = function (nums) {
       let left = 0;
-      // 设置超出数组的下标，这样可以多判断一次，因为最大下标比长度小1，而最大数字等于长度
+      // 左闭右开，right 本身不参与本轮比较
       let right = nums.length;
       // 二分搜索
       while (left < right) {
@@ -3105,7 +3095,7 @@ nums 是一个非递减数组
 
 2. 解法二
 
-    暴力搜索、穷举搜索。
+    还可以顺序查找、用等差数列求和或异或。求和时注意安全整数的范围，JS 对 `Number` 做异或时会先转成 32 位有符号整数。
 
     ```js
     var missingNumber = function (nums) {
@@ -3143,7 +3133,7 @@ nums 是一个非递减数组
 ### 旋转数组的最小数字
 把一个数组最开始的若干个元素搬到数组的末尾，我们称之为数组的旋转。
 
-给你一个可能存在 重复 元素值的数组 numbers，它原来是一个升序排列的数组，并按上述情形进行了一次旋转。请返回旋转数组的最小元素。例如，数组 [3,4,5,1,2] 为 [1,2,3,4,5] 的一次旋转，该数组的最小值为1。
+给定一个由非递减数组旋转得到的非空数组 `numbers`，其中可以有重复值。请返回最小值。e.g. `[1,2,3,4,5]` 旋转后得到 `[3,4,5,1,2]`，最小值为 1。
 
 示例 1：
 
@@ -3161,7 +3151,7 @@ nums 是一个非递减数组
 
 1. 解法一
 
-    二分法查找，对比中点值和最右边值。
+    二分法，对比中点值和最右边的值。相等时只能安全地排除最右边这一项，因为中点还留着一个相同的值。e.g. 全部相等时每轮只少一项，最坏时间复杂度 O(n)。
 
     ```js
     /**
@@ -3247,7 +3237,7 @@ nums 是一个非递减数组
 输入：nums1 = [1,2,3,0,0,0], m = 3, nums2 = [2,5,6], n = 3
 输出：[1,2,2,3,5,6]
 解释：需要合并 [1,2,3] 和 [2,5,6] 。
-合并结果是 [1,2,2,3,5,6] ，其中斜体加粗标注的为 nums1 中的元素。
+合并结果是 [1,2,2,3,5,6]。
 ```
 
 示例 2：
@@ -3281,7 +3271,7 @@ nums 是一个非递减数组
 
 1. 解法一
 
-    从后向前，双指针。
+    从后往前，双指针。每次把较大的数放进 `nums1` 末尾的空位，避免覆盖还没比较的数。时间 O(m + n)，额外空间 O(1)。
 
     ```js
     /**
@@ -3307,9 +3297,9 @@ nums 是一个非递减数组
          k--;
        }
 
-       // 若nums2还没有到头，则需要直接把nums2顶部剩余项直接替换nums1顶部
-       if (j >= 0) {
-         nums1.splice(0, j + 1, ...nums2.slice(0, j + 1));
+       // nums1 剩下的元素已经在原位，只需补上 nums2 剩下的元素
+       while (j >= 0) {
+         nums1[k--] = nums2[j--];
        }
      };
     ```
@@ -3319,7 +3309,7 @@ nums 是一个非递减数组
 
 2. 解法二
 
-    暴力解法，利用一个新数据（空间复杂度O(m+n)）。不推荐。
+    也可以从前往后合并，先存到新数组里，额外空间 O(m + n)。
 
     ```js
     var merge = function (nums1, m, nums2, n) {
@@ -3408,6 +3398,7 @@ for (int i = 0; i < k; i++) {
      * @return {number}
      */
     var removeDuplicates = function (nums) {
+      if (nums.length === 0) return 0;
       let left;
       let right;
       for (left = 0, right = 1; right < nums.length; right++) {
@@ -3424,7 +3415,7 @@ for (int i = 0; i < k; i++) {
     ```
 
 ### 判断扑克牌顺子
-0代表任意数。
+从一副扑克牌里抽 5 张，判断能否排成连续的 5 个数。A 算 1，J、Q、K 分别算 11、12、13，大小王用 0 表示，可以补任意一个数。先排序，遇到重复的非零牌就不成立，否则看 0 够不够补中间的空位。
 
 1. 解法
 
@@ -3503,11 +3494,8 @@ for (int i = 0; i < k; i++) {
       // 双指针，移动数组，最后补0
       let noZeroIndex = 0;
       for (let i = 0; i < nums.length; i++) {
-        if (i !== noZeroIndex) {
-          nums[noZeroIndex] = nums[i];
-        }
-
         if (nums[i] !== 0) {
+          if (i !== noZeroIndex) nums[noZeroIndex] = nums[i];
           noZeroIndex++;
         }
       }
@@ -3521,7 +3509,7 @@ for (int i = 0; i < k; i++) {
 
     ```js
     var moveZeroes = function (nums) {
-      // 双指针。若 i项!==0，则替换i、j项的值并j指针自增。
+      // 双指针。right 找到非零项后，把它换到 left 的位置，left 再往后走。
       for (let right = 0, left = 0; right < nums.length; right++) {
         if (nums[right] !== 0) {
           [nums[right], nums[left]] = [nums[left], nums[right]];
@@ -3557,7 +3545,7 @@ for (int i = 0; i < k; i++) {
 
 1. 解法一
 
-    从右上角开始行动（类似二叉树搜索或二分搜索），只能向下和向左，O(n+m)。
+    从右上角开始。当前值太小，这一行剩下的值只会更小，排除这一行。当前值太大，排除这一列。每步排除一行或一列，时间 O(m + n)。
 
     ```js
     /**
@@ -3566,17 +3554,17 @@ for (int i = 0; i < k; i++) {
      * @return {boolean}
      */
     var findNumberIn2DArray = function (matrix, target) {
-      const columnLength = matrix.length;
-      const rowLength = matrix[0]?.length ?? 0;
+      const rows = matrix.length;
+      const cols = matrix[0]?.length ?? 0;
 
-      let column = 0;
-      let row = rowLength - 1;
-      // 从右上角开始行动（类似二叉树搜索或二分搜索），只能向下和向左
-      while (column < columnLength && row >= 0) {
-        if (matrix[column][row] < target) {
-          column++;
-        } else if (matrix[column][row] > target) {
-          row--;
+      let row = 0;
+      let col = cols - 1;
+      // 从右上角开始，只能向下或向左
+      while (row < rows && col >= 0) {
+        if (matrix[row][col] < target) {
+          row++;
+        } else if (matrix[row][col] > target) {
+          col--;
         } else {
           return true;
         }
@@ -3590,21 +3578,21 @@ for (int i = 0; i < k; i++) {
 
 2. 解法二
 
-    从左下角开始行动（类似二叉树搜索或二分搜索），只能向上或向右，O(n+m)。
+    从左下角开始。当前值太小就向右走，太大就向上走，时间 O(m + n)。
 
     ```js
     var findNumberIn2DArray = function (matrix, target) {
-      const columnLength = matrix.length;
-      const rowLength = matrix[0]?.length ?? 0;
+      const rows = matrix.length;
+      const cols = matrix[0]?.length ?? 0;
 
-      let column = columnLength - 1;
-      let row = 0;
-      // 从左下角开始行动（类似二叉树搜索或二分搜索），只能向上或向右
-      while (column >= 0 && row < rowLength) {
-        if (matrix[column][row] < target) {
-          row++;
-        } else if (matrix[column][row] > target) {
-          column--;
+      let row = rows - 1;
+      let col = 0;
+      // 从左下角开始，只能向上或向右
+      while (row >= 0 && col < cols) {
+        if (matrix[row][col] < target) {
+          col++;
+        } else if (matrix[row][col] > target) {
+          row--;
         } else {
           return true;
         }
@@ -3654,7 +3642,7 @@ for (int i = 0; i < k; i++) {
 
 1. 解法一
 
-    滑动窗口（双指针）。
+    滑动窗口（双指针）。题目给的是正整数，右边多放一个数，和就变大。和达到 `target` 后，尽量收缩左边界，直到和又小于 `target`。两个指针各走一遍，时间 O(n)。若允许负数，这个判断就不一定成立了。
 
     ```js
     /**
@@ -3710,10 +3698,11 @@ for (int i = 0; i < k; i++) {
     var minSubArrayLen = function(target, nums) {
         let minLen = 0;
         for(let i = 0; i < nums.length; i++){
-            let sum = nums[i]
+            let sum = 0;
 
             // 已超时
-            for(let j = i; j < nums.length;sum+= nums[++j]){
+            for (let j = i; j < nums.length; j++) {
+              sum += nums[j];
                 if(sum >= target){
                     minLen =  minLen === 0 ? j - i + 1 : Math.min(j - i + 1,minLen);
                     break;
@@ -3725,7 +3714,7 @@ for (int i = 0; i < k; i++) {
     ```
 3. 解法三
 
-    把暴力解法改成二分法，从而达到O(n*logn)。
+    正整数数组的前缀和严格递增。固定起点 `j`，二分查找第一个满足 `sums[bound] >= sums[j] + target` 的位置，长度就是 `bound - j`。时间 O(n log n)，额外空间 O(n)。
 
     ```js
     var minSubArrayLen = function (target, nums) {
@@ -3962,14 +3951,14 @@ for (int i = 0; i < k; i++) {
     ```
 2. 解法二
 
-    前缀和+哈希表，O(n)。
+    前缀和 + 哈希表，平均时间 O(n)，空间 O(n)。这里有负数，不能直接照搬上面那种滑动窗口。当前前缀和是 `s`，之前出现过几次 `s - k`，就有几个以当前元素结尾的答案。先查再记，否则 `k = 0` 时会把空数组也算进去。
 
     ```js
     const subarraySum = (nums, k) => {
       let result = 0;
 
       // 哈希表 {前缀和的数值: 数量}
-      const map = new Map([[0, 1]]); // 需要初始化0个项前缀和为0有1个的情况，用于避免遗漏后面第一个直接等于k的前缀和计数
+      const map = new Map([[0, 1]]); // 空前缀的和是 0，用来统计从下标 0 开始的子数组
 
       // 前缀和
       let prefixSum = 0;
@@ -4012,10 +4001,9 @@ for (int i = 0; i < k; i++) {
      */
     var productExceptSelf = function (nums) {
       const len = nums.length;
-      const result = Array.from({ length: len });
+      const result = new Array(len).fill(1);
 
       // result[i]：先保存索引i左侧所有元素的乘积
-      result[0] = 1; // 因为索引0左侧没有元素
       for (let i = 1; i < len; i++) {
         result[i] = nums[i - 1] * result[i - 1];
       }
@@ -4040,7 +4028,7 @@ for (int i = 0; i < k; i++) {
 
 从最外层（深度0）开始，最多展开 `n` 层。e.g. `[1,[2,[3]]]` 展开一层得到 `[1,2,[3]]`。
 
-请在没有使用内置方法 `Array.flat` 的前提下解决这个问题。
+请在没有使用内置方法 `Array.prototype.flat()` 的前提下解决这个问题。
 
 示例 1：
 
@@ -4083,12 +4071,12 @@ n = 2
 
 1. 解法一
 
-    递归
+    递归。超过调用栈深度时会报错，大数组也要避免用 `push(...arr)` 一次传入太多参数。
 
     ```js
     /**
      * @param {Array} arr
-     * @param {number} depth
+     * @param {number} n
      * @return {Array}
      */
     var flat = function (arr, n) {
@@ -4097,7 +4085,7 @@ n = 2
 
         for (let item of arr) {
           if (Array.isArray(item)) {
-            result.push(...flat(item, n - 1))
+            for (const value of flat(item, n - 1)) result.push(value);
           } else {
             result.push(item);
           }
@@ -4110,7 +4098,7 @@ n = 2
     ```
 2. 解法二
 
-    循环（利用了`Array.prototype.concat`对参数尝试去掉一层嵌套的机制）。
+    循环。`concat` 可以把数组参数展开一层。下面用展开语法传参，外层元素过多时要留意参数个数上限。
 
     ```js
     var flat = function (arr, n) {
@@ -4140,7 +4128,7 @@ n = 2
 ```
 输入：nums = [0,0,1,1,1,1,2,3,3]
 输出：7, nums = [0,0,1,1,2,3,3]
-解释：函数应返回新长度 length = 7, 并且原数组的前五个元素被修改为 0, 0, 1, 1, 2, 3, 3。不需要考虑数组中超出新长度后面的元素。
+解释：函数应返回新长度 length = 7, 并且原数组的前七个元素被修改为 0, 0, 1, 1, 2, 3, 3。不需要考虑数组中超出新长度后面的元素。
 ```
 
 提示：
@@ -4151,7 +4139,7 @@ n = 2
 
 1. 解法
 
-    双指针。
+    双指针。这里 `maxRepeatTimes` 指第一次出现之后还允许重复几次。默认是 1，也就是每个值最多保留两次。
 
     ```js
     /**
@@ -4159,6 +4147,7 @@ n = 2
      * @return {number}
      */
     var removeDuplicates = function (nums, maxRepeatTimes = 1) {
+      if (nums.length === 0) return 0;
       let left;
       let right;
       let repeatTimes = 0;
@@ -4284,27 +4273,30 @@ n = 2
     var findDiagonalOrder = function (mat) {
       const result = [];
 
-      const row = mat[0].length; // 行长度
-      const column = mat.length; // 列长度
+      if (!mat.length || !mat[0].length) return result;
+      const row = mat[0].length; // 每行的元素个数，即列数
+      const column = mat.length; // 每列的元素个数，即行数
 
       let flag = false;
 
-      // i、_i：行下标；j：列下标
+      // 从第一行出发，i、_i 是列下标，j 是行下标
       for (let i = 0; i <= row - 1; i++) {
         const tempArr = [];
         for (let j = 0, _i = i; j <= column - 1 && _i >= 0; j++, _i--) {
-          flag ? tempArr.push(mat[j][_i]) : tempArr.unshift(mat[j][_i]);
+          tempArr.push(mat[j][_i]);
         }
+        if (!flag) tempArr.reverse();
         result.push(...tempArr);
         flag = !flag;
       }
 
-      // i：行下标；j、_j：列下标
+      // 再从最右一列出发，i 是列下标，j、_j 是行下标
       for (let j = 1; j <= column - 1; j++) {
         const tempArr = [];
         for (let i = row - 1, _j = j; i >= 0 && _j <= column - 1; i--, _j++) {
-          flag ? tempArr.push(mat[_j][i]) : tempArr.unshift(mat[_j][i]);
+          tempArr.push(mat[_j][i]);
         }
+        if (!flag) tempArr.reverse();
         result.push(...tempArr);
         flag = !flag;
       }
@@ -4334,12 +4326,11 @@ n = 2
       for (let i = 0, j = s.length - 1; i < j; i++, j--) {
         [s[i], s[j]] = [s[j], s[i]];
       }
-      return s;
     };
     ```
 
 ### 反转字符串 II
-给定一个字符串 `s` 和一个整数 `k`，从字符串开头算起，每计数至 `2k` 个字符，就反转这 `2k` 字符中的前 `k` 个字符。
+给定一个由小写英文字母组成的字符串 `s` 和一个正整数 `k`，从字符串开头算起，每计数至 `2k` 个字符，就反转这 `2k` 字符中的前 `k` 个字符。
 
 - 如果剩余字符少于 `k` 个，则将剩余字符全部反转。
 - 如果剩余字符小于 `2k` 但大于或等于 `k` 个，则反转前 `k` 个字符，其余字符保持原样。
@@ -4406,7 +4397,7 @@ n = 2
         if (arr[i] === " ") spaceCount++;
       }
 
-      arr.length += spaceCount * 2; // 1个空格转化为3个字母
+      arr.length += spaceCount * 2; // 1个空格转化为3个字符
       // 数组遍历，一定要从后往前遍历，避免从前往后，造成字符被修改，导致错误！
       for (let i = oldLen - 1, j = arr.length - 1; i >= 0; i--, j--) {
         if (arr[i] !== " ") arr[j] = arr[i];
@@ -4438,7 +4429,7 @@ n = 2
 
 1. 解法一
 
-    三次翻转。
+    三次翻转。下面三种写法假设 `0 <= n <= s.length`，按 JS 的字符串下标计算位数。如果要支持旋转超过一整圈，先判断空串，再用 `n %= s.length`。
 
     ```js
     /**
@@ -4518,7 +4509,7 @@ s 只包含小写字母。
 
 1. 解法一
 
-    哈希表保存所有字符出现次数。
+    用 `Map` 统计字符出现次数。更新已有键时，键的迭代顺序不变，所以再按首次插入的顺序找出计数为 1 的第一个字符就行。
 
     ```js
     /**
@@ -4681,7 +4672,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 给定 `n` ，请计算 `F(n)` 。
 
-答案需要取模 1e9+7(1000000007) ，如计算初始结果为：1000000008，请返回 1。
+这里按要求对 `1000000007` 取模。每一步都可以先取模，这样即使完整的 `F(n)` 超出 `Number` 的安全整数范围，下面的加法仍然能得到准确的余数。
 
 示例 1：
 
@@ -4786,16 +4777,16 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 1. 解法
 
-    设跳上 n 级台阶有 f(n) 种跳法。在所有跳法中，最后一步只有两种情况：跳上 1 级或 2 级台阶，即 f(n)=f(n−1)+f(n−2)。本题可转化为 求斐波那契数列第 n 项的值。
+    设跳上 n 级台阶有 f(n) 种跳法。最后一步只有两种情况，跳 1 级或 2 级，所以 `f(n) = f(n - 1) + f(n - 2)`。
 
-    略。与上一题（[斐波那契数](#斐波那契数)）基本一致，改下初始值即可：初始值`1`、`2`。
+    和上一题（[斐波那契数](#斐波那契数)）比，要注意下标。`f(0) = 1`（一步也不走）、`f(1) = 1`，所以 `f(2) = 2`。用上题的初始值，求的就是 `F(n + 1)`。
 
 ### 三步问题
 楼梯有n阶台阶，一次可以上1阶、2阶或3阶。计算上n阶有多少种走法。结果可能很大，你需要对结果模1000000007。
 
 1. 解法一
 
-    动态规划。
+    动态规划。最后一步分别可能从第 `i - 1`、`i - 2`、`i - 3` 阶走过来，三种情况互不重叠。e.g. `n = 4` 时有 `4 + 2 + 1 = 7` 种走法。
 
     ```js
     /**
@@ -4812,8 +4803,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
       dp[3] = 4;
 
       for (let i = 4; i <= n; i++) {
-        // 转移方程（跳到倒一、跳到倒二、跳到倒三，注意剩下3台阶不能再加数量，否则会重复）
-        // 任意2次相加取模都可
+        // 最后一步走 1、2、3 阶，分别对应前三项的走法数
         dp[i] = (dp[i - 3] + ((dp[i - 2] + dp[i - 1]) % modulo)) % modulo;
       }
       return dp[n];
@@ -4825,7 +4815,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 2. 解法二
 
-    滚动数组（优化空间）。
+    滚动数组（优化空间）。`a`、`b`、`c` 初始化为第 3、2、1 阶的答案，第一次更新算的是第 4 阶。
 
     ```js
     var waysToStep = (n) => {
@@ -4844,7 +4834,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
       let a = 4;
       let b = 2;
       let c = 1;
-      for (let i = 3; i <= n; i++) {
+      for (let i = 4; i <= n; i++) {
         const temp_a = a;
         const temp_b = b;
         a = (a + ((b + c) % modulo)) % modulo;
@@ -4871,7 +4861,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 1. 解法
 
-    动态规划。
+    动态规划。以当前元素结尾的最大和，等于当前值加上前一项的最大和与 0 中较大的那个。整个子数组不能为空，所以用 `nums[0]` 初始化答案。e.g. `[-3, -1]` 的答案为 `-1`。
 
     ```js
     /**
@@ -4892,7 +4882,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
     ```
 
 ### 股票的最大利润
-假设把某股票的价格按照时间先后顺序存储在数组中，请问买卖该股票一次可能获得的最大利润是多少？
+数组 `prices` 按时间先后记录股价。最多买卖一次，先买后卖，也可以不交易，求最大利润。
 
 示例 1:
 
@@ -4900,7 +4890,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 输入: [7,1,5,3,6,4]
 输出: 5
 解释: 在第 2 天（股票价格 = 1）的时候买入，在第 5 天（股票价格 = 6）的时候卖出，最大利润 = 6-1 = 5 。
-     注意利润不能是 7-1 = 6, 因为卖出价格需要大于买入价格。
+     注意，不能用 7 - 1 算利润。股价为 7 的那天在股价为 1 的那天之前，不能先卖后买。
 ```
 
 示例 2:
@@ -4918,7 +4908,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 1. 解法
 
-    动态规划，滚动、不记录。
+    遍历时只记录之前的最低买入价和最大利润。先用今天的价格试着卖出，再用它更新最低买入价。
 
     ```js
     /**
@@ -4928,11 +4918,10 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
     var maxProfit = function (prices) {
       let result = 0;
 
-      // 动态规划（滚动、不记录）
-      let minPrice = prices[0] || 0; // 记录历史最低价格。或 = Number.MAX_VALUE;
-      for (const price of prices) {
-        minPrice = Math.min(minPrice, price); // 滚动更新的 历史最低价格
-        result = Math.max(result, price - minPrice);
+      let minPrice = prices[0];
+      for (let i = 1; i < prices.length; i++) {
+        result = Math.max(result, prices[i] - minPrice);
+        minPrice = Math.min(minPrice, prices[i]);
       }
       return result;
     };
@@ -4977,20 +4966,16 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 1. 解法一
 
-    数学规律。
+    数学规律。把允许的操作次数记作 `t`，避免和题目中的临界楼层 `f` 混淆。第一枚鸡蛋第一次最多从第 `t` 层扔。万一碎了，第二枚还可以从第 1 层逐层试到第 `t - 1` 层。若没碎，剩下 `t - 1` 次，下一次最多再往上走 `t - 1` 层。
+
+    这样最多能覆盖 `t + (t - 1) + ... + 1` 层。找第一个能覆盖 `n` 层的 `t` 即可。e.g. 13 次最多覆盖 91 层，14 次能覆盖 105 层，所以 100 层需要 14 次。
 
     ```js
-    // ①第一枚鸡蛋用于从低到高、间隔楼层直到破碎
-    // ②第二枚鸡蛋用于在第一枚鸡蛋确认的最高不碎层到最低破碎层之间，由低到高逐层测试
-    // ③为了稳定操作数，第一枚鸡蛋确定的间隔层 每测试成功一次都要递减1。
-    //   假设第一次间隔层是f，那么第二次间隔层就是f-1，以此类推至最后一个间隔是1：
-    //   f + f-1 + f-2 + ... + f-(f-1)=总楼层数n
-    //   这样得到的f就是操作数的上限
     function twoEggDrop(n) {
-      let f;
-      // 找到第一个小于或等于 n 的等差求和的项数（第一项是1，公差是1）
-      for (f = 1; sumOfArithmeticSequence(1, 1, f) < n; f++) {}
-      return f;
+      let t;
+      // 第一个满足 1 + 2 + ... + t >= n 的 t
+      for (t = 1; sumOfArithmeticSequence(1, 1, t) < n; t++) {}
+      return t;
     };
 
     // 等差数列的求和。a1：第1项；d：公差；n：项数
@@ -5001,7 +4986,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
     ```
 2. 解法二
 
-    动态规划。
+    动态规划。若从第 `i` 层扔，碎了就剩下方 `i - 1` 层和 `k - 1` 枚鸡蛋，没碎就剩上方 `n - i` 层和 `k` 枚鸡蛋。先在两种结果中取较大值，再在所有起始楼层中选最小值，最后加上这一次操作。
 
     ```js
     function twoEggDrop(n, k = 2) {
@@ -5110,7 +5095,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
     var maxSubArray = function (nums) {
       let result = nums[0];
 
-      // dp[i]：以nums[i]为结尾的最大连续子序列和为dp[i]。
+      // dp[i] 表示以 nums[i] 结尾的连续子数组的最大和。
       const dp = [];
 
       dp[0] = nums[0];
@@ -5154,7 +5139,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 1. 解法
 
-    动态规划，一个回文去掉两头依然是回文：dp[i][j] = (s[i]===s[j]) && dp[i+1][j-1]（注意边界）。
+    动态规划。`dp[i][j]` 表示子串 `s[i..j]` 是否为回文。首尾字符相等时，长度不超过 3 就是回文。更长的子串再看 `dp[i + 1][j - 1]`。时间和空间复杂度都为 O(n²)。
 
     ```js
     /**
@@ -5179,15 +5164,15 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
       }
 
       // dp每个参考左下方的dp的值，因此从第2列开始 && 先 列 再 行
-      for (let j = 1; j < len; j++) { // 行（字符串有边界）
-        for (let i = 0; i < j; i++) { // 列（字符串左边界）
+      for (let j = 1; j < len; j++) { // 列（字符串右边界）
+        for (let i = 0; i < j; i++) { // 行（字符串左边界）
           // 头尾字符不等
           if (s[i] !== s[j]) {
             dp[i][j] = false;
           }
           // 头尾字符相等
           else {
-            // 头尾去掉后：没有字符(j-i<i+1) || 仅剩1个字符（j-1===i+1）
+            // 去掉首尾后，剩下 0 个或 1 个字符
             if (j - i <= 2) { // j-1-(i+1)<=0
               dp[i][j] = true;
             } else {
@@ -5256,7 +5241,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 1. 解法
 
-    哈希表，每个单词都进行哈希 并且 对比第一个单词的哈希，取少的数量。
+    用第一个单词的字符计数初始化 `minCount`。每多看一个单词，就把每个字符的计数更新为两者中较小的那个，最后得到它在所有单词中共同出现的次数。
 
     ```js
     /**
@@ -5349,7 +5334,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
       }
     };
 
-    // 取数值各个位上的单数之和
+    // 计算各位数字的平方和
     const getSum = (num) => {
       let sum = 0;
       while (num !== 0) {
@@ -5400,7 +5385,7 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 
 1. 解法一
 
-    哈希法（**当我们需要查询一个元素是否出现过，或者一个元素是否在集合里的时候，就要第一时间想到哈希法**），O(n)。
+    哈希法。用 `Map` 保存已经见过的值和下标，先找 `target - nums[i]`，再存当前项，就不会重复使用同一个下标。平均时间 O(n)，空间 O(n)。
 
     ```js
     /**
@@ -5413,8 +5398,8 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
       const hash = new Map();
       for (let i = 0; i < nums.length; i++) {
         const leftValue = target - nums[i];
-        if (hash.get(leftValue) !== undefined) {
-          return [i, hash.get(leftValue)];
+        if (hash.has(leftValue)) {
+          return [hash.get(leftValue), i];
         } else {
           hash.set(nums[i], i);
         }
@@ -5447,6 +5432,8 @@ F(n) = F(n - 1) + F(n - 2)，其中 n > 1
 </details>
 
 ### 有效的字母异位词
+给定两个只包含小写英文字母的字符串 `s` 和 `t`，判断它们是否包含相同的字母，且每个字母出现次数相同。这个条件允许用长度为 26 的数组计数。
+
 1. 解法
 
     ```js
@@ -5788,11 +5775,11 @@ nums[0] + nums[3] + nums[4] = (-1) + 2 + (-1) = 0 。
             right--;
 
             // 去重需要
-            while (nums[right] === nums[right + 1]) {
+            while (middle < right && nums[right] === nums[right + 1]) {
               right--;
             }
             // 去重需要
-            while (nums[middle] === nums[middle - 1]) {
+            while (middle < right && nums[middle] === nums[middle - 1]) {
               middle++;
             }
           } else if (total < 0) {
@@ -5807,7 +5794,7 @@ nums[0] + nums[3] + nums[4] = (-1) + 2 + (-1) = 0 。
     ```
 
 ### 四数之和
-给你一个由 `n` 个整数组成的数组 `nums` ，和一个目标值 `target` 。请你找出并返回满足下述全部条件且**不重复**的四元组 `[nums[a], nums[b], nums[c], nums[d]]` （若两个四元组元素一一对应，则认为两个四元组重复）。
+给定整数数组 `nums` 和目标值 `target`，找出所有和为 `target` 的四元组。四个下标必须互不相同。按值去重，同一组数换个顺序也只算一次。
 
 1. 解法
 
@@ -5875,7 +5862,7 @@ nums[0] + nums[3] + nums[4] = (-1) + 2 + (-1) = 0 。
 
 1. 解法
 
-    哈希表，1次针对2个数的写哈希，1次针对另外2个数的找哈希。
+    先统计前两个数组中每种两数之和出现了几次，再遍历后两个数组，查找每个和的相反数出现的次数。这里统计的是下标组合，值相同也要累计。平均时间 O(n²)，额外空间最多 O(n²)。
 
     ```js
     /**
@@ -5936,7 +5923,7 @@ nums[0] + nums[3] + nums[4] = (-1) + 2 + (-1) = 0 。
 
 1. 解法一
 
-    哈希表，仅遍历一次，哈希表key代表数字、value代表该key数字连续长度。
+    哈希表。每段连续数字只要在两个端点上记准区间长度就行。新来的 `num` 以前没出现过，若 `num - 1` 或 `num + 1` 已经出现，就一定是相邻区间的端点。把左右两段接起来，再更新新端点。
 
     ```js
     /**
@@ -5974,7 +5961,7 @@ nums[0] + nums[3] + nums[4] = (-1) + 2 + (-1) = 0 。
 
 2. 解法二
 
-    哈希表，为了达到 O(n)，仅对最小的数字进行累加计数操作。
+    先用 `Set` 去重。只有 `i - 1` 不在集合里时，`i` 才是某段连续序列的起点。从每段的起点往后数，每个不同的值只归属一段，平均时间 O(n)。
 
     ```js
     var longestConsecutive = function (nums) {
@@ -6049,39 +6036,32 @@ myQueue.empty(); // return false
 
 1. 解法
 
-    **所有`用2个栈实现1个队列`的方法：2个栈，一个栈出 -> 一个栈入 所有数据之后，就能够把原顺序颠倒。**
+    **两个栈倒一次，顺序就反了。** 新元素只进 `inStack`。要取队首时，只有 `outStack` 为空才把 `inStack` 里的元素全部倒过去。每个元素最多进出两个栈各一次，单次操作最坏 O(n)，连续操作均摊 O(1)。
 
     ```ts
-    // 模拟栈，意味着只能 unshift shift 的数组（或只能 push pop）
-    // 实现队列，因此要实现类似数组的 unshift pop（或 push shift）
+    // 把数组末尾当栈顶，避免频繁移动数组开头的元素
     class MyQueue {
       // 存放插入的数据（栈入）
-      inStack = [];
+      inStack: number[] = [];
       // 处理移出的数据。
-      // 当为空时，inStack栈出->outStack栈入 所有数据（2个栈，一个栈出一个栈入就能够把原顺序颠倒）
-      outStack = [];
+      outStack: number[] = [];
 
       push(x: number): void {
-        this.inStack.unshift(x);
+        this.inStack.push(x);
       }
 
       pop(): number {
-        // 若outStack为空，则把inStack栈出给outStack栈入，这样原顺序颠倒
-        if (this.outStack.length === 0) {
-          while (this.inStack.length) {
-            this.outStack.unshift(this.inStack.shift());
-          }
-        }
-        return this.outStack.shift();
+        this.peek(); // 必要时先把元素倒到 outStack
+        return this.outStack.pop()!;
       }
 
       peek(): number {
         if (this.outStack.length === 0) {
           while (this.inStack.length) {
-            this.outStack.unshift(this.inStack.shift());
+            this.outStack.push(this.inStack.pop()!);
           }
         }
-        return this.outStack[0];
+        return this.outStack[this.outStack.length - 1];
       }
 
       empty(): boolean {
@@ -6137,25 +6117,24 @@ myStack.empty(); // 返回 False
 
 1. 解法一
 
-    **所有`用1个队列实现1个栈`的方法：正常压入，移除时执行 长度-1的 移除-压入，最后一个就是移除结果（或反过来：压入时处理，移除时正常移除）。**
+    **一个队列。** 新元素排在队尾，把它前面的元素依次出队、入队，新元素就到了队首。这样 `top` 和 `pop` 都只需访问队首。这里用数组的 `shift()` 模拟出队，数组本身还可能有搬移元素的开销。
 
     ```ts
-    // 模拟队列，意味着只能 unshift pop 的数组（或只能 push shift）
-    // 实现栈，因此要实现类似数组的 unshift shift（或 push pop）
+    // 数组末尾入队，开头出队
     class MyStack {
       // 存放插入的数据（队列入）
-      queue = [];
+      queue: number[] = [];
 
       push(x: number): void {
-        this.queue.unshift(x);
+        const size = this.queue.length;
+        this.queue.push(x);
+        for (let i = 0; i < size; i++) {
+          this.queue.push(this.queue.shift()!);
+        }
       }
 
       pop(): number {
-        // 队列重新插入，剩下最后一个就是要移除的（或插入的时候处理，移除的时候就不用处理）
-        for (let i = 0; i < this.queue.length - 1; i++) {
-          this.queue.unshift(this.queue.pop());
-        }
-        return this.queue.pop();
+        return this.queue.shift()!;
       }
 
       top(): number {
@@ -6177,7 +6156,7 @@ myStack.empty(); // 返回 False
 
 2. 解法二
 
-    用2个队列的话，只是把原本1个队列自己移除-自己压入，变成有一个辅助队列帮助，逻辑不变。不推荐。
+    两个队列。先正常入队，出栈时把前面的元素移到辅助队列，留下最后一个元素。`top` 也不能直接读队尾，可以先出栈再放回去。
 
     ```js
     let MyStack = function () {
@@ -6203,7 +6182,9 @@ myStack.empty(); // 返回 False
     };
 
     MyStack.prototype.top = function () {
-      return this.queue[this.queue.length - 1];
+      const value = this.pop();
+      this.push(value);
+      return value;
     };
 
     MyStack.prototype.empty = function () {
@@ -6257,7 +6238,7 @@ myStack.empty(); // 返回 False
      * @return {boolean}
      */
     var isValid = function (s) {
-      // 优化点性能
+      // 长度为奇数时不可能成对
       if (s.length % 2 === 1) { return false; }
 
       // 字符串是左括号就入栈，字符串是右括号则出栈对比
@@ -6353,28 +6334,29 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法一
 
+    辅助栈 `minList` 只记录不大于当前最小值的元素。相等时也得压栈，e.g. 两次压入 `-2`，弹出一个后，最小值还是 `-2`。
+
     ```ts
     class MinStack {
       // 存放栈数据
-      list = [];
+      list: number[] = [];
       // 存放最小数
-      minList = [];
+      minList: number[] = [];
 
       push(val: number): void {
-        this.list.unshift(val);
+        this.list.push(val);
 
-        // 若插入的值没有比之前最小值更小或相等，就不插入minList
-        if (this.minList.length === 0 || val <= this.minList[0]) {
-          this.minList.unshift(val);
+        if (this.minList.length === 0 || val <= this.minList[this.minList.length - 1]) {
+          this.minList.push(val);
         }
       }
 
       pop(): void {
         if (this.list.length > 0) {
-          const value = this.list.shift();
+          const value = this.list.pop();
 
-          if (value === this.minList[0]) {
-            this.minList.shift();
+          if (value === this.minList[this.minList.length - 1]) {
+            this.minList.pop();
           }
           return;
         }
@@ -6384,7 +6366,7 @@ minStack.getMin();   --> 返回 -2.
 
       top(): number {
         if (this.list.length > 0) {
-          return this.list[0];
+          return this.list[this.list.length - 1];
         }
 
         throw Error("栈内为空");
@@ -6392,7 +6374,7 @@ minStack.getMin();   --> 返回 -2.
 
       getMin(): number {
         if (this.minList.length > 0) {
-          return this.minList[0];
+          return this.minList[this.minList.length - 1];
         }
 
         throw Error("栈内为空");
@@ -6405,7 +6387,7 @@ minStack.getMin();   --> 返回 -2.
 
 2. 解法二
 
-    保持2个数组相同长度，但插入minList的不一定最后插入的值 而必须是和之前最小值对比更小的值。
+    两个栈始终等长。每次向 `list` 压入新值时，向 `minList` 压入截至这一步的最小值。弹出时两个栈一起弹。
 
     ```js
     var MinStack = function () {
@@ -6416,20 +6398,20 @@ minStack.getMin();   --> 返回 -2.
     };
 
     MinStack.prototype.push = function (x) {
-      this.list.unshift(x);
+      this.list.push(x);
 
       if (this.minList.length === 0) {
-        this.minList.unshift(x);
+        this.minList.push(x);
       } else {
         // 保持2个数组都相同长度，但是插入minList的永远都是最小值（因此可能插入的不是x而是上一个最小值）
-        this.minList.unshift(Math.min(x, this.minList[0]));
+        this.minList.push(Math.min(x, this.minList[this.minList.length - 1]));
       }
     };
 
     MinStack.prototype.pop = function () {
       if (this.list.length > 0) {
-        this.list.shift();
-        this.minList.shift();
+        this.list.pop();
+        this.minList.pop();
         return;
       }
 
@@ -6438,7 +6420,7 @@ minStack.getMin();   --> 返回 -2.
 
     MinStack.prototype.top = function () {
       if (this.list.length > 0) {
-        return this.list[0];
+        return this.list[this.list.length - 1];
       }
 
       throw Error("栈内为空");
@@ -6446,7 +6428,7 @@ minStack.getMin();   --> 返回 -2.
 
     MinStack.prototype.getMin = function () {
       if (this.minList.length > 0) {
-        return this.minList[0];
+        return this.minList[this.minList.length - 1];
       }
 
       throw Error("栈内为空");
@@ -6516,7 +6498,7 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法一
 
-    利用sort。
+    先统计频率，再对不同的元素按频率降序排序，取前 `k` 项。
 
     ```js
     /**
@@ -6543,7 +6525,7 @@ minStack.getMin();   --> 返回 -2.
 
 2. 解法二
 
-    堆。没有认真看
+    小顶堆。每次放入一对 `[数字, 频次]`，超过 `k` 项就弹出频次最小的一项。最后留下的就是答案。设有 `m` 个不同的数字，统计频次平均 O(n)，堆操作共 O(m log(k + 1))。
 
     ```js
     // js 没有堆 需要自己构造
@@ -6577,6 +6559,7 @@ minStack.getMin();   --> 返回 -2.
 
       // 获取堆顶元素并移除
       pop() {
+        if (this.queue.length <= 1) return this.queue.pop(); // 只有一项时不能再填回堆顶
         // 堆顶元素
         const out = this.queue[0];
 
@@ -6588,7 +6571,7 @@ minStack.getMin();   --> 返回 -2.
         let left = 1; // left 是左子节点下标 left + 1 则是右子节点下标
         let searchChild = this.compare(left, left + 1) > 0 ? left + 1 : left;
 
-        while (searchChild !== undefined && this.compare(index, searchChild) > 0) {
+        while (searchChild < this.size() && this.compare(index, searchChild) > 0) {
           // 注意compare参数顺序
           [this.queue[index], this.queue[searchChild]] = [
             this.queue[searchChild],
@@ -6681,7 +6664,7 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法
 
-    **通常是一维数组，要寻找任一个元素的右边或者左边第一个比自己大或者小的元素的位置，此时我们就要想到可以用单调栈。** O(n)。
+    **在一维数组里，找左边或右边第一个更大或更小的元素，可以试试单调栈。** 这里要找第一次升温，相同温度不能弹栈。每个下标最多入栈、出栈各一次，时间 O(n)。
 
     ```js
     /**
@@ -6689,7 +6672,7 @@ minStack.getMin();   --> 返回 -2.
      * @return {number[]}
      */
     var dailyTemperatures = function (temperatures) {
-      // 单调栈（栈头至栈底 递增，但存储的是下标）
+      // 存储下标，对应的温度从栈底到栈顶非递增
       const stack = [];
 
       const answer = new Array(temperatures.length).fill(0);
@@ -6700,7 +6683,7 @@ minStack.getMin();   --> 返回 -2.
           stack.length === 0 ||
           temperatures[i] <= temperatures[stack[stack.length - 1]]
         ) {
-          // i项如栈
+          // i项入栈
           stack.push(i);
         } else {
           // 栈不空 && i项 大于 栈顶元素
@@ -6757,7 +6740,7 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法
 
-    借助单调队列。
+    借助单调队列。队首最大，新值从队尾入队时，只删掉比它小的值。e.g. `[5,5,1]` 中窗口大小为 2，第一个 `5` 离开窗口后，第二个 `5` 还得留着。每个元素最多入队、出队各一次，时间 O(n)。
 
     ![借助单调递减队列](./images/239.gif)
 
@@ -6773,7 +6756,7 @@ minStack.getMin();   --> 返回 -2.
       let j = 0;
       let resArr = [];
 
-      // 补齐第一次窗口k数量的单调队列（递减）
+      // 把第一个窗口的 k 个元素依次入队
       while (j < k) {
         helperQueue.enqueue(nums[j++]);
       }
@@ -6781,23 +6764,22 @@ minStack.getMin();   --> 返回 -2.
 
       // 滑动窗口
       for (; j < nums.length; i++, j++) {
-        helperQueue.enqueue(nums[j]);
         helperQueue.dequeue(nums[i]);
+        helperQueue.enqueue(nums[j]);
         resArr.push(helperQueue.top());
       }
       return resArr;
     };
 
-    /** 单调队列（递减，从大到小：[大,中,小]） */
+    /** 单调队列，从队首到队尾非递增 */
     class MonoQueue {
       queue = [];
+      front = 0;
 
-      // 入队：value如果大于队尾元素，则将队尾元素删除，直至队尾元素大于value，或队列为空
+      // 只移除严格小于新值的队尾元素
       enqueue(value) {
-        let back = this.queue[this.queue.length - 1];
-        while (back !== undefined && back < value) {
+        while (this.queue.length > this.front && this.queue[this.queue.length - 1] < value) {
           this.queue.pop();
-          back = this.queue[this.queue.length - 1];
         }
         this.queue.push(value);
       }
@@ -6806,13 +6788,18 @@ minStack.getMin();   --> 返回 -2.
       dequeue(value) {
         let top = this.top();
         if (top !== undefined && top === value) {
-          this.queue.shift();
+          this.front++;
+          // 不逐项 shift。已出队的部分至少占一半时才整理一次，空间保持在 O(k)
+          if (this.front * 2 >= this.queue.length) {
+            this.queue = this.queue.slice(this.front);
+            this.front = 0;
+          }
         }
       }
 
       // 队头元素，也就是最大的值
       top() {
-        return this.queue[0];
+        return this.queue[this.front];
       }
     }
     ```
@@ -6820,9 +6807,9 @@ minStack.getMin();   --> 返回 -2.
 ---
 ## 回溯
 
-- 回溯算法的模板框架：
+- 回溯算法的模板（伪代码）
 
-    ```js
+    ```text
     function backtracking(参数) {
         if (终止条件) {
             存放结果;
@@ -6844,7 +6831,7 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法
 
-    回溯。时间复杂度: O(n * 2^n)。
+    回溯。还缺 `k - path.length` 个数时，剩余可选的数至少要有这么多，所以循环上界是 `n - (k - path.length) + 1`。总共有 $\binom{n}{k}$ 个答案，每份都要复制 k 个数，时间 $O(k\binom{n}{k})$，不计输出时额外空间 O(k)。
 
     ```js
     /**
@@ -6885,7 +6872,7 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法
 
-    回溯。时间复杂度: O(n * 2^n)。
+    回溯。这里的 `n` 是目标和，候选数字只有 1 到 9。最多考察这 9 个数字的所有子集，数量不超过 `2 ** 9`，每次保存答案还要复制 `k` 项。
 
     ```js
     /**
@@ -6912,8 +6899,7 @@ minStack.getMin();   --> 返回 -2.
         for (let i = index; i <= 9 - (k - path.length) + 1; i++) {
           path.push(i);
           sum += i;
-          index += 1;
-          helper(index);  // 递归
+          helper(i + 1); // 选了 i，下一层只从 i 后面找
           sum -= i; // 回溯
           path.pop(); // 回溯
         }
@@ -6930,7 +6916,7 @@ minStack.getMin();   --> 返回 -2.
 
 给出数字到字母的映射如下（与电话按键相同）。注意 1 不对应任何字母。
 
-![phone.png](./images/phone.png)
+![电话按键与字母对应关系](./images/phone.png)
 
 提示：
 
@@ -6992,7 +6978,7 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法
 
-    回溯。
+    回溯。候选数都是正数，排序后遇到比剩余目标还大的数就能提前结束。本题允许重复选，所以递归传 `i`。若允许选 0，就可能一直递归而不减小剩余目标。
 
     ```js
     /**
@@ -7032,15 +7018,15 @@ minStack.getMin();   --> 返回 -2.
     ```
 
 ### 组合总和 II
-给定一个候选人编号的集合 `candidates` 和一个目标数 `target` ，找出 `candidates` 中所有可以使数字和为 `target` 的组合。
+给定正整数数组 `candidates` 和目标正整数 `target`，找出所有元素之和为 `target` 的组合。
 
-`candidates` 中的每个数字在每个组合中只能使用 **一次** 。
+`candidates` 里可以有重复值，但**同一个下标**只能使用一次。
 
 注意：解集不能包含重复的组合。
 
 1. 解法
 
-    递归。
+    排序后递归。下一层从 `i + 1` 开始，同一层跳过相同的候选值。e.g. `[1,1,2]` 里，第一层只选第一个 `1`，下一层仍然可以选第二个 `1`，这样不会漏掉 `[1,1]`。
 
     ```js
     /**
@@ -7087,8 +7073,12 @@ minStack.getMin();   --> 返回 -2.
 ---
 ## 岛屿相关
 
+>下面几题都按上、下、左、右四个方向搜索，把走过的陆地「淹掉」，会改动传入的网格。要保留原数据，可以先用 `grid.map(row => row.slice())` 逐行复制。留意每题用字符串还是数字、哪一个值表示陆地。
+>
+>每个格子只需处理常数次，时间 O(m × n)。一整片陆地连在一起时，递归深度最坏可达 O(m × n)。在 JS 里可能超出调用栈，网格大时可以改用显式栈或队列。
+
 ### 岛屿数量
-给你一个由 `'1'`（陆地）和 `'0'`（水）组成的的二维网格，请你计算网格中岛屿的数量。
+给你一个由 `'1'`（陆地）和 `'0'`（水）组成的二维网格，请你计算网格中岛屿的数量。
 
 岛屿总是被水包围，并且每座岛屿只能由水平方向和/或竖直方向上相邻的陆地连接形成。
 
@@ -7176,13 +7166,13 @@ minStack.getMin();   --> 返回 -2.
     ```
 
 ### 统计封闭岛屿的数目
-二维矩阵 `grid` 由 `0` （土地）和 `1` （水）组成。岛是由最大的4个方向连通的 `0` 组成的群，封闭岛是一个 `完全` 由1包围（左、上、右、下）的岛。
+二维矩阵 `grid` 由 `0`（陆地）和 `1`（水）组成。上下左右相连的一整片陆地算一个岛屿。若这片陆地不接触网格边界，就是封闭岛屿。
 
 请返回 *封闭岛屿* 的数目。
 
 示例 1：
 
-![sample_3_1610.png](./images/sample_3_1610.png)
+![示例中被水包围的封闭岛屿](./images/sample_3_1610.png)
 
 ```
 输入：grid = [[1,1,1,1,1,1,1,0],[1,0,0,0,0,1,1,0],[1,0,1,0,1,1,1,0],[1,0,0,0,0,1,0,1],[1,1,1,1,1,1,1,0]]
@@ -7193,7 +7183,7 @@ minStack.getMin();   --> 返回 -2.
 
 示例 2：
 
-![sample_4_1610.png](./images/sample_4_1610.png)
+![示例中的封闭岛屿与边界](./images/sample_4_1610.png)
 
 ```
 输入：grid = [[0,0,1,0,0],[0,1,0,1,0],[0,1,1,1,0]]
@@ -7286,7 +7276,7 @@ minStack.getMin();   --> 返回 -2.
 
 2. 解法二
 
-    深度优先遍历。不推荐。
+    深度优先遍历。只要走出边界，这座岛就不封闭。这里要先把四个方向都搜完，再用 `&&` 合并结果。直接把四次调用连在一起，有可能因为短路而漏掉同一座岛上的陆地。
 
     ```js
     var closedIsland = function (grid) {
@@ -7295,7 +7285,7 @@ minStack.getMin();   --> 返回 -2.
       const n = grid[0].length;
       for (let i = 0; i < m; i++) {
         for (let j = 0; j < n; j++) {
-          if (grid[i][j] === 0 && dfs(grid, i, j)) {  // 若是陆地，则深度优先搜索上下左右是否接触到海水
+          if (grid[i][j] === 0 && dfs(grid, i, j)) {  // 若是陆地，则深度优先搜索整座岛，判断是否封闭
             result++;
           }
         }
@@ -7318,9 +7308,9 @@ minStack.getMin();   --> 返回 -2.
       grid[i][j] = 1; // 将 (i, j) 变成水
 
       const top = dfs(grid, i - 1, j);
-      const bottom = dfs(grid, i + 1, j, grid);
-      const left = dfs(grid, i, j - 1, grid);
-      const right = dfs(grid, i, j + 1, grid);
+      const bottom = dfs(grid, i + 1, j);
+      const left = dfs(grid, i, j - 1);
+      const right = dfs(grid, i, j + 1);
 
       // 递归上下左右
       return top && bottom && left && right;
@@ -7337,7 +7327,7 @@ minStack.getMin();   --> 返回 -2.
 
 示例 1：
 
-![enclaves1.jpg](./images/enclaves1.jpg)
+![三个不能到达边界的陆地格子](./images/enclaves1.jpg)
 
 ```
 输入：grid = [[0,0,0,0],[1,0,1,0],[0,1,1,0],[0,0,0,0]]
@@ -7347,7 +7337,7 @@ minStack.getMin();   --> 返回 -2.
 
 示例 2：
 
-![enclaves2.jpg](./images/enclaves2.jpg)
+![所有陆地都能到达边界](./images/enclaves2.jpg)
 
 ```
 输入：grid = [[0,1,1,0],[0,0,1,0],[0,0,1,0],[0,0,0,0]]
@@ -7364,7 +7354,7 @@ minStack.getMin();   --> 返回 -2.
 
 1. 解法
 
-    深度优先遍历把 上下左右边 的岛屿先排除掉（先全淹了），剩下的就是飞地。
+    先从四条边出发，淹掉所有能走到边界的陆地。剩下的每个陆地格子都算一个飞地，这题要数格子。
 
     ```js
     /**
@@ -7433,7 +7423,7 @@ minStack.getMin();   --> 返回 -2.
 
 示例 1：
 
-![maxarea1-grid.jpg](./images/maxarea1-grid.jpg)
+![网格中面积最大的岛屿](./images/maxarea1-grid.jpg)
 
 ```
 输入：grid = [[0,0,1,0,0,0,0,1,0,0,0,0,0],[0,0,0,0,0,0,0,1,1,1,0,0,0],[0,1,1,0,1,0,0,0,0,0,0,0,0],[0,1,0,0,1,1,0,0,1,0,1,0,0],[0,1,0,0,1,1,0,0,1,1,1,0,0],[0,0,0,0,0,0,0,0,0,0,1,0,0],[0,0,0,0,0,0,0,1,1,1,0,0,0],[0,0,0,0,0,0,0,1,1,0,0,0,0]]
@@ -7612,7 +7602,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 示例 1：
 
-![distinctisland1-1-grid.jpg](./images/distinctisland1-1-grid.jpg)
+![平移后重合的两座岛屿](./images/distinctisland1-1-grid.jpg)
 
 ```
 输入: grid = [[1,1,0,0,0],[1,1,0,0,0],[0,0,0,1,1],[0,0,0,1,1]]
@@ -7626,7 +7616,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 输出: 3
 ```
 
-![distinctisland1-2-grid.jpg](./images/distinctisland1-2-grid.jpg)
+![不同形状的岛屿](./images/distinctisland1-2-grid.jpg)
 
 提示：
 
@@ -7637,7 +7627,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 1. 解法
 
-    深度优先遍历，为了避免重复遍历，需要把相连的陆地（整个岛屿）全淹了，淹的时候记录序列化路径。
+    深度优先遍历。按行、列顺序找每座岛的起点，再按固定方向遍历。每次进入格子记下方向，退出时也做个标记，这样就能区分「往下再往右」和「往下、退回来再往右」。最后用 `Set` 统计不同的路径。
 
     ```js
     /**
@@ -7690,7 +7680,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
       dfs(grid, i, j + 1, path, "right");   // 右
 
       // 路线退出（若不退出，则会导致不同岛屿却路径可能一样）
-      path.push(-dir);
+      path.push('返回'); // dir 是字符串，直接取负会得到 NaN
     };
     ```
 
@@ -7708,7 +7698,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 示例 1：
 
-![question_11.jpg](./images/question_11.jpg)
+![两条竖线围成的最大容器](./images/question_11.jpg)
 
 ```
 输入：[1,8,6,2,5,4,8,3,7]
@@ -7731,7 +7721,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 1. 解法一
 
-    双指针。缩减搜索空间如何保证不漏情况。
+    双指针。为什么移动短板不会漏掉更好的结果？固定这块短板，另一端往里挪，宽度变小，高度又不可能超过这块短板，所以面积不会更大。这一轮算完，就可以排除所有还用这块短板的组合。两端一样高时，移动哪边都行。时间 O(n)。
 
     ```js
     /**
@@ -7747,7 +7737,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
           (right - left) * Math.min(height[left], height[right]),
         );
 
-        // 需要验证：缩小短的一边能找到最大面积（相等的边缩短哪一边都一样）
+        // 移动较短的一边
         if (height[left] < height[right]) {
           left++;
         } else {
@@ -7757,12 +7747,6 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
       return maxArea;
     };
-
-    // 缩减搜索空间，如何找到最大的面积：
-    //   1. 在每个状态下，无论长板或短板向中间收窄一格，都会导致水槽 底边宽度 −1 变短，
-    //   2.1. 若向内 移动短板 ，水槽的短板可能 变大或不变或变小，因此下个水槽的面积 可能增大；
-    //   2.2. 若向内 移动长板 ，水槽的短板可能 不变或变小，因此下个水槽的面积 一定变小。
-    //   缩小短的一边能找到最大面积。
     ```
 
 <details>
@@ -7820,7 +7804,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 1. 解法一
 
-    滑动窗口（双指针）。
+    滑动窗口（双指针）。`Set` 保存当前窗口的字符。每次左端右移，先删掉离开的字符，再把右端尽量往右扩。两个指针都不回头，平均时间 O(n)。
 
     ```js
     /**
@@ -7861,7 +7845,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 2. 解法二
 
-    暴力解法，O(n^2) + 嵌套的判断无重复的时间复杂度。
+    暴力解法，枚举起点，向右试到遇见重复字符为止。若字符集大小也随输入增长，下面第一种写法按 `Set` 操作平均 O(1) 计算，时间上界 O(n²)。第二种每次还要切片、查找，时间上界 O(n³)。
 
     1. 利用`Set`
 
@@ -7984,7 +7968,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
     ```
 2. 解法二
 
-    把解法一的嵌套for改为2遍扫描。
+    解法一用两层循环，最坏 O(n²)。把找位置、找交换对象拆成两次从右往左的扫描，再反转后缀，总时间 O(n)，额外空间 O(1)。
 
     ```js
     var nextPermutation = function (nums) {
@@ -8050,7 +8034,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 1. 解法
 
-    二分法。重点是验证二分法一定能找到题解：因为题目表示`nums[-1] = nums[n] = -∞`数组边界当做是负无穷 且 `nums[i] != nums[i + 1]`不存在相邻项相等，所以任意相邻的项中，朝更大的项的方向一定能找到峰值。
+    二分法。题目保证相邻元素不相等，两端外侧都当作负无穷。若 `nums[mid] < nums[mid + 1]`，从 `mid + 1` 向右沿上坡走，第一次转为下坡时就有一个峰，最迟在最右端遇到。否则，`mid` 或它左边一定有峰，保留 `mid` 继续找。
 
     ```js
     /**
@@ -8114,7 +8098,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
     var numRabbits = function (answers) {
       // {回答x只: 回答x只的兔子数}
       const map = new Map();
-      answers.filter((answer) => {
+      answers.forEach((answer) => {
         map.set(answer, map.get(answer) ? map.get(answer) + 1 : 1);
       });
 
@@ -8126,11 +8110,11 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
     ```
 
 ### 课程表 II
-返回你为了学完所有课程所安排的学习顺序。可能会有多个正确的顺序，你只要返回 **任意一种** 就可以了。如果不可能完成所有课程，返回 **一个空数组** 。
+有 `numCourses` 门课，编号从 `0` 到 `numCourses - 1`。`prerequisites` 中的 `[a, b]` 表示要先学 `b` 才能学 `a`，在图里画一条 `b → a` 的边。返回能学完所有课程的任意一种顺序。如果有循环依赖，返回空数组。
 
 1. 解法一
 
-    有向图的拓扑排序，利用入度（依赖几个就入度几），广度优先搜索。
+    有向图的拓扑排序。先把入度为 0 的课程放进队列，每学完一门课，就把依赖它的课程的入度减 1。若一门课的入度变成 0，就可以入队。两种解法的时间复杂度都是 O(V + E)，V 是课程数，E 是先修关系数。
 
     ```js
     /**
@@ -8140,7 +8124,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
      */
     var findOrder = function (numCourses, prerequisites) {
       const result = [];
-      // 有向图（二维数组。一维是被依赖项，二维是主依赖者数组）
+      // edges[b] 记录所有要先学 b 才能学的课程
       const edges = new Array(numCourses).fill().map(() => []);
       // 节点的入度（入度n：依赖n个其他节点）
       const indegree = new Array(numCourses).fill(0);
@@ -8151,18 +8135,19 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
         indegree[course]++;
       }
 
-      // 入度为0的节点加入queque
+      // 入度为0的节点加入队列
       const queue = [];
       // 将所有入度为 0 的节点（依赖0个其他节点）放入队列（后面统一处理）
       for (let i = 0; i < numCourses; i++) {
         if (indegree[i] === 0) {
-          queue.unshift(i);
+          queue.push(i);
         }
       }
 
       // 广度优先搜索
-      while (queue.length > 0) {
-        const indegree0 = queue.pop();
+      let front = 0;
+      while (front < queue.length) {
+        const indegree0 = queue[front++];
         result.push(indegree0);
 
         // 去掉一个入度为0的节点，使 依赖这个节点的所有节点入度-1
@@ -8170,9 +8155,9 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
           for (const v of edges[indegree0]) {
             indegree[v]--;
 
-            // 若新生成入度为0的节点，则加入queque
+            // 若新生成入度为0的节点，则加入队列
             if (indegree[v] === 0) {
-              queue.unshift(v);
+              queue.push(v);
             }
           }
         }
@@ -8191,14 +8176,14 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 2. 解法二
 
-    有向图的拓扑排序，深度优先搜索。
+    深度优先搜索。沿先修课指向后续课程的边往下走，遇到还在当前递归路径上的节点才说明有环。若遇到已经处理完的节点，直接跳过即可。各门课在返回时入数组，最后反转就得到了拓扑序。
 
     ```js
     var findOrder = function (numCourses, prerequisites) {
       const result = [];
-      // 有向图（二维数组。一维是被依赖项，二维是主依赖者数组）
+      // edges[b] 记录所有要先学 b 才能学的课程
       const edges = new Array(numCourses).fill().map(() => []);
-      // 标记每个节点访问状态：0=未搜索，1=搜索中，2=已完成（为了判定是否有环：若2次被范围则说明有环）
+      // 0 = 未搜索，1 = 搜索中，2 = 已完成
       const visited = new Array(numCourses).fill(0);
       // 判断有向图中是否有环
       let valid = true;
@@ -8219,7 +8204,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
       if (!valid) { return []; }
 
       // 拓扑排序
-      return result;
+      return result.reverse();
 
       // 深度优先搜索
       function dfs(pre) {
@@ -8244,7 +8229,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
         // 将节点标记为「已完成」
         visited[pre] = 2;
 
-        result.unshift(pre);
+        result.push(pre);
       }
     };
     ```
@@ -8255,7 +8240,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 1. 解法
 
-    字符串分割。
+    字符串分割。题目保证每一段都能存进 32 位整数，所以可以用 `Number`。若用在更长的纯数字段上，可以先去掉前导零，按长度比较，长度相同再按字典序比较。
 
     ```js
     /**
@@ -8297,7 +8282,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
 
 示例 1：
 
-![rainwatertrap.png](./images/rainwatertrap.png)
+![柱形图之间积存的雨水](./images/rainwatertrap.png)
 
 ```
 输入：height = [0,1,0,2,1,0,1,3,2,1,2,1]
@@ -8327,14 +8312,14 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
     var trap = function (height) {
       // if (height.length <= 2) return 0; // 可选
 
-      // 单调栈（栈头至栈底 递增，但存储的是下标）
+      // 存下标，对应的高度从栈底到栈顶非递增
       const stack = [];
 
       let sum = 0;
       for (let i = 0; i < height.length; i++) {
         // 第一个元素 || i项 小于等于 栈顶元素
         if (stack.length === 0 || height[i] <= height[stack[stack.length - 1]]) {
-          // i项如栈
+          // i项入栈
           stack.push(i);
         } else {
           // 栈不空 && i项 大于 栈顶元素
@@ -8433,7 +8418,7 @@ grid2 中标红的 1 区域是子岛屿，总共有 2 个子岛屿。
     ```
 4. 解法四
 
-    动态规划，先计算并保存左右柱子最大高度，把暴力解法的嵌套计算逻辑放在外面，较少遍历层级，计算每一列，O(n)。
+    动态规划。先从左右两边各扫一遍，存下每个位置的前缀最大值和后缀最大值。两者中较小的那个减去当前高度，就是该列的积水量。时间 O(n)，额外空间 O(n)。
 
     ```js
     var trap = function (height) {
