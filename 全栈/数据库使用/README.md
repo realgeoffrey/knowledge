@@ -121,7 +121,7 @@
     - 不可重复读，读同一行，别人提交更新或删除后，第二次结果变了。
     - 幻读，用同一条件查，别人提交插入、删除或改变匹配条件的更新后，匹配的行变了。
 
-    标准隔离级别从弱到强是 `READ UNCOMMITTED`、`READ COMMITTED`、`REPEATABLE READ`、`SERIALIZABLE`。各级别的区别与设置见 [MySQL](#mysql) 的事务、隔离与锁。两库默认行为见 [PostgreSQL 与 MySQL 对比](#postgresql-与-mysql-对比)。
+    标准隔离级别从弱到强是 `READ UNCOMMITTED`、`READ COMMITTED`、`REPEATABLE READ`、`SERIALIZABLE`。各级别的区别与设置见 [MySQL](#mysql) 的事务、隔离与锁。两库默认行为见 [PostgreSQL 与 MySQL 的主要区别](#postgresql-与-mysql-对比)。
 
     **并发写入**
 
@@ -347,7 +347,7 @@ TTL demo:greeting
     | 重试 | 等锁超时默认只撤当前语句。启用 `innodb_rollback_on_timeout` 就要整笔重试。唯一键冲突按业务判断重复或报错，保留幂等键 |
     | 客户端 | `mysql>` 粘贴可能遇错继续，`mysql < 文件` 默认遇错停。JDBC 抛异常后由调用方处理。事务仍活跃就要显式提交或回滚 |
 
-    三种异常的含义见上文事务。下表按 InnoDB，另见[与 PostgreSQL 的对照](#postgresql-与-mysql-对比)。
+    三种异常的含义见上文事务。下表按 InnoDB，另见[PostgreSQL 与 MySQL 的主要区别](#postgresql-与-mysql-对比)。
 
     | 隔离级别 | 脏读 | 不可重复读 | 幻读 | 说明 |
     | --- | --- | --- | --- | --- |
@@ -571,70 +571,126 @@ TTL demo:greeting
 
 ### PostgreSQL
 
-PostgreSQL（简称 PG）和 MySQL 都是开源关系型数据库，都用 SQL 读写数据，用事务保证下单和扣库存一起成功或一起撤销。
+PostgreSQL（简称 PG）是开源的对象关系型数据库管理系统（ORDBMS），由 PostgreSQL Global Development Group 维护。它的前身是加州大学伯克利分校 1986 年发起的 POSTGRES 项目，1996 年更名 PostgreSQL。和 MySQL 一样，PG 用 SQL 读写数据，支持 ACID 事务、MVCC、外键、视图、触发器和存储过程，常用作业务主库。
 
-先看项目和平台支持哪个库。两者都支持时，团队熟悉 MySQL 且已有备份恢复流程，就**沿用 MySQL**。新项目成本相近时，可**优先选 PG**，把预约时段不能重叠这类规则交给数据库检查。
+PG 的常见特点：
 
-1. PostgreSQL 与 MySQL 对比
+- **类型丰富**　除常用的数值、文本、时间类型外，还内置 `jsonb`、数组、范围、枚举、UUID、网络地址、几何、全文检索等类型，也可以建自定义类型。
+- **索引和约束灵活**　索引除 B-tree 外还有 GIN、GiST、BRIN、SP-GiST、Hash，可建部分索引、表达式索引；约束支持 `CHECK`、排他约束 `EXCLUDE`、可延迟约束。
+- **可扩展**　用 `CREATE EXTENSION` 安装 PostGIS（地理）、pgvector（向量）、pg_trgm（模糊匹配）等；也可自定义函数、运算符。
+- **其他**　物化视图、声明式分区、逻辑复制；DDL 也能放在事务里回滚。
 
-    下表比较截至 2026-12-20 的最新正式版。MySQL 26.10 属于创新版，想减少升级次数可选长期支持版（LTS）9.7.4.1。上面的安装示例用 PG 17 和 MySQL 8.4，试新语法前先核对服务端版本。
+连接后先分清以下概念：
 
-    | 项目需求 | PostgreSQL 19.0 | MySQL 26.10.0.1（InnoDB） |
+- **实例（cluster）**　一个 PostgreSQL 服务及其数据目录，管理多个数据库；角色（role）全实例共用。
+- **数据库（database）**　一个连接只能连一个数据库；用 psql 的 `\c` 切换。
+- **模式（schema）**　数据库内的命名空间，默认是 `public`；`search_path` 决定未写模式名时按什么顺序查找对象。表建在某个模式里。
+
+表数据存在堆表（heap）中，没有 MySQL 那样按表选择存储引擎的选项；索引可单独选择访问方法。安装、连接和 psql 命令见[上文](#postgresql服务安装启动与连接)。
+
+<a id="postgresql-与-mysql-对比"></a>
+
+**与 MySQL 的主要区别**
+
+以下按 PostgreSQL 17 和 MySQL 8.4（InnoDB）对比。两者都支持事务、索引、复制等常用能力，这里只列容易混淆或踩坑的地方。
+
+1. **库、模式与账号**
+
+    | 对比项 | PostgreSQL | MySQL |
     | --- | --- | --- |
-    | 同一间房已订 9:00–10:00，要拒绝 9:30–10:30 | 房间号用整数、时段用范围类型，在目标库执行 `CREATE EXTENSION btree_gist;` 启用扩展后，可加排斥约束 `EXCLUDE USING gist (room_id WITH =, during WITH &&)` | 在同一事务里先用 `FOR UPDATE` 锁住已有的房间行，再用锁定读查冲突、无冲突才写预约。所有预约写入都得遵守这套顺序 |
-    | 创建标签，重名就取回原编号 | 给 `name` 加唯一约束，PG 19 起可用 `INSERT … ON CONFLICT (name) DO SELECT RETURNING id`，不用改旧行 | 给 `name` 加唯一约束。重名冲突后，可在事务里用 `SELECT id FROM tags WHERE name = ? FOR SHARE` 取编号 |
-    | 按商品的 JSON 属性筛选，如内存、材质 | 可给 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 整列建索引，方便匹配不同属性 | 通常分别给常查的属性建索引 |
-    | 同一实例的订单库和会员库要一起查 | 一条连接直接访问一个库。常要联查可放在同库的不同 schema，跨库需额外配置 | 有权限就能直接跨库关联查询 |
-    | 同一事务里，两次普通查询之间有人提交了修改 | 默认读已提交，每条查询开始时取新快照 | 默认可重复读，沿用第一次一致性读的快照 |
+    | 库与模式 | database 下面还能建 schema，默认 `public`；`\c` 切换数据库 | `DATABASE` 与 `SCHEMA` 同义，没有独立的模式层；`USE` 切换数据库 |
+    | 跨库查询 | 一个连接只绑定一个 database，不能直接查另一个 database；常联查的表可放同一库的不同 schema，或用 `postgres_fdw`、`dblink` | 有权限就能直接 `库1.表 JOIN 库2.表` |
+    | 账号 | 用户和组都叫角色（role），属于实例，全实例共用 | 账号是 `user@host`，按来源主机区分 |
+    | 存储引擎 | 无逐表引擎选项，表数据存在堆表；索引可选 B-tree、GIN 等访问方法 | 建表可指定 `ENGINE`，默认 InnoDB，也可选 MyISAM 等 |
 
-    >**不同房间能同时订，同一间房能接着订。** 房间号、起止时间都要非空，开始早于结束。时段按左闭右开 `[开始, 结束)` 存。查同一间房，满足 `已有开始 < 新结束 AND 已有结束 > 新开始` 才算冲突。9:00–10:00 和 10:00–11:00 就能接上。
+1. **数据类型**
 
-    <details>
-    <summary>e.g. 用 PostgreSQL 17 试一下，同一间房能不能从 10 点接着订？</summary>
+    | 类型 | PostgreSQL | MySQL（InnoDB） |
+    | --- | --- | --- |
+    | 布尔 | `boolean`，值为 `true` / `false` | `BOOLEAN` 是 `TINYINT(1)` 的别名，常用 0 / 1 |
+    | 无符号整数 | 没有 `UNSIGNED`；要保证非负可加 `CHECK` 约束 | 支持 `UNSIGNED` |
+    | 自增 | `GENERATED ... AS IDENTITY`（标准写法）或 `SERIAL`（隐式创建序列） | `AUTO_INCREMENT` |
+    | 文本 | `text` 与 `varchar(n)` 性能相同，后者只多做长度检查 | `VARCHAR(n)`、`TEXT` 等 |
+    | JSON | `json` 保留原始文本；[`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 是二进制格式，可整列建 GIN 索引，支持 `@>` 等运算符 | `JSON`；索引通常借助生成列、函数索引或多值索引 |
+    | 数组、范围 | 内置数组 `int[]` 和范围 `tstzrange` 等，可索引 | 无数组、范围类型；可用 JSON 或子表 |
+    | 枚举 | `CREATE TYPE ... AS ENUM` 建独立类型，再用于列 | `ENUM('a', 'b')` 直接写在列定义中 |
+    | 字节 / UUID | `bytea`；内置 `uuid` 类型，`gen_random_uuid()` 生成 | `BINARY` / `VARBINARY` / `BLOB`；UUID 常存 `CHAR(36)` 或 `BINARY(16)`，用 `UUID()` 生成 |
+    | 时间 | `timestamp` 无时区；`timestamptz` 按 UTC 保存、按会话时区显示 | `DATETIME` 无时区；`TIMESTAMP` 按 UTC 保存、按会话时区显示，范围到 2038 年 |
+    | 其他 | `inet`、`cidr`、`macaddr` 等网络类型，`tsvector` / `tsquery` 全文类型，几何类型 | 内置空间类型和 `FULLTEXT` 索引；没有 `inet` 等网络类型 |
 
-    在可启用 `btree_gist` 的练习库里，用同一个连接执行。这里的时间都按门店当地时间填。表里的 `starts_at`、`ends_at` 分开存，建约束时再用 `tsrange` 组成时段。
+    >`varchar(n)` 与 `text` 在 PG 中底层相同；`SERIAL` 实际会创建序列并设为列的默认值，新表推荐用标准的 `GENERATED ... AS IDENTITY`。
 
-    ```sql
-    BEGIN;
-    CREATE EXTENSION IF NOT EXISTS btree_gist;
-    CREATE TEMP TABLE demo_booking (
-        room_id   int       NOT NULL,
-        starts_at timestamp NOT NULL,
-        ends_at   timestamp NOT NULL,
-        CHECK (starts_at < ends_at),
-        EXCLUDE USING gist (
-            room_id WITH =,
-            tsrange(starts_at, ends_at, '[)') WITH &&
-        )
-    );
+1. **SQL 写法**
 
-    INSERT INTO demo_booking VALUES (1, '2026-05-01 09:00', '2026-05-01 10:00');
-    INSERT INTO demo_booking VALUES
-        (1, '2026-05-01 09:30', '2026-05-01 10:30'),  -- 同一间房，时间重叠
-        (1, '2026-05-01 10:00', '2026-05-01 11:00'),  -- 同一间房，时间相接
-        (2, '2026-05-01 09:30', '2026-05-01 10:30')   -- 不同房间
-    ON CONFLICT DO NOTHING
-    RETURNING room_id, starts_at, ends_at;
-    ROLLBACK;
-    ```
+    | 需求 | PostgreSQL | MySQL |
+    | --- | --- | --- |
+    | 标识符引号 | `"order"`，双引号 | `` `order` ``，反引号 |
+    | 未加引号的标识符 | 折成小写；加双引号后区分大小写 | 列名不区分大小写；表名是否区分看 `lower_case_table_names` 和文件系统 |
+    | 类型转换 | `'1'::int` 或 `CAST('1' AS integer)` | `CAST('1' AS SIGNED)`；没有 `::` |
+    | 字符串拼接 | `a \|\| b` | `CONCAT(a, b)`；`\|\|` 默认是逻辑或 |
+    | 大小写不敏感匹配 | `ILIKE` | 默认排序规则不区分大小写，直接用 `LIKE` |
+    | 写操作返回行 | `INSERT ... RETURNING id`；`UPDATE`、`DELETE` 也支持 `RETURNING` | 插入用 `LAST_INSERT_ID()`（批量插入只取第一个自增值）；改删无法直接返回 |
+    | Upsert | `INSERT ... ON CONFLICT (列) DO UPDATE SET ...` 或 `DO NOTHING` | `INSERT ... ON DUPLICATE KEY UPDATE ...` |
+    | 每组取第一行 | `DISTINCT ON (列) ... ORDER BY ...` | 用窗口函数 `ROW_NUMBER()` 或相关子查询 |
+    | 全外连接 | `FULL OUTER JOIN` | 没有 `FULL OUTER JOIN`，用左右连接加 `UNION` 模拟 |
+    | 注释 | `--`、`/* */` | `--`、`/* */`，另有 `#` |
 
-    第二次插入只返回两条。1 号房从 10 点开始的预约能接上，2 号房的预约也能订。1 号房从 9 点半开始的那条和已有时段重叠，被 `ON CONFLICT DO NOTHING` 跳过了。
+    >MySQL 的 `#` 注释在 PG 中是语法错误；MySQL 默认用双引号表示字符串，在 PG 里双引号是标识符，字符串只能用单引号。PG 中未加双引号的名字会折成小写，建表时写了 `"Orders"` 后，再写 `orders` 会找不到。
 
-    >业务里别只看 SQL 有没有报错。用 `RETURNING` 核对实际订到了哪些时段。去掉 `ON CONFLICT DO NOTHING` 再试，重叠会让第二条插入语句整体失败。事务报错后记得 `ROLLBACK`。
+1. **约束、索引与存储**
 
-    </details>
+    | 对比项 | PostgreSQL | MySQL（InnoDB） |
+    | --- | --- | --- |
+    | 主键与存储 | 表是堆表，主键对应一个唯一索引，数据不按主键顺序存放；`CLUSTER` 可一次性重排 | 按主键聚簇存放，整行在聚簇索引叶子；二级索引叶子保存主键值，查非索引列要回表 |
+    | 索引类型 | B-tree、Hash、GiST、GIN、SP-GiST、BRIN。GIN 适合数组、`jsonb`、全文；GiST 适合范围、几何 | 常规索引是 B+ 树；另有 FULLTEXT 和空间索引 |
+    | 部分索引 | 可加 `WHERE` 条件，如只对未删除的行建唯一索引 | 不支持；可用生成列加唯一索引或应用层保证 |
+    | 表达式索引 | `CREATE INDEX ... ON t (lower(email))` | 8.0.13 起有函数索引，或生成列加索引 |
+    | 索引覆盖 | 可用 `INCLUDE (列)` 追加非键列 | 多列索引覆盖，或利用二级索引里保存的主键 |
+    | `CHECK` 约束 | 一直支持并执行 | 8.0.16 起才真正执行，此前只解析不检查 |
+    | 排他约束 | `EXCLUDE USING gist (...)` 可禁止同一房间的时段重叠 | 无排他约束，需在事务里锁行、查冲突后再写 |
+    | 可延迟约束 | 唯一、外键、排他等约束可声明 `DEFERRABLE`，推迟到提交时检查 | 不支持 |
+    | 唯一约束和 NULL | 默认允许多个 NULL；PG 15 起可写 `UNIQUE NULLS NOT DISTINCT` | 默认允许多个 NULL |
+    | 优化器提示 | 没有 `FORCE INDEX` 之类的索引提示；调 `enable_seqscan` 等只适合排查 | 支持 `FORCE INDEX`、`USE INDEX` 和 optimizer hints |
 
-    >**用 PG 17，标签重名了怎么取编号？** `ON CONFLICT (name) DO NOTHING RETURNING id` 只返回本次插入的行。重名时结果为空，在默认读已提交级别下，再发一条查询按名称取编号。若标签还可能被并发删除，查不到时也要处理。
+    >`CREATE INDEX CONCURRENTLY` 不阻塞写入，但不能在事务块里执行；普通 `CREATE INDEX` 会阻塞该表的写入。PG 多数 `ALTER TABLE` 会取得排他表锁，改大表前要确认锁和重写成本。
 
-1. 社区怎么选
+1. **事务、隔离与并发**
 
-    Stack Overflow 2026 数据库调查（12,061 人作答，可多选）中，过去一年用过 PG 的占 **57.9%**，用过 MySQL 的占 **35.1%**。未来一年想用 PG 的占 **43.9%**，想用 MySQL 的占 **15.3%**。这些比例不能当作新项目的选用率。
+    | 对比项 | PostgreSQL | MySQL（InnoDB） |
+    | --- | --- | --- |
+    | 默认隔离级别 | `READ COMMITTED`：每条普通查询取新快照 | `REPEATABLE READ`：事务内普通查询沿用第一次一致性读的快照 |
+    | 旧版本清理 | 旧行版本留在堆表，由 autovacuum / `VACUUM` 清理；长事务、长快照会拖住清理，表可能膨胀 | 旧版本在 undo 日志里，由 purge 清理 |
+    | 语句报错 | 事务进入 aborted 状态，后续语句都报错；要 `ROLLBACK` 或回滚到保存点 | 多数 DML 错误只回滚当前语句，事务通常还能继续；死锁会回滚整笔事务 |
+    | DDL | 建表、改表、删表、`TRUNCATE` 均可随事务回滚 | DDL 隐式提交，不能随事务回滚；8.0 的原子 DDL 保证的是崩溃一致性 |
+    | 锁定读 | `SELECT ... FOR UPDATE` 只锁命中的行，没有间隙锁；RR 及以上遇到并发更新可能报序列化失败，需要重试 | 默认 RR 下，范围条件的锁定读会加 next-key lock，锁住索引记录和间隙，阻塞其他事务插入 |
+    | `SERIALIZABLE` | 可串行化快照隔离（SSI），发现冲突时中止事务 | 主要靠加锁，冲突时等待或死锁回滚 |
 
-    GitLab 为减少维护两套代码和测试的成本，统一用 PG。GitHub 已围绕 MySQL 建好自动化测试和故障切换机制，选择继续用 MySQL。
+    >从 MySQL 过来，最容易忽略的是事务报错后的状态：PG 里一条语句失败，整笔事务就不能再继续，除非事先设了保存点。序列（`nextval()`）不随事务回滚，回滚后可能留空号；MySQL 的 `AUTO_INCREMENT` 也一样。
 
-1. 让 AI 帮你选
+1. **扩展与其他能力**
 
-    > 我要做【项目】，目前【从零开始或已有数据库及版本】，团队熟悉【技术】，部署在【平台】。多人同时【操作】时，绝不能发生【错误】。请对比 PostgreSQL 和 MySQL 如何防止这个错误，核对平台支持的版本和扩展，结合迁移和维护成本推荐一个，并说明什么条件会让你改选。
+    | 能力 | PostgreSQL | MySQL |
+    | --- | --- | --- |
+    | 扩展 | `CREATE EXTENSION` 安装 PostGIS、pgvector、pg_trgm、btree_gist 等；安装前确认服务端提供该扩展 | 有插件/组件机制，可用的扩展取决于版本和平台 |
+    | 物化视图 | 内置，用 `REFRESH MATERIALIZED VIEW` 刷新 | 没有，常用汇总表加定时任务维护 |
+    | 全文检索 | 内置 `tsvector`、`tsquery` 和 GIN 索引 | InnoDB 提供 `FULLTEXT` 索引，可用 ngram 分词 |
+    | 自定义类型和函数 | 可建枚举、复合类型、范围类型、域；可用多种语言写函数 | 支持存储函数和过程；自定义类型能力有限 |
+    | 空间数据 | 常用 PostGIS 扩展 | 内置空间类型和函数 |
+
+1. **运维与生态**
+
+    | 对比项 | PostgreSQL | MySQL（InnoDB） |
+    | --- | --- | --- |
+    | 备份 | `pg_dump`（单库或指定对象）、`pg_dumpall`（含角色等全局对象）、`pg_basebackup`（物理备份）；配合 WAL 归档做时间点恢复 | `mysqldump`、MySQL Shell 的 `dumpInstance` 等逻辑备份；XtraBackup 等物理备份，配合 binlog 做时间点恢复 |
+    | 复制与高可用 | 流复制（物理）和逻辑复制；主从默认异步，自动选主常用 Patroni 等外部组件 | binlog 复制、GTID；Group Replication / InnoDB Cluster 提供多副本和自动选主 |
+    | 连接模型 | 每个连接一个后端进程，连接开销较大，常用 PgBouncer 等连接池 | 每个连接一个线程 |
+    | 诊断 | `pg_stat_activity`、`pg_stat_statements`、`EXPLAIN (ANALYZE, BUFFERS) SELECT ...` | `SHOW PROCESSLIST`、`performance_schema`、`EXPLAIN ANALYZE` |
+    | 登录控制 | `pg_hba.conf` 控制连接来源和认证方式 | 账号 `user@host` 与授权表 |
+    | 大版本升级 | 数据目录结构不兼容，需 `pg_upgrade` 或导出后导入 | 可在原数据目录原地升级，跨大版本按官方升级路径逐级进行 |
+
+1. **怎么选**
+
+    常见的按主键读写、条件扣库存、事务和索引优化，两库都能做。需要 `jsonb` 检索、数组/范围类型、排他约束、部分索引、地理或向量扩展，或复杂查询较多时，PG 更省事。团队已熟悉 MySQL 和现有的备份恢复流程、部署平台只提供 MySQL，或需要 InnoDB Cluster 的内置高可用时，继续用 MySQL。选型要看团队经验、部署平台、迁移成本和运维方案，不只是功能多少。
 
 ---
 
