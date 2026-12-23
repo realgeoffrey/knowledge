@@ -11,7 +11,7 @@
 1. [关系型数据库](#关系型数据库)
 
     1. [MySQL](#mysql)
-    1. [PostgreSQL 和 MySQL 怎么选](#postgresql)
+    1. [PostgreSQL](#postgresql)
 1. [NoSQL 数据库](#nosql-数据库)
 
     1. [MongoDB](#mongodb)
@@ -575,66 +575,66 @@ PostgreSQL（简称 PG）和 MySQL 都是开源关系型数据库，都用 SQL �
 
 先看项目和平台支持哪个库。两者都支持时，团队熟悉 MySQL 且已有备份恢复流程，就**沿用 MySQL**。新项目成本相近时，可**优先选 PG**，把预约时段不能重叠这类规则交给数据库检查。
 
-#### PostgreSQL 与 MySQL 对比
+1. PostgreSQL 与 MySQL 对比
 
-下表比较截至 2026-12-20 的最新正式版。MySQL 26.10 属于创新版，想减少升级次数可选长期支持版（LTS）9.7.4.1。上面的安装示例用 PG 17 和 MySQL 8.4，试新语法前先核对服务端版本。
+    下表比较截至 2026-12-20 的最新正式版。MySQL 26.10 属于创新版，想减少升级次数可选长期支持版（LTS）9.7.4.1。上面的安装示例用 PG 17 和 MySQL 8.4，试新语法前先核对服务端版本。
 
-| 项目需求 | PostgreSQL 19.0 | MySQL 26.10.0.1（InnoDB） |
-| --- | --- | --- |
-| 同一间房已订 9:00–10:00，要拒绝 9:30–10:30 | 房间号用整数、时段用范围类型，在目标库执行 `CREATE EXTENSION btree_gist;` 启用扩展后，可加排斥约束 `EXCLUDE USING gist (room_id WITH =, during WITH &&)` | 在同一事务里先用 `FOR UPDATE` 锁住已有的房间行，再用锁定读查冲突、无冲突才写预约。所有预约写入都得遵守这套顺序 |
-| 创建标签，重名就取回原编号 | 给 `name` 加唯一约束，PG 19 起可用 `INSERT … ON CONFLICT (name) DO SELECT RETURNING id`，不用改旧行 | 给 `name` 加唯一约束。重名冲突后，可在事务里用 `SELECT id FROM tags WHERE name = ? FOR SHARE` 取编号 |
-| 按商品的 JSON 属性筛选，如内存、材质 | 可给 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 整列建索引，方便匹配不同属性 | 通常分别给常查的属性建索引 |
-| 同一实例的订单库和会员库要一起查 | 一条连接直接访问一个库。常要联查可放在同库的不同 schema，跨库需额外配置 | 有权限就能直接跨库关联查询 |
-| 同一事务里，两次普通查询之间有人提交了修改 | 默认读已提交，每条查询开始时取新快照 | 默认可重复读，沿用第一次一致性读的快照 |
+    | 项目需求 | PostgreSQL 19.0 | MySQL 26.10.0.1（InnoDB） |
+    | --- | --- | --- |
+    | 同一间房已订 9:00–10:00，要拒绝 9:30–10:30 | 房间号用整数、时段用范围类型，在目标库执行 `CREATE EXTENSION btree_gist;` 启用扩展后，可加排斥约束 `EXCLUDE USING gist (room_id WITH =, during WITH &&)` | 在同一事务里先用 `FOR UPDATE` 锁住已有的房间行，再用锁定读查冲突、无冲突才写预约。所有预约写入都得遵守这套顺序 |
+    | 创建标签，重名就取回原编号 | 给 `name` 加唯一约束，PG 19 起可用 `INSERT … ON CONFLICT (name) DO SELECT RETURNING id`，不用改旧行 | 给 `name` 加唯一约束。重名冲突后，可在事务里用 `SELECT id FROM tags WHERE name = ? FOR SHARE` 取编号 |
+    | 按商品的 JSON 属性筛选，如内存、材质 | 可给 [`jsonb`](../../网站前端/前端内容/基础知识.md#postgresql-jsonb) 整列建索引，方便匹配不同属性 | 通常分别给常查的属性建索引 |
+    | 同一实例的订单库和会员库要一起查 | 一条连接直接访问一个库。常要联查可放在同库的不同 schema，跨库需额外配置 | 有权限就能直接跨库关联查询 |
+    | 同一事务里，两次普通查询之间有人提交了修改 | 默认读已提交，每条查询开始时取新快照 | 默认可重复读，沿用第一次一致性读的快照 |
 
->**不同房间能同时订，同一间房能接着订。** 房间号、起止时间都要非空，开始早于结束。时段按左闭右开 `[开始, 结束)` 存。查同一间房，满足 `已有开始 < 新结束 AND 已有结束 > 新开始` 才算冲突。9:00–10:00 和 10:00–11:00 就能接上。
+    >**不同房间能同时订，同一间房能接着订。** 房间号、起止时间都要非空，开始早于结束。时段按左闭右开 `[开始, 结束)` 存。查同一间房，满足 `已有开始 < 新结束 AND 已有结束 > 新开始` 才算冲突。9:00–10:00 和 10:00–11:00 就能接上。
 
-<details>
-<summary>e.g. 用 PostgreSQL 17 试一下，同一间房能不能从 10 点接着订？</summary>
+    <details>
+    <summary>e.g. 用 PostgreSQL 17 试一下，同一间房能不能从 10 点接着订？</summary>
 
-在可启用 `btree_gist` 的练习库里，用同一个连接执行。这里的时间都按门店当地时间填。表里的 `starts_at`、`ends_at` 分开存，建约束时再用 `tsrange` 组成时段。
+    在可启用 `btree_gist` 的练习库里，用同一个连接执行。这里的时间都按门店当地时间填。表里的 `starts_at`、`ends_at` 分开存，建约束时再用 `tsrange` 组成时段。
 
-```sql
-BEGIN;
-CREATE EXTENSION IF NOT EXISTS btree_gist;
-CREATE TEMP TABLE demo_booking (
-    room_id   int       NOT NULL,
-    starts_at timestamp NOT NULL,
-    ends_at   timestamp NOT NULL,
-    CHECK (starts_at < ends_at),
-    EXCLUDE USING gist (
-        room_id WITH =,
-        tsrange(starts_at, ends_at, '[)') WITH &&
-    )
-);
+    ```sql
+    BEGIN;
+    CREATE EXTENSION IF NOT EXISTS btree_gist;
+    CREATE TEMP TABLE demo_booking (
+        room_id   int       NOT NULL,
+        starts_at timestamp NOT NULL,
+        ends_at   timestamp NOT NULL,
+        CHECK (starts_at < ends_at),
+        EXCLUDE USING gist (
+            room_id WITH =,
+            tsrange(starts_at, ends_at, '[)') WITH &&
+        )
+    );
 
-INSERT INTO demo_booking VALUES (1, '2026-05-01 09:00', '2026-05-01 10:00');
-INSERT INTO demo_booking VALUES
-    (1, '2026-05-01 09:30', '2026-05-01 10:30'),  -- 同一间房，时间重叠
-    (1, '2026-05-01 10:00', '2026-05-01 11:00'),  -- 同一间房，时间相接
-    (2, '2026-05-01 09:30', '2026-05-01 10:30')   -- 不同房间
-ON CONFLICT DO NOTHING
-RETURNING room_id, starts_at, ends_at;
-ROLLBACK;
-```
+    INSERT INTO demo_booking VALUES (1, '2026-05-01 09:00', '2026-05-01 10:00');
+    INSERT INTO demo_booking VALUES
+        (1, '2026-05-01 09:30', '2026-05-01 10:30'),  -- 同一间房，时间重叠
+        (1, '2026-05-01 10:00', '2026-05-01 11:00'),  -- 同一间房，时间相接
+        (2, '2026-05-01 09:30', '2026-05-01 10:30')   -- 不同房间
+    ON CONFLICT DO NOTHING
+    RETURNING room_id, starts_at, ends_at;
+    ROLLBACK;
+    ```
 
-第二次插入只返回两条。1 号房从 10 点开始的预约能接上，2 号房的预约也能订。1 号房从 9 点半开始的那条和已有时段重叠，被 `ON CONFLICT DO NOTHING` 跳过了。
+    第二次插入只返回两条。1 号房从 10 点开始的预约能接上，2 号房的预约也能订。1 号房从 9 点半开始的那条和已有时段重叠，被 `ON CONFLICT DO NOTHING` 跳过了。
 
->业务里别只看 SQL 有没有报错。用 `RETURNING` 核对实际订到了哪些时段。去掉 `ON CONFLICT DO NOTHING` 再试，重叠会让第二条插入语句整体失败。事务报错后记得 `ROLLBACK`。
+    >业务里别只看 SQL 有没有报错。用 `RETURNING` 核对实际订到了哪些时段。去掉 `ON CONFLICT DO NOTHING` 再试，重叠会让第二条插入语句整体失败。事务报错后记得 `ROLLBACK`。
 
-</details>
+    </details>
 
->**用 PG 17，标签重名了怎么取编号？** `ON CONFLICT (name) DO NOTHING RETURNING id` 只返回本次插入的行。重名时结果为空，在默认读已提交级别下，再发一条查询按名称取编号。若标签还可能被并发删除，查不到时也要处理。
+    >**用 PG 17，标签重名了怎么取编号？** `ON CONFLICT (name) DO NOTHING RETURNING id` 只返回本次插入的行。重名时结果为空，在默认读已提交级别下，再发一条查询按名称取编号。若标签还可能被并发删除，查不到时也要处理。
 
-#### 社区怎么选
+1. 社区怎么选
 
-Stack Overflow 2026 数据库调查（12,061 人作答，可多选）中，过去一年用过 PG 的占 **57.9%**，用过 MySQL 的占 **35.1%**。未来一年想用 PG 的占 **43.9%**，想用 MySQL 的占 **15.3%**。这些比例不能当作新项目的选用率。
+    Stack Overflow 2026 数据库调查（12,061 人作答，可多选）中，过去一年用过 PG 的占 **57.9%**，用过 MySQL 的占 **35.1%**。未来一年想用 PG 的占 **43.9%**，想用 MySQL 的占 **15.3%**。这些比例不能当作新项目的选用率。
 
-GitLab 为减少维护两套代码和测试的成本，统一用 PG。GitHub 已围绕 MySQL 建好自动化测试和故障切换机制，选择继续用 MySQL。
+    GitLab 为减少维护两套代码和测试的成本，统一用 PG。GitHub 已围绕 MySQL 建好自动化测试和故障切换机制，选择继续用 MySQL。
 
-#### 让 AI 帮你选
+1. 让 AI 帮你选
 
-> 我要做【项目】，目前【从零开始或已有数据库及版本】，团队熟悉【技术】，部署在【平台】。多人同时【操作】时，绝不能发生【错误】。请对比 PostgreSQL 和 MySQL 如何防止这个错误，核对平台支持的版本和扩展，结合迁移和维护成本推荐一个，并说明什么条件会让你改选。
+    > 我要做【项目】，目前【从零开始或已有数据库及版本】，团队熟悉【技术】，部署在【平台】。多人同时【操作】时，绝不能发生【错误】。请对比 PostgreSQL 和 MySQL 如何防止这个错误，核对平台支持的版本和扩展，结合迁移和维护成本推荐一个，并说明什么条件会让你改选。
 
 ---
 

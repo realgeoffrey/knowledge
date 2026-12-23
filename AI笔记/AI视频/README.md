@@ -16,11 +16,11 @@
 
 ---
 
-# 真人实拍感 AI 短片试拍手册
+### 真人实拍感 AI 短片试拍手册
 
 以[35 岁虚拟程序员四宫格](./images/35岁男程序员-四宫格.png)为例。先拍一个能看清脸、眼镜和动作的 5 秒镜头，再决定是否扩成一部短片。下文的张数、时长和机位是这次试拍的建议。社区经验没有统一对照实验，提示词也尚未在付费模型上实测。
 
-## 1　拍摄前准备
+#### 1　拍摄前准备
 
 | 准备什么 | 最省事的做法 | 到哪一步使用 |
 |---|---|---|
@@ -36,58 +36,58 @@
 
 社区有[将服装参考与人脸分开的做法](https://www.reddit.com/r/aifilmmaking/comments/1y2tugs/are_there_any_resources_to_properly_learn_this/)，也有[从四个角度组织人物资料的 GitHub 示例](https://github.com/Jango-AI-com/seedance-skill/blob/main/references/character-consistency.md)。[Runway 的人物参考指南](https://help.runwayml.com/hc/en-us/articles/40042718905875-Creating-with-Gen-4-Image-References)支持从单图起步。按镜头挑选参考，不必每次上传整套。
 
-## 2　先做一个 5 秒的办公室镜头
+#### 2　先做一个 5 秒的办公室镜头
 
-### A　先出单张剧照
+1. A　先出单张剧照
 
-下面按上传整张程序员四宫格来写。若只上传裁出的正脸照，把「上排两张肖像，下排仅参考身材和服装」改成「正脸照」。有办公室空景的话，放在第二张，供模型参考房间结构和窗户位置。
+     下面按上传整张程序员四宫格来写。若只上传裁出的正脸照，把「上排两张肖像，下排仅参考身材和服装」改成「正脸照」。有办公室空景的话，放在第二张，供模型参考房间结构和窗户位置。
 
-```text
-一张横向 16:9 真人剧情片剧照，完整单画面，只有一名男演员。
-人物长相依据参考图上排两张肖像，下排仅参考身材和服装。保留他的真实五官、
-短黑发和细框眼镜。藏青色棉质衬衫敞开，里面是米白T恤。
+     ```text
+     一张横向 16:9 真人剧情片剧照，完整单画面，只有一名男演员。
+     人物长相依据参考图上排两张肖像，下排仅参考身材和服装。保留他的真实五官、
+     短黑发和细框眼镜。藏青色棉质衬衫敞开，里面是米白T恤。
 
-傍晚的普通办公室。他坐在旧木桌前看笔记本电脑，双手自然落在键盘上。
-摄影机在桌子对面略偏右，坐姿眼睛高度，50mm 视角，中近景。
-人物偏画面左侧，画面右侧留出他稍后望向同事的空间。
-前景只有一小段虚焦的电脑边缘，远处能辨出半开的门。
+     傍晚的普通办公室。他坐在旧木桌前看笔记本电脑，双手自然落在键盘上。
+     摄影机在桌子对面略偏右，坐姿眼睛高度，50mm 视角，中近景。
+     人物偏画面左侧，画面右侧留出他稍后望向同事的空间。
+     前景只有一小段虚焦的电脑边缘，远处能辨出半开的门。
 
-左侧窗户的柔和天光照亮近侧脸颊，另一侧自然暗下去。
-后方一盏暖台灯只照亮部分墙面。镜片有很淡的窗户反光，能看清眼睛。
-保留眼下细纹、自然肤色差异和肘部衣褶。克制的色彩，像现场摄影机截取的一帧。
-```
+     左侧窗户的柔和天光照亮近侧脸颊，另一侧自然暗下去。
+     后方一盏暖台灯只照亮部分墙面。镜片有很淡的窗户反光，能看清眼睛。
+     保留眼下细纹、自然肤色差异和肘部衣褶。克制的色彩，像现场摄影机截取的一帧。
+     ```
 
-**检查首帧**　把图片缩到手机观看大小，再放大看眼镜腿、眼神、发际线、键盘上的手，以及袖口和桌面的接触阴影。任一处明显错误，先改静帧。参见[电影创作者讨论塑料感](https://www.reddit.com/r/aifilmmaking/comments/1yjtrh0/how_to_improve_photorealistic_cinematic_ai/)和[摄影师的现场光源测试](https://www.reddit.com/r/aifilmmaking/comments/1xi6qux/im_a_cinematographer_heres_how_i_light_in/)。
+     **检查首帧**　把图片缩到手机观看大小，再放大看眼镜腿、眼神、发际线、键盘上的手，以及袖口和桌面的接触阴影。任一处明显错误，先改静帧。参见[电影创作者讨论塑料感](https://www.reddit.com/r/aifilmmaking/comments/1yjtrh0/how_to_improve_photorealistic_cinematic_ai/)和[摄影师的现场光源测试](https://www.reddit.com/r/aifilmmaking/comments/1xi6qux/im_a_cinematographer_heres_how_i_light_in/)。
 
-### B　把选中的单张剧照作为视频首帧
+1. B　把选中的单张剧照作为视频首帧
 
-第一轮只测试克制的表演。镜头时长在工具界面设置，下面两段中英文选一段使用。
+     第一轮只测试克制的表演。镜头时长在工具界面设置，下面两段中英文选一段使用。
 
-```text
-固定机位，一个连续镜头，自然速度。他停下打字，视线先移向画面右侧的人，
-头随后轻轻转过去。听了半拍，他嘴角浮起很浅的笑，轻点一下头。
-转头时，窗户在镜片上的反光随角度轻轻移动。最后留半秒静默。
-```
+     ```text
+     固定机位，一个连续镜头，自然速度。他停下打字，视线先移向画面右侧的人，
+     头随后轻轻转过去。听了半拍，他嘴角浮起很浅的笑，轻点一下头。
+     转头时，窗户在镜片上的反光随角度轻轻移动。最后留半秒静默。
+     ```
 
-```text
-A single locked-off shot in real time. He stops typing. His eyes shift first
-toward someone off screen right, followed by a small turn of his head.
-He listens for a beat, gives a faint smile and nods once. The window reflection
-slides gently across his glasses as he turns. Hold the final look for half a second.
-```
+     ```text
+     A single locked-off shot in real time. He stops typing. His eyes shift first
+     toward someone off screen right, followed by a small turn of his head.
+     He listens for a beat, gives a faint smile and nods once. The window reflection
+     slides gently across his glasses as he turns. Hold the final look for half a second.
+     ```
 
-如果动作太密，先删掉点头，留下停手、抬眼和微笑。图生视频在已有首帧时应优先描述运动，见 [Runway 图生视频指南](https://help.runwayml.com/hc/en-us/articles/48324313115155-Image-to-Video-Prompting-Guide)和 [Google 视频生成最佳实践](https://docs.cloud.google.com/gemini/platform/models/video/best-practice)。
+     如果动作太密，先删掉点头，留下停手、抬眼和微笑。图生视频在已有首帧时应优先描述运动，见 [Runway 图生视频指南](https://help.runwayml.com/hc/en-us/articles/48324313115155-Image-to-Video-Prompting-Guide)和 [Google 视频生成最佳实践](https://docs.cloud.google.com/gemini/platform/models/video/best-practice)。
 
-### C　有独立负面提示词栏时再用
+1. C　有独立负面提示词栏时再用
 
-```text
-3D render, waxy skin, airbrushed complexion, beauty filter, artificial rim light,
-oversharpened edges, frozen expression, changing eyeglass frames, facial warping
-```
+     ```text
+     3D render, waxy skin, airbrushed complexion, beauty filter, artificial rim light,
+     oversharpened edges, frozen expression, changing eyeglass frames, facial warping
+     ```
 
-[Google 的负面提示词指南](https://docs.cloud.google.com/gemini/platform/models/video/video-gen-prompt-guide)建议列出要排除的现象。[Runway Gen-4 的指南](https://help.runwayml.com/hc/en-us/articles/39789879462419-Gen-4-Video-Prompting-Guide)推荐正向描述。没有独立栏时直接从 B 开始，避免把一长串否定词塞进动作指令。
+     [Google 的负面提示词指南](https://docs.cloud.google.com/gemini/platform/models/video/video-gen-prompt-guide)建议列出要排除的现象。[Runway Gen-4 的指南](https://help.runwayml.com/hc/en-us/articles/39789879462419-Gen-4-Video-Prompting-Guide)推荐正向描述。没有独立栏时直接从 B 开始，避免把一长串否定词塞进动作指令。
 
-## 3　把方法转到双人走廊戏
+#### 3　把方法转到双人走廊戏
 
 保留原有故事顺序，先用容易检查的三组镜头测试。每个剪辑点前后，都记录谁在画面哪侧、哪只手接触哪里、门轴在哪边、光从哪里来。原有三维动画可作节奏草图。若它让生成结果继承玩偶比例，改用真人慢速排练或仅提取深度、姿态信息。
 
@@ -109,7 +109,7 @@ oversharpened edges, frozen expression, changing eyeglass frames, facial warping
 
 使用两位自愿参与者轻缓排练，直接从单膝跪姿开始即可。先通过动作测试，再增加涌水、反光和衣物变湿等效果。将环境声延续到下一个切点，门锁扣合时压低门内的声音。参考[创作者的多图分工经验](https://www.reddit.com/r/aivideos/comments/1wl6op9/i_stopped_prompting_for_clean_shots_and_my_ai/)和[字节跳动多模态参考示例](https://seed.bytedance.com/zh/blog/seedance-2-0-%E6%AD%A3%E5%BC%8F%E5%8F%91%E5%B8%83?view_from=content_recommend)。
 
-## 4　按需要选工具
+#### 4　按需要选工具
 
 | 使用场景 | 工具与入口 | 怎样开始 |
 |---|---|---|
@@ -122,7 +122,7 @@ oversharpened edges, frozen expression, changing eyeglass frames, facial warping
 | 运镜预演 | [三维代理物运镜案例](https://github.com/sirioberati/ai-filmmaking-camera-control-seedance-2-5) | 仅在模型总是拍错机位时使用。通过简化物体演示摄影机路线，另外提供写实的人物和环境 |
 | 剪辑、调色和声音 | [DaVinci Resolve](https://www.blackmagicdesign.com/cn/products/davinciresolve/) | 先剪动作，再统一肤色和黑位，最后混合声音。已有剪辑软件也可直接使用 |
 
-## 5　最省生成次数的排查顺序
+#### 5　最省生成次数的排查顺序
 
 1. **暂停就像塑料人。** 回到首帧，换掉磨皮、轮廓发光和均匀打亮的参考，给画面一处能解释明暗的窗户或灯。删除重复的极致细节形容词。
 2. **暂停像真人，动起来像木偶。** 固定镜头，只留一个有动机的反应。检查先动的是眼睛、头还是全身。需要时用表演视频替换文字推测。
@@ -130,30 +130,30 @@ oversharpened edges, frozen expression, changing eyeglass frames, facial warping
 4. **两人接触时穿模。** 检查首帧的左右手和抓握点，拆为接触特写与起身中景。每轮只改变一个条件。
 5. **每镜都好看，剪起来不连贯。** 对照上镜结束帧和下镜开始帧，核对视线、动作方向、光源、道具和空间声。可参考[一位创作者的长片制作记录](https://www.reddit.com/r/aifilmmaking/comments/1v7hm7e/everything_ive_learned_after_1_year_of_ai/)。
 
-### 推荐的制作流程
+- 推荐的制作流程
 
-```
-              剧本
-                ↓
-        人物角色四宫格
-                ↓
-       场景及摄影风格参考
-                ↓
-     ChatGPT Image / Nano Banana
-          制作写实电影分镜
-                ↓
-         人工确认每张首帧
-                ↓
-       真人动作参考 / Blender预演
-                ↓
-       Seedance / 可灵 / Runway
-            分镜生成视频
-                ↓
-         DaVinci Resolve
-       剪辑、统一调色、声音设计
-                ↓
-           真人感 AI 电影
-```
+     ```
+               剧本
+                    ↓
+          人物角色四宫格
+                    ↓
+          场景及摄影风格参考
+                    ↓
+          ChatGPT Image / Nano Banana
+               制作写实电影分镜
+                    ↓
+          人工确认每张首帧
+                    ↓
+          真人动作参考 / Blender预演
+                    ↓
+          Seedance / 可灵 / Runway
+               分镜生成视频
+                    ↓
+          DaVinci Resolve
+          剪辑、统一调色、声音设计
+                    ↓
+               真人感 AI 电影
+     ```
 
 ### 真人外貌还原的 MVP 拍摄清单
 
