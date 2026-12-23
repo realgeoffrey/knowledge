@@ -12,6 +12,7 @@
 
 ```mermaid
 stateDiagram-v2
+  direction LR
   state "初始状态" as Initial
   state "处理中" as Processing
   state "已结束" as Finished

@@ -16,7 +16,7 @@
     e.g. 在聊天里问一句「上次决定用哪个方案？」消息到 Gateway，先找到对应的智能体和会话。智能体组装上下文，必要时调工具查记忆，把查到的内容交给模型。最后由 Gateway 把答复发回原渠道。[网关架构](https://docs.openclaw.ai/concepts/architecture) · [智能体循环](https://docs.openclaw.ai/concepts/agent-loop)
 
     ```mermaid
-    flowchart TB
+    flowchart LR
         classDef access fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#000
         classDef agent fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#000
         classDef tool fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#000
